@@ -1,0 +1,360 @@
+"""
+Checadas y horas extra (datos del sistema de asistencia, sincronizados por el backend).
+
+  GET  /api/checadas/{campana}            días (retardos/faltas de RH; extras de RH o, si RH las tiene apagadas, calculadas aquí), checadas de hoy, semanas y estado
+  GET  /api/checadas/{campana}/estado     {version, estado}: ligero, para que el navegador sepa si hay algo nuevo
+  POST /api/checadas/{campana}/autorizar  el supervisor autoriza/rechaza/revierte horas extra {"items":[{num,fecha,estado}]}
+                                          (num = identificador opaco que mandó el GET; el No. de Empleado nunca viaja al navegador)
+
+El navegador NUNCA habla con la API del sistema de asistencia (el token solo sirve desde el servidor y no debe salir de
+él): solo con estas rutas, con las mismas sesiones y perfiles que el resto del dashboard.
+La API de asistencia es de solo lectura: las autorizaciones viven aquí (en el servidor del dashboard).
+"""
+from __future__ import annotations
+
+import copy
+import datetime as dt
+import logging
+import re
+from typing import Any, Dict, List
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from app.access.profiles import Perfil
+from app.checadas import mapping, store, sync
+from app.asistencia import store as astore
+from app.auxiliares import store as axstore
+from app.guardias import agentes, modalidad
+from app.guardias import store as gstore
+from app.routers.dashboard import _require_session
+
+from app.asistencia import permisos
+
+log = logging.getLogger("checadas")
+
+
+def _solo_direccion_en_lider(request: Request) -> None:
+    if request.path_params.get("campana") == "lider" and request.session.get("perfil") != Perfil.DIRECCION.value:
+        raise HTTPException(status_code=403, detail="Liderazgo y administración solo lo ve Dirección.")
+
+
+router = APIRouter(prefix="/api/checadas", tags=["checadas"], dependencies=[Depends(_solo_direccion_en_lider)])
+
+
+def _check(campana: str) -> None:
+    if campana not in sync.campanas():
+        raise HTTPException(status_code=404, detail="Campaña sin asistencia habilitada.")
+
+
+def _perfil(session: dict) -> Perfil:
+    try:
+        return Perfil(session["perfil"])
+    except Exception:
+        raise HTTPException(status_code=403, detail="Perfil de sesión inválido.")
+
+
+def _estado(camp: str) -> Dict[str, Any]:
+    st = store.load_status(camp)
+    return {k: st.get(k) for k in ("estado", "mensaje", "ok_at", "try_at") if st.get(k) is not None}
+
+
+def _efectivos(cache: Dict[str, Any], nums: Dict[str, str]) -> Dict[str, Dict[str, tuple]]:
+    """{num: {fecha: (minutos extra efectivos, fuente)}} solo de la gente de la campaña."""
+    rh_on = mapping.rh_extra_activo(cache)
+    return {num: {f: mapping.extra_efectiva(f, d, rh_on) for f, d in dias.items()}
+            for num, dias in cache.get("days", {}).items() if num in nums}
+
+
+def _con_guardias(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dict[str, Any]:
+    """Copia del caché con los registros de guardia de fin de semana (base de datos del dash) puestos como días normales con g=1.
+    No se guarda en el caché de disco: se arma al leer, así una corrección del supervisor se ve al instante."""
+    try:
+        desde = cache.get("desde") or (dt.date.today() - dt.timedelta(days=62)).isoformat()
+        filas = gstore.desde(desde)
+    except Exception:                                           # noqa: BLE001  (si la base no responde, el resto del dashboard sigue)
+        log.exception("checadas %s: no se pudieron leer las guardias", camp)
+        return cache
+    gp = _gp_registros(camp, cache, nums)
+    app_home = _dias_home_app(camp, desde)
+    ck = _finde_checador(camp, cache, nums, gp, {(r["num"], r["fecha"]) for r in filas})
+    if not filas and not gp and not ck:
+        return cache
+    cache = copy.deepcopy(cache)
+    days = cache.setdefault("days", {})
+    for r in filas:
+        num = r["num"]
+        if num not in nums:
+            continue
+        e, s_ = r["e"], r["s"]
+        rec = {"e": e, "s": s_, "j": (s_ - e) if (s_ is not None and s_ > e) else 0, "r": 0, "sa": 0, "x": r["min"], "i": [], "g": 1,
+               "gev": {"e": int(all(r["ev_e"])), "s": int(all(r["ev_s"]))}}
+        if mapping.guardia_como_jornada(camp):
+            rec["x"], rec["gj"] = 0, 1                              # parte de su jornada (bolsa de horas): no es extra, no se autoriza
+        if dt.date.fromisoformat(r["fecha"]).weekday() < 5 or (num, r["fecha"]) in app_home:
+            rec["x"], rec["gj"], rec["gd"] = 0, 1, 1               # jornada Home office de Auxiliares (entre semana o en fin de semana) o la cuenta de demostración: su registro SUSTITUYE la entrada/salida del biométrico (no es guardia ni extra)
+        if r.get("retos"):
+            rec["gret"] = r["retos"]                                # verificaciones aleatorias: {n, ok, lejos, sr, pend}
+        if r.get("pausas"):
+            rec["gpa"] = r["pausas"]                                # comida y personal: {c, cm, pn, pm, en, sc, al}
+        if r.get("disp") == "cel":
+            rec["gdv"] = 1                                          # entró desde celular o tableta (su conexión se corta si bloquea el equipo o se mueve)
+        if r["en_turno"] and not r.get("avisos"):
+            rec["gsa"] = 1                                          # en turno y sin avisos activos: la verificación solo le llega con la pestaña abierta
+        if r["estimada"]:
+            rec["gest"] = 1
+        if r["en_turno"]:
+            rec["gen"] = 1
+        if r["corregida"]:
+            rec["gcor"] = 1
+        days.setdefault(num, {})[r["fecha"]] = rec
+    for (num, fecha), rec in gp.items():
+        days.setdefault(num, {})[fecha] = rec                   # guardia presencial: sale del checador (la marca el supervisor con GP)
+    for (num, fecha), rec in ck.items():
+        days.setdefault(num, {})[fecha] = rec                   # fin de semana en Site: sale del checador, sin que nadie tenga que marcarlo
+    return cache
+
+
+def _dias_home_app(camp: str, desde: str) -> set:
+    """(num, fecha) de los días en que el agente trabajó en Home office desde Auxiliares: si cayó en sábado o domingo, su registro es su jornada y no una guardia."""
+    try:
+        hasta = (dt.date.fromisoformat(axstore.hoy()) + dt.timedelta(days=1)).isoformat()
+        return {(num, f) for f, por in axstore.dias(camp, desde, hasta).items() for num, d in por.items() if d.get("mod") == "home"}
+    except Exception:                                           # noqa: BLE001
+        log.exception("checadas %s: no se pudieron leer los días Home de Auxiliares", camp)
+        return set()
+
+
+def _finde_checador(camp: str, cache: Dict[str, Any], nums: Dict[str, str], gp: Dict[tuple, Any], con_registro: set) -> Dict[tuple, Dict[str, Any]]:
+    """Sábado y domingo en Site: la asistencia sale del checador. Primera y última checada de cada persona ese día (dos checadas con menos de 5 minutos
+    cuentan como una); horas = salida − entrada − 1 h de comida. Es su jornada (gj), no una extra. Si la persona ya tiene registro de Auxiliares
+    (Home) o una guardia presencial marcada ese día, manda ese."""
+    fd = cache.get("finde") or {}
+    if not sync.finde_siempre():
+        return {}
+    hoy = dt.datetime.now(sync.TZ).date().isoformat()
+    out: Dict[tuple, Dict[str, Any]] = {}
+    for fecha, reg in fd.items():
+        try:
+            if dt.date.fromisoformat(fecha).weekday() < 5:
+                continue
+        except ValueError:
+            continue
+        for num, p in (reg.get("p") or {}).items():
+            if num not in nums or not p or (num, fecha) in gp or (num, fecha) in con_registro:
+                continue
+            e = p[0]
+            s_ = p[-1] if (len(p) > 1 and p[-1] - p[0] >= 5) else None
+            rec = {"e": e, "s": s_, "j": (s_ - e) if s_ is not None else 0, "r": 0, "sa": 0, "x": 0, "i": [], "g": 1, "gp": 1, "gj": 1}
+            if s_ is None and fecha >= hoy:
+                rec["gen"] = 1                                  # sigue en turno: todavía no checa la salida
+            out[(num, fecha)] = rec
+    return out
+
+
+def _gp_registros(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dict[tuple, Dict[str, Any]]:
+    """Guardias presenciales (GP) del supervisor cruzadas con las checadas crudas de ese sábado/domingo (cache['finde']): primera y última checada = entrada y
+    salida (dos checadas con menos de 5 minutos de diferencia cuentan como una). Horas = salida − entrada − 1 h de comida; con la regla 'jornada' de la
+    campaña (Conekta) son parte de su bolsa de horas y no se autorizan como extra. Sin foto ni ubicación: la evidencia es el biométrico."""
+    fd = cache.get("finde") or {}
+    if not fd:
+        return {}
+    try:
+        ds = astore.load(camp)
+    except Exception:                                           # noqa: BLE001
+        return {}
+    clave = {tuple(sorted(agentes._tokens(n))): num for num, n in nums.items()}
+    hoy = dt.datetime.now(sync.TZ).date().isoformat()
+    out: Dict[tuple, Dict[str, Any]] = {}
+    ofi: Dict[str, set] = {}
+    for a in (ds or {}).get("agents", []):
+        num = clave.get(tuple(sorted(agentes._tokens(a.get("name")))))
+        if not num:
+            n = mapping.clean_num(a.get("num"))
+            num = n if n in nums else None
+        if not num:
+            continue
+        for fecha, code in (a.get("days") or {}).items():
+            dec = code == "G" and num in ofi.setdefault(fecha, modalidad.oficina_de(fecha))      # marcada G, pero el agente confirmó oficina con su checada: cuenta como presencial
+            if code != "GP" and not dec:
+                continue
+            p = ((fd.get(fecha) or {}).get("p") or {}).get(num)
+            if not p:
+                continue
+            e = p[0]
+            s_ = p[-1] if (len(p) > 1 and p[-1] - p[0] >= 5) else None
+            rec = {"e": e, "s": s_, "j": (s_ - e) if s_ is not None else 0, "r": 0, "sa": 0, "x": gstore.horas_min(e, s_), "i": [], "g": 1, "gp": 1}
+            if dec:
+                rec["dec"] = 1
+            if mapping.guardia_como_jornada(camp):
+                rec["x"], rec["gj"] = 0, 1
+            if s_ is None and fecha >= hoy:
+                rec["gen"] = 1                                  # sigue en la guardia: todavía no checa la salida
+            out[(num, fecha)] = rec
+    return out
+
+
+def _public(camp: str) -> Dict[str, Any]:
+    nums = mapping.nums_de(camp)
+    cache, auth = _con_guardias(camp, store.load_cache(camp), nums), store.load_auth(camp)
+    ef = _efectivos(cache, nums)
+    pid = lambda n: mapping.public_id(camp, n)                     # noqa: E731  (el No. de Empleado no viaja al navegador)
+    nombre = lambda n: nums.get(n) or cache.get("names", {}).get(n) or "Sin nombre"   # noqa: E731  (mismo nombre que la bitácora: cruza con los horarios)
+    agentes: List[Dict[str, Any]] = []
+    for num, dias in sorted(cache.get("days", {}).items(), key=lambda kv: nombre(kv[0]).lower()):
+        if num not in nums:
+            continue                                   # salió de la bitácora: no se muestra
+        out = {}
+        for fecha, d in dias.items():
+            d = dict(d)
+            x, fuente = ef[num][fecha]
+            d["x"], d["xs"] = x, fuente
+            a = auth.get(f"{num}|{fecha}")
+            if a:
+                if a.get("min") == x:
+                    d["aut"] = a["estado"]
+                else:
+                    d["aut_old"] = True                # los minutos cambiaron después de autorizar: vuelve a quedar pendiente
+            out[fecha] = d
+        agentes.append({"num": pid(num), "nombre": nombre(num), "dias": out})
+    hoy = cache.get("hoy")
+    if hoy:
+        hoy = {"fecha": hoy.get("fecha"), "p": {pid(n): v for n, v in (hoy.get("p") or {}).items() if n in nums}}
+        for n in (cache.get("hoy") or {}).get("p", {}):         # alguien que solo tiene checadas de hoy (aún sin días evaluados)
+            if n in nums and not any(a["num"] == pid(n) for a in agentes):
+                agentes.append({"num": pid(n), "nombre": nombre(n), "dias": {}})
+    sem = [dict(w, num=pid(w["num"])) for w in mapping.semanales_efectivos(cache, ef_min(ef)) if w["num"] in nums]
+    return {"version": store.version(camp), "estado": _estado(camp), "disponible": bool(agentes),
+            "desde": cache.get("desde"), "hasta": cache.get("hasta"), "agentes": agentes, "hoy": hoy, "semanales": sem}
+
+
+def ef_min(ef: Dict[str, Dict[str, tuple]]) -> Dict[str, Dict[str, int]]:
+    return {n: {f: v[0] for f, v in dias.items() if v[1] != "guardia"} for n, dias in ef.items()}
+
+
+@router.get("/{campana}")
+def get_checadas(campana: str, request: Request):
+    _require_session(request)
+    _check(campana)
+    return _public(campana)
+
+
+@router.get("/{campana}/estado")
+def get_estado(campana: str, request: Request):
+    _require_session(request)
+    _check(campana)
+    return {"version": store.version(campana), "estado": _estado(campana)}
+
+
+@router.get("/{campana}/diagnostico")
+def get_diagnostico(campana: str, request: Request, forzar: int = 0):
+    """Parche 18.12 (solo Dirección): quién de la campaña no tiene asistencia en el dash y por qué (número distinto al del biométrico, sin registros…).
+    Consulta el sistema de asistencia en solo lectura y recuerda el resultado 60 s."""
+    s = _require_session(request)
+    if s.get("perfil") != Perfil.DIRECCION.value:
+        raise HTTPException(status_code=403, detail="La revisión de conexión con el biométrico es solo para Dirección.")
+    _check(campana)
+    from app.checadas import diagnostico
+    return diagnostico.revisar(campana, forzar=bool(forzar))
+
+
+class Item(BaseModel):
+    num: str = Field(min_length=1, max_length=40)       # identificador opaco (ver mapping.public_id)
+    fecha: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    estado: str = Field(pattern=r"^(ok|no|)$")
+
+
+class Autorizar(BaseModel):
+    items: List[Item] = Field(min_length=1, max_length=300)
+
+
+@router.post("/{campana}/autorizar")
+def autorizar(campana: str, body: Autorizar, request: Request):
+    session = _require_session(request)
+    _check(campana)
+    if _perfil(session) not in (Perfil.SUPERVISOR, Perfil.DIRECCION):
+        raise HTTPException(status_code=403, detail="Tu perfil no puede autorizar horas extra.")
+    if not permisos.puede_modificar(campana, session):
+        raise HTTPException(status_code=403, detail="Solo el supervisor de esta campaña (o Dirección) puede hacer este cambio.")
+    nums = mapping.nums_de(campana)
+    cache = _con_guardias(campana, store.load_cache(campana), nums)
+    ids = {mapping.public_id(campana, n): n for n in nums}          # el navegador manda el identificador opaco, no el No. de Empleado
+    ef = _efectivos(cache, nums)
+    todo = []
+    for it in body.items:
+        num = ids.get(it.num)
+        if num is None or it.fecha not in ef.get(num, {}):
+            raise HTTPException(status_code=400, detail="No hay datos de esa persona en esa fecha.")
+        x = ef[num][it.fecha][0]
+        if it.estado and not x:
+            raise HTTPException(status_code=400, detail=f"No hay hora extra de esa persona el {it.fecha}.")
+        todo.append((f"{num}|{it.fecha}", it.estado, x))
+    store.set_auth(campana, todo, session.get("correo") or "desconocido")
+    log.info("checadas %s: %s registró %d autorización(es)", campana, session.get("correo"), len(todo))
+    return _public(campana)
+
+
+class EliminarGuardia(BaseModel):
+    num: str = Field(min_length=1, max_length=40)                  # identificador opaco
+    fecha: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+@router.post("/{campana}/guardia/eliminar")
+def eliminar_guardia(campana: str, body: EliminarGuardia, request: Request):
+    """Solo Dirección: borra el registro de guardia de una persona en un día (con su foto y ubicación). Sirve para quitar pruebas o registros
+    hechos por error; el día vuelve a mostrar lo que diga el biométrico. No se puede deshacer."""
+    session = _require_session(request)
+    _check(campana)
+    if _perfil(session) != Perfil.DIRECCION:
+        raise HTTPException(status_code=403, detail="Solo Dirección puede eliminar un registro de guardia.")
+    nums = mapping.nums_de(campana)
+    num = {mapping.public_id(campana, n): n for n in nums}.get(body.num)
+    if num is None:
+        raise HTTPException(status_code=400, detail="Persona no encontrada.")
+    try:
+        n = gstore.eliminar_registro(num, body.fecha)
+    except Exception:                                           # noqa: BLE001  (p. ej. el usuario de la base no tiene permiso de borrar)
+        log.exception("checadas %s: no se pudo eliminar la guardia", campana)
+        raise HTTPException(status_code=500, detail="La base de datos no permitió borrar el registro. Pide a TI que lo borre.")
+    if not n:
+        raise HTTPException(status_code=404, detail="Esa persona no tiene registro de guardia ese día.")
+    store.touch(campana)
+    log.info("checadas %s: %s eliminó la guardia de %s del %s", campana, session.get("correo"), body.num, body.fecha)
+    return _public(campana)
+
+
+class Correccion(BaseModel):
+    num: str = Field(min_length=1, max_length=40)                  # identificador opaco
+    fecha: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    entrada: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    salida: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+@router.post("/{campana}/guardia/corregir")
+def corregir_guardia(campana: str, body: Correccion, request: Request):
+    """El supervisor corrige la entrada y/o la salida de una guardia (lo original queda en la base). Si ya estaba autorizada, vuelve a pendiente."""
+    session = _require_session(request)
+    _check(campana)
+    if _perfil(session) not in (Perfil.SUPERVISOR, Perfil.DIRECCION):
+        raise HTTPException(status_code=403, detail="Tu perfil no puede corregir guardias.")
+    if not permisos.puede_modificar(campana, session):
+        raise HTTPException(status_code=403, detail="Solo el supervisor de esta campaña (o Dirección) puede hacer este cambio.")
+    nums = mapping.nums_de(campana)
+    num = {mapping.public_id(campana, n): n for n in nums}.get(body.num)
+    if num is None:
+        raise HTTPException(status_code=400, detail="Persona no encontrada.")
+    if not body.entrada and not body.salida:
+        raise HTTPException(status_code=400, detail="Indica la hora de entrada y/o de salida.")
+    m = lambda h: None if not h else int(h[:2]) * 60 + int(h[3:])                      # noqa: E731
+    e, s_ = m(body.entrada), m(body.salida)
+    if e is not None and s_ is not None and s_ <= e:
+        raise HTTPException(status_code=400, detail="La salida debe ser posterior a la entrada.")
+    try:
+        ok = gstore.corregir(num, body.fecha, e, s_, session.get("correo") or "desconocido")
+    except gstore.Conflicto as ex:
+        raise HTTPException(status_code=400, detail=str(ex))
+    if not ok:
+        raise HTTPException(status_code=404, detail="Esa persona no tiene registro de guardia ese día.")
+    store.touch(campana)
+    log.info("checadas %s: %s corrigió la guardia de %s del %s", campana, session.get("correo"), body.num, body.fecha)
+    return _public(campana)

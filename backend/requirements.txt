@@ -1,0 +1,35 @@
+# Dashboard Operativo Inovitz — backend
+# Versiones fijadas contra las que se escribió y probó este código
+# (25-sep-2026). Verificado: starlette==1.0.0 SÍ es compatible con
+# fastapi==0.141.1 (fastapi exige starlette>=0.46.0; el salto de versión
+# 0.x -> 1.x de Starlette es un cambio real de su propio esquema de
+# versionado, no un error de instalación — confirmado con
+# `pip show fastapi` / `importlib.metadata.requires`).
+
+fastapi==0.141.1
+starlette==1.0.0
+uvicorn[standard]==0.46.0
+itsdangerous==2.2.0
+pydantic==2.13.3
+requests==2.33.1
+openpyxl==3.1.5
+msal==1.39.0
+# Registro de guardias de fin de semana (evidencia en base de datos). Según la base que elija TI se agrega además su controlador:
+# PostgreSQL: psycopg2-binary · MySQL/MariaDB: pymysql · SQL Server: pyodbc (con EVIDENCIA_DB_URL ajustada). Sin EVIDENCIA_DB_URL usa un archivo SQLite.
+SQLAlchemy==2.1.6
+
+# Avisos push para el agente en guardia (3-nov-2026): sin esta librería o sin las claves GUARDIA_PUSH_* los avisos quedan apagados y todo lo demás funciona igual.
+# Si la instalación falla al compilar http-ece: pip install --upgrade setuptools wheel y reintentar.
+pywebpush>=2.0
+
+# Carga del Excel/CSV de Asistencia (formulario multipart). Se agregó en el servidor el 15-oct-2026; sin él /api/asistencia/*/upload no funciona.
+# Ajustar a la versión instalada en el servidor (pip show python-multipart) si se quiere fijar exacta.
+python-multipart>=0.0.18
+
+# Sólo necesario si AI_PROVIDER=openai (ver .env.example) — no se instala
+# por defecto porque hoy el proveedor activo es "rules".
+# openai>=1.0.0
+
+# Sólo necesario si AI_PROVIDER=anthropic
+# anthropic>=0.40.0
+psycopg2-binary>=2.9
