@@ -1,6 +1,6 @@
 # Dashboard Inovitz: todo lo que contiene hoy
 
-Documento de referencia del dash tal como queda con el parche 18.28 (corte: 24 de noviembre de 2026). Describe qué hay, quién lo ve, qué regla aplica y dónde vive cada dato. Está escrito para Dirección, Calidad y TI; si una regla cambia, este archivo se actualiza junto con el LEEME del parche.
+Documento de referencia del dash tal como queda con el parche 18.29 (corte: 26 de noviembre de 2026). Describe qué hay, quién lo ve, qué regla aplica y dónde vive cada dato. Está escrito para Dirección, Calidad y TI; si una regla cambia, este archivo se actualiza junto con el LEEME del parche.
 
 Convención: «Dirección» son Ramsés Rangel, Jeremy, Luis Luna y Arturo Jiménez. «Supervisor» es todo el personal de liderazgo que no es Dirección. «Agente» es una cuenta local de operación. Donde diga «solo Jeremy» o «Ramsés y Jeremy» es porque el servidor lo exige, no solo la pantalla.
 
@@ -650,3 +650,4 @@ Todas exigen sesión salvo las pantallas públicas de acceso. Entre paréntesis,
 | 18.26 | Respuesta Final en horas, campanita solo operativa para Supervisor, excesos de ayer, plantilla vigente en Asistencia |
 | 18.27 | Mi asistencia cuadra con el checador, Site exige checador en todas las campañas, Reactivar, Headcount y En vivo, auxiliar que no se pierde al bloquear equipo, «Activar avisos» |
 | 18.28 | Saldos de vacaciones, Home programado, campanita que se limpia, récord igual para agente y supervisor, nombres sincronizados, Equipo siempre al día |
+| 18.29 | Corrección: «Mi día» vacío en la pantalla del agente en Home office |

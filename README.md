@@ -1,8 +1,8 @@
 # Intranet-V3 · Módulo Dashboard Operativo Inovitz
 
-Código del Dashboard Operativo Inovitz (parche 18.28, corte 24-nov-2026), preparado para que el equipo de desarrollo integre las partes que necesite en la plataforma de la empresa.
+Código del Dashboard Operativo Inovitz (parche 18.29, corte 26-nov-2026), preparado para que el equipo de desarrollo integre las partes que necesite en la plataforma de la empresa.
 
-La referencia completa de lo que hace (vistas, perfiles, reglas de asistencia, rutas, variables y almacenamiento) está en [`docs/DASH_INOVITZ_TODO_LO_QUE_CONTIENE.md`](docs/DASH_INOVITZ_TODO_LO_QUE_CONTIENE.md). Las notas del último parche están en [`docs/LEEME_PARCHE_18_28.md`](docs/LEEME_PARCHE_18_28.md).
+La referencia completa de lo que hace (vistas, perfiles, reglas de asistencia, rutas, variables y almacenamiento) está en [`docs/DASH_INOVITZ_TODO_LO_QUE_CONTIENE.md`](docs/DASH_INOVITZ_TODO_LO_QUE_CONTIENE.md). Las notas del último parche están en [`docs/LEEME_PARCHE_18_29.md`](docs/LEEME_PARCHE_18_29.md).
 
 ## Estructura
 

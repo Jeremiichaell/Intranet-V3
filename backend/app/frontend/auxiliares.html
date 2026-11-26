@@ -828,8 +828,8 @@
     $('a-since').textContent=abierto?'Desde las '+clk(abierto.a)+(isAux?' · toca el icono para volver a «En línea»':''):'';
     var lim=$('a-lim');
     if(abierto&&s.lim){
-      var LI=(Y.limites&&Y.limites[id])||{lim:s.lim,aviso:id==='com'?10:3},L=LI.lim||s.lim,AV=LI.aviso||3;
-      var d=usoLim(id,n),rest=L-d,p=Math.min(100,d/L*100),nivel=d>L?2:(rest<=AV?1:0);
+      var LI=(Y.limites&&Y.limites[id])||{lim:s.lim,aviso:id==='com'?10:3},L=LI.lim||s.lim,avl=LI.aviso||3;
+      var d=usoLim(id,n),rest=L-d,p=Math.min(100,d/L*100),nivel=d>L?2:(rest<=avl?1:0);
       lim.hidden=false;lim.className='lim'+(nivel===2?' over':(nivel===1?' near':''));$('a-limbar').style.width=p+'%';
       $('a-limt').textContent=(id==='com'?'Tu comida: ':'Tiempo personal: ')+L+' min';
       $('a-limx').textContent=nivel===2?'+'+Math.max(1,Math.round(d-L))+' min de más':'Te quedan '+Math.max(1,Math.ceil(rest))+' min';
