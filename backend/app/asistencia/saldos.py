@@ -154,7 +154,8 @@ def leer_xlsx(raw: bytes) -> Dict[str, Any]:
 
 
 def importar(raw: bytes, archivo: str, who: str, corte: Optional[dt.date] = None) -> Dict[str, Any]:
-    """Guarda el archivo como el saldo vigente. `corte` (por omisión hoy): los días de vacaciones con fecha posterior se descuentan del total del archivo."""
+    """Guarda el archivo como el saldo vigente. `corte` (por omisión hoy) es la fecha a la que corresponde el total del archivo (columna «TOTAL DE DÍAS DISPONIBLES»): los días de vacaciones con fecha
+    posterior se descuentan de ese total (parche 18.29: Dirección puede indicarla al cargar, p. ej. el día en que Recursos Humanos cerró el archivo)."""
     r = leer_xlsx(raw)
     corte = corte or hoy_local()
     d = {"corte": corte.isoformat(), "cargado": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "cargado_por": who,

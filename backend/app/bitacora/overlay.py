@@ -258,7 +258,8 @@ def contexto(wb, kpi_rows=None, tk_rows=None, cal_rows=None, hoy: Optional[dt.da
                 fc, hc = r[ix["Fecha de Cierre"]], r[ix["Hora de Cierre"]] if "Hora de Cierre" in ix else None
                 ctx.tickets_detalle[k] = {"est": r[ix["Estatus del Ticket"]], "fcie": _d(fc).isoformat() if fc is not None else None,
                                           "hcie": _hhmm_celda(hc), "sub": validar.norm(r[ix["Subcategoría de Cierre"]] or ""),
-                                          "emp": por_nombre.get(str(r[ix["Nombre del Agente"]]).strip())}
+                                          "emp": por_nombre.get(str(r[ix["Nombre del Agente"]]).strip()),
+                                          "fpc": _fpc_celda(r[ix["Fecha Primer contacto"]]) if "Fecha Primer contacto" in ix else None}
     for part, hoja in (("calex", "Calidad Interna - Experts"), ("caltc", "Calidad Interna - Tech Champs")):
         if not base and hoja in wb.sheetnames:
             _, ix, rows = _hoja(wb, hoja)
@@ -271,16 +272,26 @@ def contexto(wb, kpi_rows=None, tk_rows=None, cal_rows=None, hoy: Optional[dt.da
         ctx.kpis_existentes.add((d["fecha"], d["emp"]))
     for d in cap.get("tickets", {}).values():
         ctx.tickets_existentes[str(d["folio"])] = _estado_ticket(d["est"], d["fcie"])
-        ctx.tickets_detalle[str(d["folio"])] = {"est": d["est"], "fcie": d.get("fcie"), "hcie": d.get("hcie"), "sub": validar.norm(d.get("sub") or ""), "emp": d.get("emp")}
+        ctx.tickets_detalle[str(d["folio"])] = {"est": d["est"], "fcie": d.get("fcie"), "hcie": d.get("hcie"), "sub": validar.norm(d.get("sub") or ""), "emp": d.get("emp"),
+                                                "fpc": ((d.get("fpc") or "") + " " + (d.get("hpc") or "")).strip() or None}
     for d in cap.get("calidad", {}).values():
         ctx.cal_existentes.add((d["part"], d["fecha"], d["emp"], str(d["tk"])))
     return ctx
 
 
+def _fpc_celda(v) -> Optional[str]:
+    """'AAAA-MM-DD HH:MM' de una celda de fecha con hora, o None (vacía o texto que no se entiende)."""
+    return f"{v.date().isoformat()} {v.hour:02d}:{v.minute:02d}" if isinstance(v, dt.datetime) else None
+
+
 def _hoja(wb, nombre):
     ws = wb[nombre]
     head = [c.value for c in ws[1]]
-    return head, {h: i for i, h in enumerate(head)}, [r for r in ws.iter_rows(min_row=2, values_only=True)]
+    ix, rows = {h: i for i, h in enumerate(head)}, [r for r in ws.iter_rows(min_row=2, values_only=True)]
+    if nombre == "Tickets Diarios":                                    # parche 18.29: layout nuevo -> nombres de siempre
+        from app.data import pipeline as _p
+        return _p.normaliza_tickets(head, ix, rows)
+    return head, ix, rows
 
 
 # ------------------------------------------------------------------ mezcla con las filas del libro
@@ -297,12 +308,25 @@ def fila_kpi(head, ix, d):
                               "CSAT (%)": d["cs"], "1ª Respuesta (seg)": d["r1"], "Respuesta Final (min)": d["rf"], "Notas": d.get("notas")})
 
 
+def _dt_hm(f: Optional[str], h: Optional[str]):
+    return dt.datetime.combine(dt.date.fromisoformat(f), _t(h) or dt.time(0, 0)) if f else None
+
+
 def fila_ticket(head, ix, d):
-    return _fila(head, ix, **{"ID de Ticket": d.get("idt"), "Fecha de Llegada del Ticket": _dtm(d.get("flle")), "Hora de Llegada del Ticket": _t(d.get("hlle")),
-                              "Fecha de Recepción": _dtm(d["fecha"]), "Hora de Recepción": _t(d.get("hora")), "Folio de Ticket (Conekta)": d["folio"],
-                              "Nombre del Agente": d["nom"], "Tipo de Agente (auto)": d["tipo"], "Subcategoría de Cierre": d["sub"],
-                              "Categoría (auto)": d.get("catg"), "SLA Esperado (auto)": d.get("sla") or 0, "Estatus del Ticket": d["est"],
-                              "Fecha de Cierre": _dtm(d.get("fcie")), "Hora de Cierre": _t(d.get("hcie")), "Notas": d.get("notas")})
+    """Una fila de «Tickets Diarios». Lleva los valores con los nombres de columna de siempre Y con los del layout nuevo (parche 18.29):
+    `_fila` solo llena las columnas que la hoja trae, así sirve para cualquiera de los dos layouts."""
+    ini, pc, fin = _dt_hm(d.get("fecha"), d.get("hora")), _dt_hm(d.get("fpc"), d.get("hpc")), _dt_hm(d.get("fcie"), d.get("hcie"))
+    vals = {"ID de Ticket": d.get("idt"), "Fecha de Llegada del Ticket": _dtm(d.get("flle")), "Hora de Llegada del Ticket": _t(d.get("hlle")),
+            "Fecha de Recepción": _dtm(d["fecha"]), "Hora de Recepción": _t(d.get("hora")), "Folio de Ticket (Conekta)": d["folio"],
+            "Nombre del Agente": d["nom"], "Tipo de Agente (auto)": d["tipo"], "Subcategoría de Cierre": d["sub"],
+            "Categoría (auto)": d.get("catg"), "SLA Esperado (auto)": d.get("sla") or 0, "Estatus del Ticket": d["est"],
+            "Fecha de Cierre": _dtm(d.get("fcie")), "Hora de Cierre": _t(d.get("hcie")), "Notas": d.get("notas")}
+    vals.update({"Estatus": d["est"], "ID": d["folio"], "Fecha Asignacion": _dtm(d.get("flle") or d.get("fecha")), "Agente": d["nom"], "Fecha inicio": ini,
+                 "Fecha Primer contacto": pc, "Fecha Fin": fin, "Hora de asignacion": _t(d.get("hora")), "Fecha de cierre": _dtm(d.get("fcie")),
+                 "Hora de cierre": _t(d.get("hcie")), "Tipificacion": d["sub"],
+                 "1er contacto en segundos": round((pc - ini).total_seconds()) if ini and pc and pc >= ini else None,
+                 "Respuesta final minutos": round((fin - pc).total_seconds() / 60.0, 1) if pc and fin and fin >= pc else None})
+    return _fila(head, ix, **vals)
 
 
 def fila_calidad(head, ix, d, crit):

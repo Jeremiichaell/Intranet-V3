@@ -129,6 +129,8 @@ def validar_kpis(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[str, A
                                           ("r1", "1ª Respuesta (seg)", None, 600, "muy por arriba de lo habitual"),
                                           ("rf", "Respuesta Final (min)", None, 120, "muy por arriba de lo habitual")):
             if v[k] == "":
+                if k in ("r1", "rf"):                                    # parche 18.29: salen de «Tickets Diarios» (Primer contacto y Fin); capturarlos aquí es opcional
+                    continue
                 er.append(f"Falta {nombre}"); continue
             n = _num(v[k])
             if n is None:
@@ -155,10 +157,52 @@ def validar_kpis(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[str, A
 
 
 # ------------------------------------------------------------------ Tickets Diarios
+_RE_ISO = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2})(?::\d{2})?)?$")
+_RE_LAT = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}:\d{2})(?::\d{2})?)?$")
+# Cómo se llamaban las columnas de siempre vs. las del reporte de Conekta (parche 18.29): solo para que los mensajes hablen el idioma de la plantilla
+_NOMBRES_NUEVOS = (("Fecha de Llegada del Ticket", "Fecha Asignacion"), ("Hora de Recepción", "la hora de Fecha inicio"), ("Fecha de Recepción", "Fecha inicio"),
+                   ("Hora de Cierre", "la hora de Fecha Fin"), ("Fecha de Cierre", "Fecha Fin"), ("Folio de Ticket (Conekta)", "ID"),
+                   ("Subcategoría de Cierre", "Tipificacion"), ("Estatus del Ticket", "Estatus"), ("la recepción", "el inicio"), ("el cierre", "el cierre"))
+
+
+def _fh(x: Any) -> Tuple[str, str]:
+    """'2026-11-23 08:15' / '23/11/2026 08:15' / '2026-11-23' -> ('2026-11-23', '08:15'). Lo que no se entiende vuelve tal cual para que la validación lo marque."""
+    t = tc(x)
+    m = _RE_ISO.match(t)
+    if m:
+        return m.group(1), m.group(2) or ""
+    m = _RE_LAT.match(t)
+    if m:
+        return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}", m.group(4) or ""
+    return t, ""
+
+
+def tickets_a_claves_de_siempre(raw: Dict[str, Any], ctx: "Contexto") -> Tuple[Dict[str, Any], bool, Optional[str]]:
+    """El reporte de Conekta trae Estatus, ID, Fecha Asignacion, Agente (nombre), Fecha inicio, Fecha Primer contacto, Fecha Fin y Tipificacion (fecha y hora juntas).
+    Lo traduce a las claves con las que trabaja el resto (fecha/hora, fcie/hcie, folio, emp, sub, est) y agrega fpc/hpc. Devuelve (fila, es_layout_nuevo, error_de_agente)."""
+    if not any(k in raw for k in ("ini", "fin", "fpc")):
+        return raw, False, None
+    r = dict(raw)
+    r["fecha"], r["hora"] = _fh(raw.get("ini"))
+    r["fcie"], r["hcie"] = _fh(raw.get("fin"))
+    r["fpc"], r["hpc"] = _fh(raw.get("fpc"))
+    r["flle"], r["hlle"] = _fh(raw.get("flle"))[0], ""
+    err = None
+    if not tc(raw.get("emp")) and tc(raw.get("nom")):
+        emp, amb = _buscar_por_nombre(ctx, tc(raw.get("nom")))
+        if emp:
+            r["emp"] = emp
+        else:
+            err = (f'El nombre "{tc(raw.get("nom"))}" coincide con más de un agente; usa el nombre completo del catálogo' if amb
+                   else f'El agente "{tc(raw.get("nom"))}" no está en el catálogo de Agentes')
+    return r, True, err
+
+
 def validar_tickets(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[str, Any]]:
     out, seen = [], {}
     for i, raw in enumerate(filas):
-        v = {k: tc(raw.get(k)) for k in ("flle", "hlle", "fecha", "hora", "folio", "emp", "nom", "sub", "est", "fcie", "hcie")}
+        raw, nuevo, err_agente = tickets_a_claves_de_siempre(raw, ctx)
+        v = {k: tc(raw.get(k)) for k in ("flle", "hlle", "fecha", "hora", "folio", "emp", "nom", "sub", "est", "fcie", "hcie", "fpc", "hpc")}
         o = {"n": raw.get("_fila") or i + 2, "v": v, "er": [], "av": [], "st": "ok", "datos": None}
         er, av = o["er"], o["av"]
         previo = ctx.tickets_existentes.get(v["folio"]) if v["folio"] else None
@@ -167,7 +211,7 @@ def validar_tickets(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[str
         for k, nombre, req, cerr in (("flle", "Fecha de Llegada del Ticket", True, False), ("fecha", "Fecha de Recepción", True, True), ("fcie", "Fecha de Cierre", False, True)):
             x = v[k]
             if x == "":
-                if req and not (k == "flle" and previo in ("pend", "sin")):
+                if req and not (k == "flle" and (nuevo or previo in ("pend", "sin"))):
                     er.append(f"Falta {nombre}")
                 continue
             f = _fecha(x) if re.match(r"^\d{4}-\d{2}-\d{2}$", x) else None
@@ -181,7 +225,7 @@ def validar_tickets(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[str
         for k, nombre, req in (("hlle", "Hora de Llegada del Ticket", True), ("hora", "Hora de Recepción", True), ("hcie", "Hora de Cierre", False)):
             x = v[k]
             if x == "":
-                if req and not (k == "hlle" and previo in ("pend", "sin")):
+                if req and not (k == "hlle" and (nuevo or previo in ("pend", "sin"))):
                     er.append(f"Falta {nombre}")
             elif _hora(x) is None:
                 er.append(f'{nombre} debe ir como HH:MM en 24 horas (llegó "{x}")')
@@ -190,7 +234,7 @@ def validar_tickets(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[str
         elif not re.match(r"^\d+$", v["folio"]):
             er.append(f'Folio de Ticket (Conekta) debe ser un número entero (llegó "{v["folio"]}")')
         if not v["emp"]:
-            er.append("Falta No. de Empleado")
+            er.append(err_agente or ("Falta Agente" if nuevo else "Falta No. de Empleado"))
         elif not ag:
             er.append(f'El No. de Empleado {v["emp"]} no está en el catálogo de Agentes')
         elif ag["t"] not in TIPOS_AGENTE:
@@ -216,6 +260,22 @@ def validar_tickets(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[str
             er.append("La recepción es anterior a la llegada del ticket")
         if rc and ci and ci < rc:
             er.append("El cierre es anterior a la recepción")
+        pcf = _fecha(v["fpc"]) if re.match(r"^\d{4}-\d{2}-\d{2}$", v["fpc"]) else None
+        if v["fpc"] and pcf is None:
+            er.append(f'Fecha Primer contacto debe ir como AAAA-MM-DD HH:MM (llegó "{v["fpc"]}")')
+        elif pcf is not None:
+            if not _hora(v["hpc"]):
+                er.append("Fecha Primer contacto debe traer fecha y hora")
+            elif pcf > ctx.hoy:
+                er.append("Fecha Primer contacto es futura")
+            else:
+                pc = (pcf, _hora(v["hpc"]))
+                if rc and pc < rc:
+                    er.append("El primer contacto es anterior al inicio del ticket")
+                if ci and ci < pc:
+                    er.append("El cierre es anterior al primer contacto")
+        elif nuevo and ci and v["est"] == "Resuelto":
+            av.append("Sin Fecha Primer contacto: este ticket no cuenta para 1ª Respuesta ni Respuesta Final")
         if v["est"] == "Resuelto" and (not v["fcie"] or not v["hcie"]):
             er.append("Un ticket Resuelto necesita fecha y hora de cierre")
         elif v["est"] in ("En Espera", "Escalado") and v["fcie"]:
@@ -230,19 +290,27 @@ def validar_tickets(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[str
                 seen[kk] = o["n"]
         existe = False
         if not er and previo == "res":                   # parche 18.19: la última carga de un folio manda; solo es «ya cargada» si no cambia nada
-            nuevo = {"est": v["est"], "fcie": fechas["fcie"].isoformat() if "fcie" in fechas else None, "hcie": _hhmm(v["hcie"]) or None,
-                     "sub": norm(tip["sub"] if tip else v["sub"]), "emp": v["emp"]}
+            nuevo_d = {"est": v["est"], "fcie": fechas["fcie"].isoformat() if "fcie" in fechas else None, "hcie": _hhmm(v["hcie"]) or None,
+                       "sub": norm(tip["sub"] if tip else v["sub"]), "emp": v["emp"], "fpc": (v["fpc"] + " " + _hhmm(v["hpc"])).strip() or None}
             det = ctx.tickets_detalle.get(v["folio"])
             if v["est"] in ("En Espera", "Escalado") and not v["fcie"]:
                 av.append(f'Reabre un ticket que estaba Resuelto: pasa a {v["est"]} y vuelve a contarse como pendiente')
             elif det is not None:
-                dif = [n for k, n in (("est", "estatus"), ("fcie", "fecha de cierre"), ("hcie", "hora de cierre"), ("sub", "subcategoría"), ("emp", "agente")) if (det.get(k) or None) != (nuevo[k] or None)]
+                dif = [n for k, n in (("est", "estatus"), ("fcie", "fecha de cierre"), ("hcie", "hora de cierre"), ("sub", "subcategoría"), ("emp", "agente"),
+                                      ("fpc", "primer contacto")) if (det.get(k) or None) != (nuevo_d[k] or None)]
                 if dif:
                     av.append("Actualiza un ticket ya cargado (cambia: " + ", ".join(dif) + ")")
                 else:
                     existe = True
             else:
                 existe = True
+        if nuevo:
+            def _n(m):
+                for a_, b_ in _NOMBRES_NUEVOS:
+                    m = m.replace(a_, b_)
+                return m
+            o["er"], o["av"] = [_n(m) for m in er], [_n(m) for m in av]
+            er, av = o["er"], o["av"]
         o["st"] = "error" if er else ("aviso" if av else "ok")
         o["previo"] = previo
         if existe:
@@ -252,7 +320,8 @@ def validar_tickets(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[str
                           "fecha": fechas["fecha"].isoformat(), "hora": _hhmm(v["hora"]), "folio": int(v["folio"]), "emp": v["emp"],
                           "nom": ag["n"], "tipo": ag["t"], "sub": (tip["sub"] if tip else v["sub"]), "catg": tip["catg"] if tip else None,
                           "sla": tip["sla"] if tip else None, "est": v["est"],
-                          "fcie": fechas["fcie"].isoformat() if "fcie" in fechas else None, "hcie": _hhmm(v["hcie"]) or None}
+                          "fcie": fechas["fcie"].isoformat() if "fcie" in fechas else None, "hcie": _hhmm(v["hcie"]) or None,
+                          "fpc": pcf.isoformat() if pcf else None, "hpc": _hhmm(v["hpc"]) or None}
             o["clave"] = v["folio"]
         out.append(o)
     return out

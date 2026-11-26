@@ -21,7 +21,7 @@ import datetime as dt
 import logging
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from app.access.profiles import Perfil
@@ -247,16 +247,25 @@ def saldos_resumen(request: Request):
 
 
 @router.post("/api/vacaciones/saldos")
-async def saldos_cargar(request: Request, archivo: UploadFile = File(...)):
-    """Dirección carga el Excel de vacaciones de Recursos Humanos: sustituye al saldo vigente (el corte es hoy)."""
+async def saldos_cargar(request: Request, archivo: UploadFile = File(...), corte: Optional[str] = Form(None)):
+    """Dirección carga el Excel de vacaciones de Recursos Humanos: sustituye al saldo vigente. `corte` (AAAA-MM-DD) es la fecha a la que corresponde el
+    total del archivo: lo que se capture como vacaciones DESPUÉS de esa fecha (y hasta hoy) se descuenta. Si no se da, es hoy."""
     s = _require_session(request)
     if _perfil(s) != Perfil.DIRECCION:
         raise HTTPException(status_code=403, detail="Solo Dirección puede cargar los saldos de vacaciones.")
     raw = await archivo.read(parser.MAX_UPLOAD_BYTES + 1)
     if len(raw) > parser.MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="El archivo es demasiado grande.")
+    fcorte = None
+    if corte and corte.strip():
+        try:
+            fcorte = dt.date.fromisoformat(corte.strip())
+        except ValueError:
+            raise HTTPException(status_code=400, detail="La fecha de corte debe ir como AAAA-MM-DD.")
+        if fcorte > saldos.hoy_local():
+            raise HTTPException(status_code=400, detail="La fecha de corte no puede ser futura.")
     try:
-        r = await asyncio.to_thread(saldos.importar, raw, archivo.filename or "vacaciones.xlsx", _quien(s))
+        r = await asyncio.to_thread(saldos.importar, raw, archivo.filename or "vacaciones.xlsx", _quien(s), fcorte)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     log.info("vacaciones: %s cargó saldos (%s personas, corte %s)", s.get("correo"), r["empleados"], r["corte"])

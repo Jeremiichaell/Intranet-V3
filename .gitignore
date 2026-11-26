@@ -8,6 +8,8 @@
 # Datos reales (personal, asistencia, evidencia, bitácora)
 backend/data/
 data/
+# backend/app/data/ es código (pipeline de KPIs), no datos: la regla data/ de arriba lo ocultaba por error
+!backend/app/data/
 *.db
 *.sqlite
 *.sqlite3

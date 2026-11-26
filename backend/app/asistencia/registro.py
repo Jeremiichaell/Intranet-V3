@@ -89,16 +89,37 @@ def _al_dia(h: Optional[Dict[str, Any]], d: str) -> Optional[Dict[str, Any]]:
 
 
 def _agente_ds(ds: Optional[Dict[str, Any]], num: str, nombre: str) -> Optional[Dict[str, Any]]:
+    """Lo que el supervisor tiene capturado de esta persona en Asistencia, con la MISMA regla con la que el dash une los renglones (`parecido` en deriveData):
+    mismo No. de empleado, mismas palabras en otro orden, o todas las palabras de uno están en el otro (mínimo dos) cuando el otro renglón no es de otro número.
+    Si la persona está repartida en varios renglones (un nombre editado en Equipo, un apellido de menos), se juntan sus días y el último manda, como en la pantalla del
+    supervisor. Antes solo se leía el primer renglón exacto: una asistencia puesta a mano en otro renglón no llegaba al agente y le salía falta o retardo."""
     if not ds:
         return None
-    clave = tuple(sorted(agentes._tokens(nombre)))
+    nt = set(agentes._tokens(nombre))
+    clave = tuple(sorted(nt))
+    hits: List[Dict[str, Any]] = []
     for a in ds.get("agents", []):
-        if mapping.clean_num(a.get("num")) == num and num:
-            return a
-    for a in ds.get("agents", []):
-        if tuple(sorted(agentes._tokens(a.get("name")))) == clave or parser.norm_name(a.get("name")) == parser.norm_name(nombre):
-            return a
-    return None
+        an = mapping.clean_num(a.get("num"))
+        at = set(agentes._tokens(a.get("name")))
+        igual = bool(num) and an == num
+        if not igual:
+            if tuple(sorted(at)) == clave or parser.norm_name(a.get("name")) == parser.norm_name(nombre):
+                igual = True
+            elif not (an and num and an != num):                                   # otro número = otra persona
+                corto, largo = (at, nt) if len(at) <= len(nt) else (nt, at)
+                igual = len(corto) >= 2 and corto <= largo
+        if igual:
+            hits.append(a)
+    if not hits:
+        return None
+    if len(hits) == 1:
+        return hits[0]
+    junto: Dict[str, Any] = dict(hits[0])
+    junto["days"], junto["gh"] = {}, {}
+    for a in hits:
+        junto["days"].update(a.get("days") or {})
+        junto["gh"].update(a.get("gh") or {})
+    return junto
 
 
 def _primera_checada(cache: Dict[str, Any], num: str, fecha: str) -> Optional[int]:

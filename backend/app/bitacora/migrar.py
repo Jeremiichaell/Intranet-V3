@@ -67,7 +67,11 @@ def _filas(wb, hoja: str):
         return [], {}, []
     ws = wb[hoja]
     head = [c.value for c in ws[1]]
-    return head, {h: i for i, h in enumerate(head) if h}, [r for r in ws.iter_rows(min_row=2, values_only=True)]
+    ix, rows = {h: i for i, h in enumerate(head) if h}, [r for r in ws.iter_rows(min_row=2, values_only=True)]
+    if hoja == "Tickets Diarios":                                       # parche 18.29: layout nuevo -> nombres de siempre
+        from app.data import pipeline as _p
+        return _p.normaliza_tickets(head, ix, rows)
+    return head, ix, rows
 
 
 def _vacia(r) -> bool:

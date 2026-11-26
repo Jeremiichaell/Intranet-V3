@@ -650,4 +650,4 @@ Todas exigen sesión salvo las pantallas públicas de acceso. Entre paréntesis,
 | 18.26 | Respuesta Final en horas, campanita solo operativa para Supervisor, excesos de ayer, plantilla vigente en Asistencia |
 | 18.27 | Mi asistencia cuadra con el checador, Site exige checador en todas las campañas, Reactivar, Headcount y En vivo, auxiliar que no se pierde al bloquear equipo, «Activar avisos» |
 | 18.28 | Saldos de vacaciones, Home programado, campanita que se limpia, récord igual para agente y supervisor, nombres sincronizados, Equipo siempre al día |
-| 18.29 | Corrección: «Mi día» vacío en la pantalla del agente en Home office |
+| 18.29 | Tickets Diarios con el layout de Conekta (en el Excel y en Cargar datos; 1ª Respuesta y Respuesta Final salen de los tickets), Pendientes sin el «uno de más», «Mi día» vacío en Home office, fecha de corte al cargar vacaciones, récord del agente igual al panel del supervisor |
