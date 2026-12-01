@@ -40,10 +40,10 @@ La bitácora con el layout nuevo de Tickets Diarios ya está en SharePoint (el 1
 
 ## Archivos
 Nuevos: `app/auxiliares/tickets.py`, `app/facturas/` (`__init__`, `motor`), `app/produccion/` (`__init__`, `motor`), `app/routers/facturas.py`, `app/routers/produccion.py`, `tests/test_tickets_en_vivo.py`, `tests/test_auxiliares_desayuno.py`, `tests/test_facturas_motor.py`, `tests/test_produccion_motor.py`, `tests/test_produccion_sin_tipo.py`, `05_aux_ticket.sql` (raíz del zip).
-Modificados: `app/auxiliares/{store,limites}.py`, `app/routers/{auxiliares,campanas}.py`, `app/data/pipeline.py`, `app/guardias/push.py`, `app/main.py`, `app/frontend/{dashboard,auxiliares}.html`, `tools/convertir_tickets_layout.py`, `tests/test_parche_18_24.py`, `tests/test_parche_18_25.py`.
+Modificados: `app/auxiliares/{store,limites}.py`, `app/routers/{auxiliares,campanas}.py`, `app/data/pipeline.py`, `app/guardias/push.py`, `app/main.py`, `app/frontend/{dashboard,auxiliares}.html`, `tools/convertir_tickets_layout.py`, `tests/test_parche_18_24.py`, `tests/test_parche_18_25.py`, `tests/conftest.py`.
 
 ## Cómo probar tras instalar
-1. `pytest tests/` (en la copia del servidor, con todos los archivos). En la copia de desarrollo pasan 642, se omiten 3 y fallan solo las 6 de correo; 5 módulos no cargan por archivos que solo existen en el servidor, igual que en 18.28/18.29.
+1. `pytest tests/` en el servidor: debe pasar todo (con el 18.29 pasaron 685, 2 omitidas y 1 falla de fecha que este parche ya corrige). En la copia de desarrollo pasan 642 y se omiten 9: `tests/conftest.py` ahora avisa y omite las pruebas de correo (el `mailer.py` de desarrollo es un stub) y los módulos que necesitan archivos que solo existen en el servidor (`fake_asistencia_api.py`, `test_seguimiento.py`). En el servidor no se omite nada.
 2. Arrancar el servicio y revisar el log: no debe haber errores y debe existir la tabla `aux_ticket`.
 3. Perfil de un agente de Conekta: aparecen las tres píldoras y, en Operativo, «Mis tickets». Cualquier agente que entre antes de las 11:00 ve «Desayuno» entre Comida y Personal.
 4. Dashboard, Conekta: Producción, KPIs y Pendientes iguales que antes (las cifras no cambian; solo desaparece el «null» de los agentes dados de baja).
