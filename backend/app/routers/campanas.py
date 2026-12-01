@@ -22,11 +22,13 @@ import asyncio
 import datetime as dt
 import io
 import logging
+import os
+import re
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from app.access.profiles import Perfil
@@ -37,6 +39,19 @@ from app.config import config
 from app.guardias import agentes
 
 router = APIRouter(prefix="/api/campanas", tags=["campanas"])
+
+_LOGOS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "logos")
+
+
+@router.get("/{slug}/logo.png")
+def logo_campana(slug: str):
+    """Mini logo de la campaña (frontend/logos/<slug>.png). Si no existe contesta 404 y el dashboard muestra una inicial con el color de la campaña."""
+    if not re.fullmatch(r"[a-z0-9_-]{1,40}", slug):
+        raise HTTPException(status_code=404, detail="No existe.")
+    f = os.path.join(_LOGOS, slug + ".png")
+    if not os.path.isfile(f):
+        raise HTTPException(status_code=404, detail="No existe.")
+    return FileResponse(f, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
 log = logging.getLogger("campanas.router")
 
 MAX_FILAS = 2000
@@ -69,12 +84,50 @@ def _quien(s: dict) -> str:
     return str(s.get("correo", "")).lower()
 
 
+def _tiene_produccion(slug: str) -> bool:
+    try:
+        from app.produccion import motor
+        return bool(motor.config(slug))
+    except Exception:                                                              # noqa: BLE001
+        return False
+
+
+def _tiene_kpis(slug: str) -> bool:
+    """KPIs de una campaña nueva: solo existe cuando ya cargó datos y su producción se configuró con SLA (ese cumplimiento es su KPI)."""
+    try:
+        from app.produccion import motor
+        c = motor.config(slug)
+        return bool(c and motor.hay_sla(c) and c.get("kpis_activo", True) and motor.tiene_datos(slug))
+    except Exception:                                                              # noqa: BLE001
+        return False
+
+
+def _tiene_pendientes(slug: str) -> bool:
+    """Pendientes de una campaña nueva: solo aparece cuando ya cargó datos y dijo que le quedan pendientes al día siguiente."""
+    try:
+        from app.produccion import motor
+        c = motor.config(slug)
+        return bool(c and c.get("pendientes") and motor.tiene_datos(slug))
+    except Exception:                                                              # noqa: BLE001
+        return False
+
+
+def _tiene_facturas(d: Dict[str, Any]) -> bool:
+    """Trazabilidad de facturas (Mesa de Facturación): se enciende sola en campañas de facturación o cuando quien crea campañas la activa."""
+    try:
+        from app.facturas import motor
+        return motor.activo(d["slug"], d.get("nombre", ""))
+    except Exception:                                                              # noqa: BLE001
+        return False
+
+
 def _publica(d: Dict[str, Any]) -> Dict[str, Any]:
     p = store.personal(d["slug"])
     return {"slug": d["slug"], "nombre": d["nombre"], "cliente": d.get("cliente", ""), "tipo": d.get("tipo", "CC"), "descripcion": d.get("descripcion", ""),
             "inicio": d.get("inicio"), "inicio_operacion": d.get("inicio_operacion") or d.get("inicio"), "plantilla_contratada": d.get("plantilla_contratada"), "lote": d.get("lote"),
             "contrato": d.get("contrato"), "indefinido": bool(d.get("indefinido")), "inicio_contrato": d.get("inicio_contrato"), "fin_contrato": d.get("fin_contrato"),
             "posiciones": d.get("posiciones") or [], "multi": bool(d.get("multi")),
+            "kpis": _tiene_kpis(d["slug"]), "pendientes": _tiene_pendientes(d["slug"]), "produccion": _tiene_produccion(d["slug"]), "facturas": _tiene_facturas(d),
             "agentes": sum(1 for x in p if x["rol"] == "agente"), "team_leaders": sum(1 for x in p if x["rol"] == "team_leader"),
             "supervisores": sum(1 for x in p if x["rol"] == "supervisor")}
 

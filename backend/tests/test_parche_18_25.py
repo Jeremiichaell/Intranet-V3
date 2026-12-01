@@ -77,7 +77,7 @@ def test_solo_supervisor_o_direccion_ven_los_avisos(reloj):
 # ---------------------------------------------------------------- lo que ve el agente
 def test_la_pantalla_recibe_los_limites_del_servidor(reloj):
     activa(); a = agente_http(); _inicia(a)
-    assert a.get("/api/auxiliares/yo").json()["limites"] == {"com": {"lim": 60, "aviso": 10}, "per": {"lim": 15, "aviso": 3}}
+    assert a.get("/api/auxiliares/yo").json()["limites"] == {"com": {"lim": 60, "aviso": 10}, "des": {"lim": 15, "aviso": 3}, "per": {"lim": 15, "aviso": 3}}
 
 
 def test_un_limite_distinto_por_variable_de_entorno(monkeypatch):

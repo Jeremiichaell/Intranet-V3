@@ -23,15 +23,15 @@ import threading
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Column, DateTime, Integer, String, create_engine, select
+from sqlalchemy import Column, DateTime, Float, Integer, String, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.asistencia import store as astore
 
 TZ = ZoneInfo("America/Mexico_City")
-ESTADOS = ("on", "com", "per", "ret", "cap", "reu", "rh", "tec")
+ESTADOS = ("on", "com", "des", "per", "ret", "cap", "reu", "rh", "tec", "tkt", "fac")
 AUX = ESTADOS[1:]
-NOMBRES = {"on": "En línea", "com": "Comida", "per": "Personal", "ret": "Retro supervisor", "cap": "Capacitación", "reu": "Reunión", "rh": "RH", "tec": "Problemas técnicos"}
+NOMBRES = {"on": "En línea", "com": "Comida", "des": "Desayuno", "per": "Personal", "ret": "Retro supervisor", "cap": "Capacitación", "reu": "Reunión", "rh": "RH", "tec": "Problemas técnicos", "tkt": "Con ticket", "fac": "Trabajando"}
 MODOS = ("home", "ofi")
 GAP_SEG = int(os.environ.get("AUXILIARES_GAP_SEG", "180"))      # sin latido por más de esto: sin conexión
 GAP_AUSENTE_SEG = int(os.environ.get("AUXILIARES_GAP_AUSENTE_SEG", "7200"))   # en Comida, Personal y demás auxiliares el agente se fue de su lugar y bloquea o suspende el equipo: ese hueco sin latidos
@@ -40,7 +40,7 @@ GAP_AUSENTE_SEG = int(os.environ.get("AUXILIARES_GAP_AUSENTE_SEG", "7200"))   # 
 
 def _tope_hueco(estado: str) -> int:
     """Cuántos segundos sin latido aguanta un tramo antes de cortarse: «En línea» corta a los GAP_SEG (sin señal = sin conexión); un auxiliar declarado aguanta más."""
-    return GAP_SEG if estado == "on" else max(GAP_SEG, GAP_AUSENTE_SEG)
+    return GAP_SEG if estado in ("on", "tkt", "fac") else max(GAP_SEG, GAP_AUSENTE_SEG)           # «Con ticket» es trabajo activo: sin latido se corta como «En línea»
 
 
 class Conflicto(Exception):
@@ -65,6 +65,26 @@ class Evento(Base):
     latido = Column(DateTime, nullable=False)                         # UTC, última señal de la pantalla
     nota = Column(String(300), nullable=True)                         # p. ej. el problema técnico que describió el agente
     origen = Column(String(10), nullable=False, default="agente")     # agente | auto (cierre del sistema) | corte (se cortó por falta de latido)
+
+
+class Ticket(Base):
+    """Un ticket que el agente declaró trabajar (parche 18.30). Puede tener varios a la vez (hasta `max` simultáneos); cada uno con su estado y su reloj."""
+    __tablename__ = "aux_ticket"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    campana = Column(String(40), nullable=False, index=True)
+    num = Column(String(40), nullable=False, index=True)              # No. de Empleado
+    nombre = Column(String(200), nullable=False)
+    fecha = Column(String(10), nullable=False, index=True)            # AAAA-MM-DD (día local en que lo tomó)
+    ticket = Column(String(20), nullable=False, index=True)           # número del ticket (Conekta/Zendesk)
+    estado = Column(String(12), nullable=False, index=True)           # trabajando | espera | escalado | cerrado | venc (se pasó de la ventana sin cerrar)
+    tomado = Column(DateTime, nullable=False)                         # UTC, cuando lo tomó
+    t0 = Column(DateTime, nullable=True)                              # UTC, inicio de la ventana de trabajo actual (solo «trabajando»)
+    trab_s = Column(Float, nullable=False, default=0.0)               # segundos ya trabajados (sin contar la ventana actual)
+    pc = Column(DateTime, nullable=True)                              # UTC, primer contacto con el cliente
+    ay = Column(DateTime, nullable=True)                              # UTC, cuando pidió ayuda
+    ext = Column(Integer, nullable=False, default=0)                  # veces que renovó la ventana
+    fin = Column(DateTime, nullable=True)                             # UTC, cuando lo cerró o escaló
+    cambio = Column(DateTime, nullable=False)                         # UTC, último cambio de estado
 
 
 _lock = threading.Lock()
@@ -139,13 +159,29 @@ def _repara(s: Session, num: str, now: dt.datetime) -> Optional[Evento]:
         _cierra(ev, ev.latido, "auto")
         s.flush()
         return None
+    if ev.estado == "tkt":                                                  # parche 18.30: «Con ticket» dura mientras haya tickets «trabajando» (ver app/auxiliares/tickets.py)
+        from app.auxiliares import tickets
+        resta, cuando = tickets.expirar(s, ev.num, now)
+        if resta == 0:
+            viejo = (now - ev.latido).total_seconds() > GAP_SEG
+            fin = ev.latido if viejo else min(now, cuando or now)
+            _cierra(ev, fin, "corte" if viejo else "auto")
+            nuevo = Evento(campana=ev.campana, num=ev.num, nombre=ev.nombre, fecha=ev.fecha, estado="on", modo=ev.modo, ini=now if viejo else fin, latido=now if viejo else ev.latido, origen="auto")
+            s.add(nuevo)
+            s.flush()
+            return nuevo
     if (now - ev.latido).total_seconds() > _tope_hueco(ev.estado):
         _cierra(ev, ev.latido, "corte")
-        nuevo = Evento(campana=ev.campana, num=ev.num, nombre=ev.nombre, fecha=ev.fecha, estado=ev.estado, modo=ev.modo, ini=now, latido=now, nota=ev.nota, origen="agente")
+        # una factura abierta que se quedó sin señal no se «retoma» sola: el agente vuelve a «En línea» y, al regresar, la factura se le restaura para que la termine
+        nuevo = Evento(campana=ev.campana, num=ev.num, nombre=ev.nombre, fecha=ev.fecha, estado=("on" if ev.estado == "fac" else ev.estado), modo=ev.modo, ini=now, latido=now, nota=ev.nota, origen="agente")
         s.add(nuevo)
         s.flush()
         return nuevo
     return ev
+
+
+def desayuno_usado(s: Session, num: str, fecha: str) -> bool:
+    return s.execute(select(Evento.id).where(Evento.num == num, Evento.fecha == fecha, Evento.estado == "des", Evento.fin.is_not(None))).first() is not None
 
 
 def comida_usada(s: Session, num: str, fecha: str) -> bool:
@@ -185,9 +221,11 @@ def cambiar(num: str, estado: str, nota: Optional[str] = None, now: Optional[dt.
         if ev.estado != estado:
             if estado == "com" and comida_usada(s, num, ev.fecha):
                 raise Conflicto("Ya usaste tu comida hoy.")
+            if estado == "des" and desayuno_usado(s, num, ev.fecha):
+                raise Conflicto("Ya usaste tu desayuno hoy.")
             _cierra(ev, now)
             s.add(Evento(campana=ev.campana, num=num, nombre=ev.nombre, fecha=ev.fecha, estado=estado, modo=ev.modo, ini=now, latido=now,
-                         nota=((nota or "").strip()[:300] or None) if estado == "tec" else None))
+                         nota=((nota or "").strip()[:300] or None) if estado in ("tec", "tkt") else None))
         elif estado == "tec" and nota is not None:
             ev.nota = (nota.strip()[:300] or None)
             ev.latido = now
@@ -268,7 +306,7 @@ def dia_de(num: str, fecha: str, now: Optional[dt.datetime] = None) -> Dict[str,
     abierto = segs[-1] if segs and segs[-1]["b"] is None else None
     return {"fecha": fecha, "mod": evs[-1].modo if evs else None, "segs": segs, "estado": abierto["s"] if abierto else ("off" if segs else None),
             "desde": abierto["a"] if abierto else None, "nota": abierto.get("nota") if abierto else None,
-            "comida_usada": any(g["s"] == "com" and g["b"] is not None for g in segs), "ahora": round(minutos(now), 2)}
+            "comida_usada": any(g["s"] == "com" and g["b"] is not None for g in segs), "desayuno_usado": any(g["s"] == "des" and g["b"] is not None for g in segs), "ahora": round(minutos(now), 2)}
 
 
 def campana_de(num: str) -> str:

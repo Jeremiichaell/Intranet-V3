@@ -1,0 +1,354 @@
+"""Tickets en vivo (parche 18.30, prototipo): varios tickets a la vez por agente, cada uno con su estado, y el panel del supervisor.
+
+El agente (de las campañas con esta función, por omisión Conekta) registra cada ticket que toma: queda «trabajando» y puede llevar hasta `max` (6) a la vez. De cada uno decide
+cómo va: seguir trabajándolo, dejarlo en espera (espera al cliente), escalarlo a otra área o cerrarlo, y puede retomar uno en espera. Mientras tenga al menos uno «trabajando»
+su estado general es «Con ticket»; cuando no le queda ninguno regresa a «En línea». La carga abierta de una persona es lo que tiene «trabajando» (límite `max`); los tickets en
+espera quedan listados aparte hasta que los cierre.
+
+Cada ticket «trabajando» tiene su propio reloj (ventana de trabajo):
+  · el semáforo mide el tiempo TOTAL trabajado en ese ticket (dejarlo en espera y retomarlo no reinicia el reloj): a los `ambar` min (20) se le pregunta al agente si
+    necesita ayuda y a los `rojo` min (30) queda en rojo en el panel del supervisor (y le llega un aviso si se cumple la regla de avisos);
+  · la presencia se revisa por ventana continua: a los `tope` min (35) seguidos se le pregunta «¿sigues con este ticket?»; si no responde en `gracia` min (2) ese ticket pasa a
+    «sin cerrar» (`venc`) y deja de contar como trabajando;
+  · «Ya respondí al cliente» marca el primer contacto y «Necesito ayuda» avisa al supervisor.
+Los umbrales son parámetros (Dirección los cambia en el panel; se guardan en data/asistencia/auxiliares_tickets.json) y hay un modo observación: se mide todo y a nadie se le avisa.
+Los tickets viven en la tabla `aux_ticket` (se crea sola con las demás de Auxiliares). Nada de esto sanciona: es para apoyar al agente y medir dónde se va el tiempo.
+"""
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import json
+import os
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+from sqlalchemy import or_, select
+
+from app.asistencia import store as astore
+from app.auxiliares import roster, store
+
+Ticket = store.Ticket
+DEFECTO: Dict[str, Any] = {"ambar": 20, "rojo": 30, "tope": 35, "gracia": 2, "pc_meta": 15, "max": 6, "observacion": False, "aviso": "combinado"}
+AVISOS = ("combinado", "cada")                               # combinado: pidió ayuda, o 2 rojos del mismo agente en 2 h · cada: con cada rojo
+ABIERTOS = ("trabajando", "espera", "venc")
+RESULTADOS = ("cerrado", "escalado")
+# Referencia histórica (bitácora de Conekta, tickets cerrados el mismo día, recepción → cierre): % de tickets que pasan de X minutos
+HISTORICO = {"etiqueta": "Noviembre · tickets cerrados el mismo día (recepción → cierre)", "n": 184, "pasan": {"15": 68, "20": 55, "30": 34, "45": 24, "60": 17}}
+CORTES = (15, 20, 30, 35, 45, 60)
+
+
+def campanas() -> List[str]:
+    return [c.strip() for c in (os.environ.get("AUXILIARES_TICKETS_CAMPANAS") or "conekta").split(",") if c.strip()]
+
+
+def activo(camp: str) -> bool:
+    return camp in campanas()
+
+
+def _ruta() -> str:
+    return os.path.join(astore.data_dir(), "auxiliares_tickets.json")
+
+
+def params() -> Dict[str, Any]:
+    p = dict(DEFECTO)
+    try:
+        with open(_ruta(), "r", encoding="utf-8") as f:
+            d = json.load(f)
+        for k in DEFECTO:
+            if k in d:
+                p[k] = d[k]
+    except (FileNotFoundError, ValueError, OSError):
+        pass
+    return p
+
+
+def guardar_params(nuevo: Dict[str, Any]) -> Dict[str, Any]:
+    """Valida y guarda los parámetros. ValueError con un mensaje para la persona si algo no cuadra."""
+    p = params()
+    for k, tope in (("ambar", 240), ("rojo", 240), ("tope", 240), ("gracia", 240), ("pc_meta", 240), ("max", 20)):
+        if k in nuevo and nuevo[k] is not None:
+            try:
+                v = int(nuevo[k])
+            except (TypeError, ValueError):
+                raise ValueError("Los tiempos y el máximo de tickets deben ser números.")
+            if not (1 <= v <= tope):
+                raise ValueError("El máximo de tickets va de 1 a 20." if k == "max" else "Los tiempos van de 1 a 240 minutos.")
+            p[k] = v
+    if "observacion" in nuevo:
+        p["observacion"] = bool(nuevo["observacion"])
+    if "aviso" in nuevo:
+        if nuevo["aviso"] not in AVISOS:
+            raise ValueError("La regla de avisos no existe.")
+        p["aviso"] = nuevo["aviso"]
+    if not (p["ambar"] < p["rojo"] <= p["tope"]):
+        raise ValueError("Deben cumplirse: ámbar < rojo ≤ tope (por ejemplo 20, 30 y 35).")
+    astore._atomic_write(_ruta(), json.dumps(p, ensure_ascii=False))
+    return p
+
+
+def validar_ticket(texto: Any) -> str:
+    t = re.sub(r"^\s*#?\s*", "", str(texto or "")).strip()
+    if not re.match(r"^\d{4,9}$", t):
+        raise store.Conflicto("Pega el número del ticket (solo dígitos, por ejemplo 490412).")
+    return t
+
+
+def nivel(minutos: float, p: Dict[str, Any]) -> str:
+    return "rojo" if minutos >= p["rojo"] else ("ambar" if minutos >= p["ambar"] else "verde")
+
+
+def _ventana(t: Any, now: dt.datetime) -> float:
+    """Minutos de la ventana de trabajo actual (0 si no está «trabajando»)."""
+    return max(0.0, (now - t.t0).total_seconds() / 60.0) if (t.estado == "trabajando" and t.t0) else 0.0
+
+
+def _trabajado(t: Any, now: dt.datetime) -> float:
+    return (t.trab_s or 0.0) / 60.0 + _ventana(t, now)
+
+
+# ---------------------------------------------------------------- vencimiento (lo llama store._repara)
+def expirar(s: Any, num: Optional[str], now: dt.datetime) -> Tuple[int, Optional[dt.datetime]]:
+    """Pasa a «venc» los tickets «trabajando» de esa persona cuya ventana ya pasó de tope + gracia. Devuelve (cuántos le quedan «trabajando», hora del último vencimiento)."""
+    p = params()
+    lim = dt.timedelta(minutes=p["tope"] + p["gracia"])
+    cuando: Optional[dt.datetime] = None
+    resta = 0
+    cond = [Ticket.estado == "trabajando"] + ([Ticket.num == num] if num else [])
+    for t in s.execute(select(Ticket).where(*cond)).scalars():
+        if t.t0 is not None and now - t.t0 >= lim:
+            t.trab_s = (t.trab_s or 0.0) + lim.total_seconds()
+            t.estado, t.cambio = "venc", t.t0 + lim
+            cuando = t.cambio if cuando is None or t.cambio > cuando else cuando
+            t.t0 = None
+        else:
+            resta += 1
+    s.flush()
+    return resta, cuando
+
+
+def _trabajando(s: Any, num: str) -> int:
+    return len(list(s.execute(select(Ticket.id).where(Ticket.num == num, Ticket.estado == "trabajando")).scalars()))
+
+
+# ---------------------------------------------------------------- acciones del agente
+def _sincroniza_estado(num: str, now: dt.datetime) -> None:
+    """«Con ticket» mientras tenga al menos uno trabajando; si no, «En línea»."""
+    with contextlib.closing(store.sesion()) as s:
+        n = _trabajando(s, num)
+    est = store.dia_de(num, store.hoy(now), now)["estado"]
+    if n > 0 and est == "on":
+        store.cambiar(num, "tkt", None, now)
+    elif n == 0 and est == "tkt":
+        store.cambiar(num, "on", None, now)
+
+
+def tomar(num: str, ticket: Any, now: Optional[dt.datetime] = None) -> Dict[str, Any]:
+    now = now or store.ahora()
+    tk = validar_ticket(ticket)
+    d = store.dia_de(num, store.hoy(now), now)
+    if d["estado"] not in ("on", "tkt"):
+        raise store.Conflicto("Para trabajar un ticket tienes que estar «En línea».")
+    p = params()
+    with contextlib.closing(store.sesion()) as s:
+        store._repara(s, num, now)
+        propio = s.execute(select(Ticket).where(Ticket.num == num, Ticket.ticket == tk, Ticket.estado.in_(ABIERTOS)).order_by(Ticket.id.desc())).scalars().first()
+        if propio is not None and propio.estado == "trabajando":
+            raise store.Conflicto(f"Ya estás trabajando el ticket #{tk}.")
+        ajeno = s.execute(select(Ticket).where(Ticket.num != num, Ticket.ticket == tk, Ticket.estado.in_(ABIERTOS)).order_by(Ticket.id.desc())).scalars().first()
+        if ajeno is not None:
+            raise store.Conflicto(f"El ticket #{tk} ya lo tiene {ajeno.nombre}. Si es tuyo, pídele a tu supervisor que lo reasigne.")
+        if _trabajando(s, num) >= p["max"]:
+            raise store.Conflicto(f"Ya tienes {p['max']} tickets trabajando a la vez. Deja en espera, escala o cierra alguno antes de tomar otro.")
+        if propio is not None:                                              # lo retoma (estaba en espera o se le pasó la ventana)
+            propio.estado, propio.t0, propio.cambio = "trabajando", now, now
+        else:
+            ev = store._abierto(s, num)
+            s.add(Ticket(campana=ev.campana if ev else store.campana_de(num), num=num, nombre=ev.nombre if ev else num, fecha=store.hoy(now), ticket=tk, estado="trabajando",
+                         tomado=now, t0=now, trab_s=0.0, ext=0, cambio=now))
+        s.commit()
+    _sincroniza_estado(num, now)
+    return store.dia_de(num, store.hoy(now), now)
+
+
+def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None) -> Dict[str, Any]:
+    now = now or store.ahora()
+    if que not in ("respondi", "ayuda", "sigo", "espera", "retomar", "cerrado", "escalado"):
+        raise store.Conflicto("Esa acción no existe.")
+    tk = validar_ticket(ticket)
+    p = params()
+    with contextlib.closing(store.sesion()) as s:
+        store._repara(s, num, now)                                          # aplica primero lo que ya se venció
+        t = s.execute(select(Ticket).where(Ticket.num == num, Ticket.ticket == tk, Ticket.estado.in_(ABIERTOS)).order_by(Ticket.id.desc())).scalars().first()
+        if t is None:
+            raise store.Conflicto(f"No tienes el ticket #{tk} abierto.")
+        if que == "respondi":
+            t.pc = t.pc or now
+        elif que == "ayuda":
+            t.ay = t.ay or now
+        elif que == "retomar":
+            if t.estado == "trabajando":
+                raise store.Conflicto(f"El ticket #{tk} ya está trabajándose.")
+            if _trabajando(s, num) >= p["max"]:
+                raise store.Conflicto(f"Ya tienes {p['max']} tickets trabajando a la vez.")
+            t.estado, t.t0, t.cambio = "trabajando", now, now
+        else:
+            if t.estado == "trabajando" and t.t0 is not None:
+                t.trab_s = (t.trab_s or 0.0) + (now - t.t0).total_seconds()
+            if que == "sigo":
+                if t.estado != "trabajando":
+                    raise store.Conflicto(f"El ticket #{tk} ya no está trabajándose; retómalo.")
+                t.ext, t.t0, t.cambio = int(t.ext or 0) + 1, now, now
+            else:
+                t.estado, t.t0, t.cambio = que, None, now
+                if que in RESULTADOS:
+                    t.fin = now
+        s.commit()
+    _sincroniza_estado(num, now)
+    return store.dia_de(num, store.hoy(now), now)
+
+
+# ---------------------------------------------------------------- conciliación con Tickets Diarios
+def _reporte() -> Tuple[Dict[str, Tuple[str, str]], Optional[str]]:
+    """{folio: (No. de empleado, fecha de inicio)} de Tickets Diarios, tal como lo dejó la última actualización del dash, y el último día con datos. ({}, None) si no hay."""
+    try:
+        from app.bitacora import overlay
+        ruta = os.environ.get("PERIOD_DATA_PATH") or "/opt/dashboard-inovitz/backend/data/period_data.json"
+        est = overlay.leer_estado(ruta)
+    except Exception:                                                         # noqa: BLE001  (sin reporte no se concilia; nunca tumba la pantalla)
+        return {}, None
+    prod = est.get("prod") or {}
+    out: Dict[str, Tuple[str, str]] = {}
+    for g in ("res", "sin", "pend"):
+        for folio, v in (prod.get(g) or {}).items():
+            emp, fecha = (v[0], v[2]) if g == "pend" else (v[0], v[1])
+            out[str(folio)] = (str(emp) if emp is not None else "", str(fecha)[:10])
+    return out, est.get("ultimo_dia")
+
+
+def _declarados_del_dia(filas: List[Any], h: str) -> List[str]:
+    """Tickets distintos que la persona trabajó hoy (sin importar cuántas gestiones hizo en cada uno): los que tomó hoy o los que retomó hoy."""
+    return sorted({t.ticket for t in filas if t.fecha == h or (t.cambio is not None and store._fecha_de(t.cambio) == h)})
+
+
+def conciliar(num: str, declarados: List[str], rep: Dict[str, Tuple[str, str]], ultimo: Optional[str], h: str) -> Optional[Dict[str, Any]]:
+    """Cuántos tickets atendió hoy contra los que trae Tickets Diarios (por No. de folio, no por gestiones). None si todavía no hay reporte."""
+    if not rep:
+        return None
+    del_dia = {f for f, (e, d) in rep.items() if e == str(num) and d == h}
+    al_dia = bool(ultimo and ultimo >= h)                                       # si el reporte aún no llega a hoy, lo que falte es «pendiente», no discrepancia
+    decl = set(declarados)
+    faltan = []
+    for f in sorted(decl - del_dia):
+        if f in rep:
+            faltan.append({"tk": f, "tipo": "otro_agente" if rep[f][0] != str(num) else "otra_fecha", "fecha": rep[f][1]})
+        else:
+            faltan.append({"tk": f, "tipo": "no_esta" if al_dia else "pendiente"})
+    sin = sorted(del_dia - decl) if al_dia else []
+    ok = None if not al_dia else (not [x for x in faltan if x["tipo"] != "pendiente"] and not sin)
+    return {"declarados": len(decl), "reporte": len(del_dia), "coinciden": len(decl & del_dia), "faltan": faltan, "sin_declarar": sin, "al_dia": al_dia, "al_corte": ultimo, "ok": ok}
+
+
+# ---------------------------------------------------------------- lo que ve el agente
+def _filas_del_agente(s: Any, num: str, fecha: str) -> List[Any]:
+    return list(s.execute(select(Ticket).where(Ticket.num == num, or_(Ticket.fecha == fecha, Ticket.estado.in_(ABIERTOS))).order_by(Ticket.tomado, Ticket.id)).scalars())
+
+
+def _ficha(t: Any, now: dt.datetime) -> Dict[str, Any]:
+    return {"tk": t.ticket, "estado": t.estado, "ventana": round(_ventana(t, now), 1), "t0": round(store.minutos(t.t0), 2) if t.t0 else None,
+            "trab": round(_trabajado(t, now), 1), "tomado": round(store.minutos(t.tomado), 2), "dia": t.fecha, "pc": t.pc is not None,
+            "pc_min": None if t.pc is None else round((t.pc - t.tomado).total_seconds() / 60.0, 1), "ayuda": t.ay is not None, "ext": int(t.ext or 0),
+            "fin": round(store.minutos(t.fin), 2) if t.fin else None}
+
+
+def para_pantalla(camp: str, num: str, now: Optional[dt.datetime] = None) -> Dict[str, Any]:
+    """Lo que la pantalla del agente necesita: si la función está activa para su campaña, los umbrales y SUS tickets (abiertos de cualquier día y los de hoy)."""
+    now = now or store.ahora()
+    if not activo(camp):
+        return {"activo": False}
+    p = params()
+    with contextlib.closing(store.sesion()) as s:
+        expirar(s, num, now)                                                # lo que ya se venció (p. ej. si cerró la pantalla) se marca antes de mostrarlo
+        s.commit()
+        filas = _filas_del_agente(s, num, store.hoy(now))
+        lista = [_ficha(t, now) for t in filas]
+    rep, ultimo = _reporte()
+    with contextlib.closing(store.sesion()) as s:
+        decl = _declarados_del_dia(_filas_del_agente(s, num, store.hoy(now)), store.hoy(now))
+    return {"activo": True, "ambar": p["ambar"], "rojo": p["rojo"], "tope": p["tope"], "gracia": p["gracia"], "pc_meta": p["pc_meta"], "max": p["max"],
+            "trabajando": sum(1 for t in lista if t["estado"] == "trabajando"), "espera": sum(1 for t in lista if t["estado"] == "espera"),
+            "sin_cerrar": sum(1 for t in lista if t["estado"] == "venc"), "lista": lista, "conc": conciliar(num, decl, rep, ultimo, store.hoy(now))}
+
+
+# ---------------------------------------------------------------- panel del supervisor
+def _pasan(minutos: List[float]) -> Dict[str, int]:
+    n = len(minutos)
+    return {str(c): (round(100 * sum(1 for m in minutos if m > c) / n) if n else 0) for c in CORTES}
+
+
+def panel(camp: str, now: Optional[dt.datetime] = None) -> Dict[str, Any]:
+    now = now or store.ahora()
+    h = store.hoy(now)
+    ahora_min = store.minutos(now)
+    p = params()
+    pl = roster.plantilla(camp)
+    evs_por: Dict[str, List[Any]] = {}
+    for e in store.eventos_de(camp, h, h):
+        evs_por.setdefault(e.num, []).append(e)
+    with contextlib.closing(store.sesion()) as s:
+        expirar(s, None, now)
+        s.commit()
+        filas = list(s.execute(select(Ticket).where(Ticket.campana == camp, or_(Ticket.fecha == h, Ticket.estado.in_(ABIERTOS)))).scalars())
+    tk_por: Dict[str, List[Any]] = {}
+    for t in filas:
+        tk_por.setdefault(t.num, []).append(t)
+    nombres = {n: x["nombre"] for n, x in pl.items()}
+    for n, lst in evs_por.items():
+        nombres.setdefault(n, lst[-1].nombre)
+    for n, lst in tk_por.items():
+        nombres.setdefault(n, lst[0].nombre)
+    agentes: List[Dict[str, Any]] = []
+    rep, ultimo = _reporte()
+    for num, nombre in nombres.items():
+        evs = sorted(evs_por.get(num, []), key=lambda x: (x.ini, x.id))
+        segs = store._segs(evs, now, vivo=True) if evs else []
+        abierto = segs[-1] if segs and segs[-1]["b"] is None else None
+        estado = abierto["s"] if abierto else ("off" if segs else None)
+        mis = sorted(tk_por.get(num, []), key=lambda t: t.tomado)
+        trab = [t for t in mis if t.estado == "trabajando"]
+        hoy_t = [t for t in mis if t.fecha == h]
+        fichas = []
+        for t in sorted(trab, key=lambda x: -_trabajado(x, now)):
+            m = _trabajado(t, now)                                          # el semáforo mide el tiempo TOTAL trabajado: dejarlo en espera y retomarlo no lo reinicia
+            fichas.append({"tk": t.ticket, "min": round(m, 1), "ventana": round(_ventana(t, now), 1), "nivel": nivel(m, p), "ayuda": t.ay is not None, "ext": int(t.ext or 0),
+                           "pc": t.pc is not None, "sin_pc": t.pc is None and (now - t.tomado).total_seconds() / 60.0 >= p["pc_meta"],
+                           "pc_min": None if t.pc is None else round((t.pc - t.tomado).total_seconds() / 60.0, 1)})
+        otros = [{"tk": t.ticket, "estado": t.estado, "min": round(_trabajado(t, now), 1), "pc": t.pc is not None} for t in mis if t.estado in ("espera", "venc")]
+        peor = max(fichas, key=lambda f: f["min"]) if fichas else None
+        a: Dict[str, Any] = {"num": num, "n": nombre, "tu": (pl.get(num) or {}).get("tu"), "mod": evs[-1].modo if evs else None, "estado": estado,
+                             "estado_texto": store.NOMBRES.get(estado) if estado else None, "desde_min": round(ahora_min - abierto["a"], 1) if abierto else None,
+                             "tickets": fichas, "otros": otros, "n_trab": len(trab), "n_espera": sum(1 for t in mis if t.estado == "espera"), "n_venc": sum(1 for t in mis if t.estado == "venc"),
+                             "max": p["max"], "nivel": peor["nivel"] if peor else None, "aviso": False, "puede_tomar": None,
+                             "hoy": {"tomados": len(hoy_t), "cerrados": sum(1 for t in hoy_t if t.estado == "cerrado"), "escalados": sum(1 for t in hoy_t if t.estado == "escalado")},
+                             "rojos_2h": sum(1 for t in hoy_t if _trabajado(t, now) >= p["rojo"] and (now - t.tomado).total_seconds() <= 7200)}
+        a["conc"] = conciliar(num, _declarados_del_dia(mis, h), rep, ultimo, h) if (mis or rep) else None
+        if estado == "on":
+            a["libre_min"] = a["desde_min"]
+        if not p["observacion"] and fichas:
+            ayuda = any(f["ayuda"] for f in fichas)
+            a["aviso"] = bool(ayuda or (a["nivel"] == "rojo" and (p["aviso"] == "cada" or a["rojos_2h"] >= 2)))
+        agentes.append(a)
+    cand = [a for a in agentes if a["estado"] in ("on", "tkt") and a["n_trab"] < p["max"]]
+    cand.sort(key=lambda a: (a["n_trab"], a["n_venc"], a["n_espera"], -(a.get("libre_min") or 0)))
+    for i, a in enumerate(cand[:3], start=1):
+        a["puede_tomar"] = i
+    agentes.sort(key=lambda a: (0 if a["aviso"] else 1, 0 if a["nivel"] == "rojo" else 1 if a["nivel"] == "ambar" else 2, 0 if a["estado"] == "tkt" else (1 if a["estado"] == "on" else 2), a["n"].lower()))
+    durs = [_trabajado(t, now) for t in filas if t.fecha == h]
+    return {"activo": True, "hoy": h, "ahora": round(ahora_min, 2), "params": p,
+            "tiles": {"libres": sum(1 for a in agentes if a["estado"] == "on"), "trabajando": sum(a["n_trab"] for a in agentes), "con_ticket": sum(1 for a in agentes if a["n_trab"]),
+                      "apoyo": sum(1 for a in agentes if any(f["ayuda"] for f in a["tickets"]) or a["aviso"]), "sin_pc": sum(1 for a in agentes for f in a["tickets"] if f["sin_pc"]),
+                      "en_espera": sum(a["n_espera"] for a in agentes),
+                      "por_conciliar": sum(len([x for x in (a["conc"] or {}).get("faltan", []) if x["tipo"] != "pendiente"]) + len((a["conc"] or {}).get("sin_declarar", [])) for a in agentes
+                                           if a["hoy"]["tomados"] or (a["conc"] or {}).get("sin_declarar"))},
+            "agentes": agentes,
+            "calibracion": {"hoy": {"n": len(durs), "pasan": _pasan(durs)}, "historico": HISTORICO, "cortes": list(CORTES)}}

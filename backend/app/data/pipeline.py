@@ -114,7 +114,7 @@ def es_abierto_al_corte(row, idx, corte):
     return row[idx['Estatus del Ticket']] != 'Resuelto'
 
 
-def build_seguimiento_pendientes(tk_rows, tk_idx, corte, estatus_esperado=None):
+def build_seguimiento_pendientes(tk_rows, tk_idx, corte, estatus_esperado=None, tipos_ref=None):
     """Snapshot de seguimiento de pendientes al 'corte': por agente, con el detalle por folio,
     antigüedad en días hábiles y fuera de SLA. Pensado para la sección Producción.
     Solo agregados por agente (sin lista de folios: la vista del dashboard no los muestra y así el
@@ -159,6 +159,8 @@ def build_seguimiento_pendientes(tk_rows, tk_idx, corte, estatus_esperado=None):
     antig = {k: 0 for k, _, _ in RANGOS_ANTIGUEDAD}
     todos = []
     for ag, info in por_agente.items():
+        if not info['tipo']:                                                  # baja borrada de la hoja Agentes: se recupera su tipo (ver tipos_conocidos)
+            info['tipo'] = (tipos_ref or {}).get(ag) or SIN_TIPO
         info['tickets'].sort(key=lambda t: (-t['dias'], str(t['folio'])))
         tks = info['tickets']
         todos.extend(tks)
@@ -684,7 +686,32 @@ def build_calidad_period(tc_rows, tc_idx, exp_rows, exp_idx, date_filter):
     }
 
 
-def build_produccion_period(tk_rows, tk_idx, date_filter, cap_start=None, cap_end=None, agentes_baja=None):
+SIN_TIPO = 'Sin clasificar'
+
+
+def tipos_conocidos(tk_rows, tk_idx, tc_rows=None, tc_idx=None, exp_rows=None, exp_idx=None):
+    """{agente: tipo} para quien perdió su «Tipo de Agente (auto)» (27-nov-2026).
+
+    Ese campo se calcula contra la hoja Agentes: cuando alguien se da de baja y se borra de ahí, sus tickets
+    viejos quedan sin tipo y el dashboard lo mostraba como «null». Se recupera, en este orden, de (1) cualquier
+    otro ticket suyo que sí lo traiga, (2) la hoja de Calidad en la que aparece (Experts -> Experts/SMB, que el
+    dashboard enseña como Customer Operations; Tech Champs -> Tech Champs)."""
+    out = {}
+    if 'Tipo de Agente (auto)' in tk_idx and 'Nombre del Agente' in tk_idx:
+        for r in tk_rows:
+            t = r[tk_idx['Tipo de Agente (auto)']]
+            if t:
+                out[r[tk_idx['Nombre del Agente']]] = t
+    for rows, idx, tipo in ((exp_rows, exp_idx, 'Experts/SMB'), (tc_rows, tc_idx, 'Tech Champs')):
+        if rows and idx and 'Nombre del Agente' in idx:
+            for r in rows:
+                n = r[idx['Nombre del Agente']]
+                if n and n not in out:
+                    out[n] = tipo
+    return out
+
+
+def build_produccion_period(tk_rows, tk_idx, date_filter, cap_start=None, cap_end=None, agentes_baja=None, tipos_ref=None):
     sub = [r for r in tk_rows if r[tk_idx['Fecha de Recepción']] is not None and date_filter(d(r[tk_idx['Fecha de Recepción']]))]
 
     recibidos = len(sub)
@@ -737,8 +764,14 @@ def build_produccion_period(tk_rows, tk_idx, date_filter, cap_start=None, cap_en
     for r in cap_sub:
         ag = r[tk_idx['Nombre del Agente']]
         by_agent[ag]['n'] += 1
-        by_agent[ag]['tipo'] = r[tk_idx['Tipo de Agente (auto)']]
+        by_agent[ag]['tipo'] = r[tk_idx['Tipo de Agente (auto)']] or by_agent[ag]['tipo']
         by_agent[ag]['dias'].add(d(r[tk_idx['Fecha de Recepción']]))
+
+    # Quien tuvo producción en el periodo se conserva todo ese mes (aunque ya no esté en la hoja Agentes);
+    # en los meses sin tickets suyos deja de aparecer solo. Si su tipo se perdió con la baja, se recupera.
+    for ag, info in by_agent.items():
+        if not info['tipo']:
+            info['tipo'] = (tipos_ref or {}).get(ag) or SIN_TIPO
 
     n_dias = len(set(d(r[tk_idx['Fecha de Recepción']]) for r in cap_sub)) or 1
     agentes = []
@@ -1488,6 +1521,7 @@ def build_period_data(src_path, out_path=None, overlay=None, wb=None):
             _lg.getLogger(__name__).exception("No se pudo leer la captura administrativa; se calcula solo con el Excel")
             adm = None
     agentes_baja = load_agentes_baja(wb)
+    tipos_ref = tipos_conocidos(tk_rows, tk_idx, tc_rows, tc_idx, exp_rows, exp_idx)
     agentes_horarios = load_agentes_horarios(wb)
     agentes_numeros = load_agentes_numeros(wb)
     estatus_esperado = load_estatus_esperado(wb)
@@ -1560,13 +1594,13 @@ def build_period_data(src_path, out_path=None, overlay=None, wb=None):
             'calidad': build_calidad_period(tc_rows, tc_idx, exp_rows, exp_idx, month_filter),
             # Ronda 21-sep: Capacidad usa ventana acumulada (desde el primer día con datos hasta
             # el último día capturado de este mes) — ver nota dentro de build_produccion_period.
-            'produccion': build_produccion_period(tk_rows, tk_idx, month_filter, cap_start=None, cap_end=last_day_of_data, agentes_baja=agentes_baja),
+            'produccion': build_produccion_period(tk_rows, tk_idx, month_filter, cap_start=None, cap_end=last_day_of_data, agentes_baja=agentes_baja, tipos_ref=tipos_ref),
             # Ronda (23-sep-2026, idea de Jeremy): serie diaria de tickets recibidos DENTRO de
             # este mes (no acumulada, no confundir con la ventana acumulada de Capacidad arriba)
             # -- alimenta la gráfica nueva de tendencia diaria + comparación mes contra mes.
             'tickets_por_dia': build_tickets_por_dia_mes(tk_rows, tk_idx, anio, mes, last_day_of_data),
             'pendientes': pendientes_snapshot(tk_rows, tk_idx, last_day_of_data, mes, anio),
-            'seguimiento': build_seguimiento_pendientes(tk_rows, tk_idx, last_day_of_data, estatus_esperado),
+            'seguimiento': build_seguimiento_pendientes(tk_rows, tk_idx, last_day_of_data, estatus_esperado, tipos_ref=tipos_ref),
             'corte': last_day_of_data.isoformat(),
             'facturacion': build_facturacion_period(fc_rows, fc_idx, dh_rows, dh_idx, month_filter),
             'otros_costos': otros_costos_for_period(otros_costos_all, month_filter),
@@ -1618,9 +1652,9 @@ def build_period_data(src_path, out_path=None, overlay=None, wb=None):
             'calidad': build_calidad_period(tc_rows, tc_idx, exp_rows, exp_idx, day_filter),
             # Ronda 21-sep: misma ventana acumulada que en los periodos de mes (ver nota en
             # build_produccion_period) — desde el primer día con datos hasta este día.
-            'produccion': build_produccion_period(tk_rows, tk_idx, day_filter, cap_start=None, cap_end=dt, agentes_baja=agentes_baja),
+            'produccion': build_produccion_period(tk_rows, tk_idx, day_filter, cap_start=None, cap_end=dt, agentes_baja=agentes_baja, tipos_ref=tipos_ref),
             'pendientes': pendientes_snapshot(tk_rows, tk_idx, dt, dt.month, dt.year),
-            'seguimiento': build_seguimiento_pendientes(tk_rows, tk_idx, dt, estatus_esperado),
+            'seguimiento': build_seguimiento_pendientes(tk_rows, tk_idx, dt, estatus_esperado, tipos_ref=tipos_ref),
             'corte': dt.isoformat(),
             'otros_costos': otros_costos_for_period(otros_costos_all, day_filter),
         }

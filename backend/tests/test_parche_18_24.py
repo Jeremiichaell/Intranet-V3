@@ -333,7 +333,7 @@ def test_agente_de_campana_nueva_ve_su_record_y_pide_vacaciones(base_campanas, m
     assert slug == "getnetonboarding"
     d = (hoy - dt.timedelta(days=2)).isoformat()
     store.apply_incidencia(slug, "sup@x.com", ["Ana Lucía Soto"], d, d, "D", None, None)                                  # lo que captura el supervisor sí se ve
-    mes = c.get("/api/agente/registro").json()
+    mes = c.get("/api/agente/registro?mes=" + d[:7]).json()                                                              # el mes de esa fecha: los días 1 y 2 «hoy menos 2» cae en el mes anterior
     assert any(x["fecha"] == d and x["codigo"] == "D" for x in mes["dias"]) and mes["totales"]["D"] == 1
     ok = c.post("/api/agente/vacaciones", json={"desde": iso(20), "hasta": iso(21)})
     assert ok.status_code == 200 and ok.json()["solicitudes"][0]["estado"] == "pendiente"

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Convierte la hoja «Tickets Diarios» de la bitácora al layout de Conekta (parche 18.29), sin tocar el resto del libro.
 
-Uso:  python3 backend/tools/convertir_tickets_layout.py ENTRADA.xlsx SALIDA.xlsx [--cierre FILA=AAAA-MM-DD ...]
-      (--cierre corrige la Fecha de Cierre de una fila de la hoja de origen mal escrita; se puede repetir)
+Uso:  python3 backend/tools/convertir_tickets_layout.py ENTRADA.xlsx SALIDA.xlsx [--cierre FILA=AAAA-MM-DD ...] [--recepcion FILA=AAAA-MM-DD ...]
+      (--cierre / --recepcion corrigen la Fecha de Cierre o de Recepción de una fila de la hoja de origen mal escrita; se pueden repetir)
 
 Layout nuevo (A..Q):
   Estatus | ID | Fecha Asignacion | Agente | Fecha inicio | Fecha Primer contacto | Fecha Fin |
@@ -53,6 +53,7 @@ def _hora(v):
     if isinstance(v, dt.time):
         return v
     if isinstance(v, str):
+        v = re.sub(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\xa0]", "", v)                  # marcas invisibles de dirección que Excel/Teams a veces pegan («\u202a14:30\u202c»)
         m = re.match(r"^\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*$", v)
         if m and int(m.group(1)) < 24 and int(m.group(2)) < 60:
             return dt.time(int(m.group(1)), int(m.group(2)), int(m.group(3) or 0))
@@ -78,7 +79,7 @@ def _num(v):
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def lee_origen(path, cierres=None):
+def lee_origen(path, cierres=None, recepciones=None):
     """Filas del layout anterior como dicts, con valores ya calculados (data_only)."""
     wb = openpyxl.load_workbook(path, data_only=True)
     ws = wb[HOJA]
@@ -93,6 +94,9 @@ def lee_origen(path, cierres=None):
         g = lambda h: r[ix[h]] if h in ix and ix[h] < len(r) else None
         fr, hr = _fecha(g("Fecha de Recepción")), _hora(g("Hora de Recepción"))
         fc, hc = _fecha(g("Fecha de Cierre")), _hora(g("Hora de Cierre"))
+        if recepciones and n in recepciones:                          # corrección pedida con --recepcion FILA=AAAA-MM-DD
+            avisos.append(f"fila {n}: Fecha de Recepción «{g('Fecha de Recepción')}» corregida a {recepciones[n].isoformat()}")
+            fr = recepciones[n]
         if cierres and n in cierres:                                  # corrección pedida con --cierre FILA=AAAA-MM-DD (fila del Excel de origen)
             avisos.append(f"fila {n}: Fecha de Cierre «{g('Fecha de Cierre')}» corregida a {cierres[n].isoformat()}")
             fc = cierres[n]
@@ -204,8 +208,8 @@ def parcha_styles(xml):
     return xml
 
 
-def convierte(entrada, salida, cierres=None):
-    filas, avisos = lee_origen(entrada, cierres)
+def convierte(entrada, salida, cierres=None, recepciones=None):
+    filas, avisos = lee_origen(entrada, cierres, recepciones)
     zin = zipfile.ZipFile(entrada)
     wbxml = zin.read("xl/workbook.xml").decode("utf8")
     rels = zin.read("xl/_rels/workbook.xml.rels").decode("utf8")
@@ -267,15 +271,16 @@ def convierte(entrada, salida, cierres=None):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    cierres = {}
-    while "--cierre" in args:
-        i = args.index("--cierre")
-        fila, _, f = args[i + 1].partition("=")
-        cierres[int(fila)] = dt.date.fromisoformat(f)
-        del args[i:i + 2]
+    cierres, recepciones = {}, {}
+    for opcion, destino in (("--cierre", cierres), ("--recepcion", recepciones)):
+        while opcion in args:
+            i = args.index(opcion)
+            fila, _, f = args[i + 1].partition("=")
+            destino[int(fila)] = dt.date.fromisoformat(f)
+            del args[i:i + 2]
     if len(args) != 2:
         raise SystemExit(__doc__)
-    n, av = convierte(args[0], args[1], cierres)
+    n, av = convierte(args[0], args[1], cierres, recepciones)
     print(f"Convertidos {n} tickets a {args[1]}")
     for a in av[:60]:
         print("AVISO:", a)

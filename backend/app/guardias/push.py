@@ -369,7 +369,7 @@ def aviso_salida(hhmm: str, insiste: bool = False) -> Dict[str, Any]:
 
 def aviso_limite(estado: str, minutos: int) -> Dict[str, Any]:
     """Aviso suave al agente: su Comida o su Personal está por terminar (una sola vez por tramo, sin nombre ni datos)."""
-    que = "tu tiempo de comida" if estado == "com" else "tu tiempo personal"
+    que = "tu tiempo de comida" if estado == "com" else ("tu tiempo de desayuno" if estado == "des" else "tu tiempo personal")
     cuando = "queda poco" if minutos <= 1 else f"quedan {minutos} min"
     return {"titulo": "Tu tiempo está por terminar", "cuerpo": f"De {que} {cuando}. Cuando regreses, toca «En línea».", "tag": "limite", "requiere": False}
 

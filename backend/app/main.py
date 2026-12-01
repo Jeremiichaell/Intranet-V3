@@ -34,7 +34,7 @@ from app.config import config
 from app.checadas import sync as checadas_sync
 from app.cron import watcher as bitacora_watcher
 from app.guardias import vigilancia as guardia_vigilancia
-from app.routers import asistencia, asistente, auth, aux_limites, auxiliares, bitacora, campanas, checadas, dashboard, diagnostico, frontend, guardia, vacaciones
+from app.routers import asistencia, asistente, auth, aux_limites, auxiliares, bitacora, campanas, checadas, dashboard, diagnostico, facturas, frontend, guardia, produccion, vacaciones
 
 @contextlib.asynccontextmanager
 async def lifespan(_app):
@@ -70,6 +70,8 @@ app.include_router(checadas.router)
 app.include_router(guardia.router)
 app.include_router(bitacora.router)
 app.include_router(campanas.router)
+app.include_router(produccion.router)
+app.include_router(facturas.router)
 app.include_router(auxiliares.router)
 app.include_router(aux_limites.router)
 app.include_router(vacaciones.router)

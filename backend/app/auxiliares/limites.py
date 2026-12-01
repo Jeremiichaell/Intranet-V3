@@ -28,9 +28,9 @@ def _n(nombre: str, defecto: int) -> int:
     return v if v > 0 else defecto
 
 
-LIMITE = {"com": _n("AUXILIARES_LIM_COMIDA", 60), "per": _n("AUXILIARES_LIM_PERSONAL", 15)}
-AVISO = {"com": _n("AUXILIARES_AVISO_COMIDA", 10), "per": _n("AUXILIARES_AVISO_PERSONAL", 3)}      # minutos que quedan cuando se le avisa al agente
-TEXTO = {"com": "Comida", "per": "Personal"}
+LIMITE = {"com": _n("AUXILIARES_LIM_COMIDA", 60), "des": _n("AUXILIARES_LIM_DESAYUNO", 15), "per": _n("AUXILIARES_LIM_PERSONAL", 15)}
+AVISO = {"com": _n("AUXILIARES_AVISO_COMIDA", 10), "des": _n("AUXILIARES_AVISO_DESAYUNO", 3), "per": _n("AUXILIARES_AVISO_PERSONAL", 3)}      # minutos que quedan cuando se le avisa al agente
+TEXTO = {"com": "Comida", "des": "Desayuno", "per": "Personal"}
 RECIENTE_MIN = 60                                                                                  # cuánto sigue viéndose en la campana un exceso ya terminado
 
 
@@ -46,7 +46,7 @@ def corridas(segs: List[Dict[str, Any]], ahora_min: float) -> List[Dict[str, Any
     """Corridas con límite de un día: {estado, a, fin, usado, limite, sobre, abierta}. `segs` = tramos {s, a, b} en minutos locales (b = None si sigue abierto)."""
     segs = sorted(segs, key=lambda g: g["a"])
     out: List[Dict[str, Any]] = []
-    com: Optional[Dict[str, Any]] = None
+    unicas: Dict[str, Dict[str, Any]] = {}                                                       # Comida y Desayuno se usan una sola vez al día: se suma todo lo del día
     cur: Optional[Dict[str, Any]] = None
     for i, g in enumerate(segs):
         s = g["s"]
@@ -54,12 +54,13 @@ def corridas(segs: List[Dict[str, Any]], ahora_min: float) -> List[Dict[str, Any
             cur = None
             continue
         d = _dur(g, ahora_min)
-        if s == "com":                                    # una sola comida: se suma todo lo del día
-            if com is None:
-                com = {"estado": "com", "a": g["a"], "fin": g["b"], "usado": 0.0}
-                out.append(com)
-            com["usado"] += d
-            com["fin"] = g["b"]
+        if s in ("com", "des"):
+            u = unicas.get(s)
+            if u is None:
+                u = unicas[s] = {"estado": s, "a": g["a"], "fin": g["b"], "usado": 0.0}
+                out.append(u)
+            u["usado"] += d
+            u["fin"] = g["b"]
             continue
         if cur is not None and cur["estado"] == s and i > 0 and segs[i - 1] is cur["_ult"]:
             cur["usado"] += d

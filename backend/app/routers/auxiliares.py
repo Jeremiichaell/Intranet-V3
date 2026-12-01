@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 
 from app.access.profiles import Perfil
 from app.asistencia import home as home_prog
-from app.auxiliares import limites, roster, store
+from app.auxiliares import limites, roster, store, tickets
 from app.campanas import store as campanas_store
 from app.checadas import store as cstore
 from app.config import config
@@ -98,6 +98,17 @@ def _agente_vigente(request: Request) -> Dict[str, Any]:
     return c
 
 
+DESAYUNO_ANTES_DE = 11 * 60                                                                         # el desayuno es solo para quienes entran antes de las 11:00
+
+
+def desayuno_permitido(turno: Any, d: Dict[str, Any]) -> bool:
+    """Entran antes de las 11:00: se mide con el inicio de su turno; sin turno registrado, con la hora real en que arrancaron su jornada."""
+    import re as _re
+    m = _re.match(r"\s*(\d{1,2}):(\d{2})", str(turno or ""))
+    entrada = int(m.group(1)) * 60 + int(m.group(2)) if m else ((d.get("segs") or [{}])[0].get("a") if d.get("segs") else None)
+    return entrada is None or entrada < DESAYUNO_ANTES_DE
+
+
 def _yo(c: Dict[str, Any], now: Optional[dt.datetime] = None) -> Dict[str, Any]:
     now = now or store.ahora()
     h = store.hoy(now)
@@ -113,8 +124,10 @@ def _yo(c: Dict[str, Any], now: Optional[dt.datetime] = None) -> Dict[str, Any]:
         "fin_de_semana": loc.weekday() >= 5, "checada": None if chk is None else f"{int(chk) // 60:02d}:{int(chk) % 60:02d}",
         "site_exige_checada": store.exige_checada(c["num"]),
         "entrada": (d["segs"][0]["a"] if d["segs"] else None), "limites": limites.para_pantalla()})
+    d["desayuno_permitido"] = desayuno_permitido(p.get("tu"), d)
     d["home"] = _home(c["num"])
     d["home_prog"] = _home_prog(c["num"], camp, h)
+    d["tickets"] = tickets.para_pantalla(camp, c["num"], now)              # parche 18.30: estado «Con ticket» (solo campañas con la función)
     return d
 
 
@@ -255,7 +268,7 @@ def iniciar(body: IniciarIn, request: Request):
     return _yo(c)
 
 
-_PAUSA = {"com": "comida", "per": "personal"}
+_PAUSA = {"com": "comida", "des": "personal", "per": "personal"}               # el desayuno pospone la verificación como un tiempo personal (la comida es una sola vez)
 
 
 def _sincroniza_pausa(num: str, antes: Optional[str], despues: str) -> None:
@@ -281,15 +294,109 @@ def _sincroniza_pausa(num: str, antes: Optional[str], despues: str) -> None:
 @router.post("/api/auxiliares/estado")
 def estado(body: EstadoIn, request: Request):
     c = _agente_vigente(request)
+    if body.estado == "tkt":
+        raise HTTPException(status_code=409, detail="Para trabajar un ticket usa «Trabajar un ticket» y pega su número.")
+    if body.estado == "fac":
+        raise HTTPException(status_code=409, detail="«Trabajando» se activa solo al buscar una factura en Facturas.")
     antes = store.dia_de(c["num"], store.hoy())["estado"]
+    if body.estado == "des":
+        dia = store.dia_de(c["num"], store.hoy())
+        if not desayuno_permitido((roster.plantilla(_camp_de(c["num"])).get(c["num"]) or {}).get("tu"), dia):
+            raise HTTPException(status_code=409, detail="El desayuno es solo para quienes entran antes de las 11:00.")
+    if antes == "fac":
+        raise HTTPException(status_code=409, detail="Estás trabajando una factura: finaliza la interacción antes de cambiar de estado.")
+    if antes == "tkt":
+        raise HTTPException(status_code=409, detail="Tienes tickets trabajando: déjalos en espera, escálalos o ciérralos antes de cambiar de estado.")
     _sincroniza_pausa(c["num"], antes if antes in ESTADOS_AUX else None, body.estado)
     _acc(store.cambiar, c["num"], body.estado, body.nota)
     return _yo(c)
 
 
+class TicketIn(BaseModel):
+    ticket: str = Field(min_length=1, max_length=20)
+
+
+class TicketAccionIn(BaseModel):
+    ticket: str = Field(min_length=1, max_length=20)
+    accion: str = Field(min_length=3, max_length=10)
+
+
+class TicketParamsIn(BaseModel):
+    ambar: Optional[int] = None
+    rojo: Optional[int] = None
+    tope: Optional[int] = None
+    gracia: Optional[int] = None
+    pc_meta: Optional[int] = None
+    max: Optional[int] = None
+    observacion: Optional[bool] = None
+    aviso: Optional[str] = None
+
+
+def _agente_con_tickets(request: Request) -> Dict[str, Any]:
+    c = _agente_vigente(request)
+    if not tickets.activo(_camp_de(c["num"])):
+        raise HTTPException(status_code=409, detail="Trabajar un ticket todavía no está habilitado en tu campaña.")
+    return c
+
+
+@router.post("/api/auxiliares/ticket/iniciar")
+def ticket_iniciar(body: TicketIn, request: Request):
+    c = _agente_con_tickets(request)
+    _acc(tickets.tomar, c["num"], body.ticket)
+    return _yo(c)
+
+
+@router.post("/api/auxiliares/ticket/accion")
+def ticket_accion(body: TicketAccionIn, request: Request):
+    c = _agente_con_tickets(request)
+    _acc(tickets.accion, c["num"], body.ticket, body.accion)
+    return _yo(c)
+
+
+def _direccion(request: Request) -> None:
+    s = request.session
+    if "correo" not in s:
+        raise HTTPException(401, "Sin sesión iniciada.")
+    if s.get("perfil") != Perfil.DIRECCION.value:
+        raise HTTPException(403, "Solo Dirección cambia los parámetros de tickets.")
+
+
+@router.get("/api/auxiliares/tickets/parametros")
+def ticket_params(request: Request):
+    _direccion(request)
+    return {"params": tickets.params(), "campanas": tickets.campanas()}
+
+
+@router.post("/api/auxiliares/tickets/parametros")
+def ticket_params_guardar(body: TicketParamsIn, request: Request):
+    _direccion(request)
+    try:
+        p = tickets.guardar_params(body.model_dump(exclude_none=True))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    log.info("auxiliares: %s cambió los parámetros de tickets: %s", request.session.get("correo"), p)
+    return {"params": p}
+
+
+@router.get("/api/auxiliares/{camp}/tickets")
+def tickets_en_vivo(camp: str, request: Request):
+    """Panel de tickets en vivo de la campaña (supervisor de esa campaña o Dirección): quién tiene ticket, desde cuándo, quién pidió apoyo y quién puede tomar el siguiente."""
+    _supervisor(request, camp)
+    if not tickets.activo(camp):
+        return {"activo": False}
+    return tickets.panel(camp)
+
+
+def _sin_factura_abierta(num: str) -> None:
+    """Mientras trabaja una factura (estado «Trabajando») no puede cerrar su jornada: primero termina la interacción."""
+    if store.dia_de(num, store.hoy())["estado"] == "fac":
+        raise HTTPException(status_code=409, detail="Estás trabajando una factura: termina la interacción (tipifícala y guarda) antes de finalizar tu jornada.")
+
+
 @router.post("/api/auxiliares/salir")
 def salir(request: Request):
     c = g._agente(request)
+    _sin_factura_abierta(c["num"])
     r = _registro_hoy(c["num"]) if _evidencia_inicio() else None
     if r and not _cerrado(r):
         raise HTTPException(status_code=409, detail="Para terminar tu jornada usa «Finalizar jornada»: te pedimos foto y ubicación.")
@@ -307,6 +414,8 @@ def finalizar(body: EvidenciaIn, request: Request):
     c = g._agente(request)
     now = store.ahora()
     d = store.dia_de(c["num"], store.hoy(now), now)
+    if d["estado"] == "fac":
+        raise HTTPException(status_code=409, detail="Estás trabajando una factura: termina la interacción (tipifícala y guarda) antes de finalizar tu jornada.")
     if not d["mod"]:
         raise HTTPException(status_code=409, detail="No tienes una jornada abierta.")
     if d["mod"] == "ofi":
@@ -418,11 +527,11 @@ def en_vivo(request: Request):
                 "campana": camp, "campana_nombre": nasis._camp_nombre(camp), "num": a["num"], "n": a["n"], "tu": a["tu"], "mod": a["mod"],
                 "estado": estado, "estado_texto": store.NOMBRES.get(estado) if estado else None, "desde": _hm_min(abierto["a"]) if abierto else None,
                 "entrada": _hm_min(segs[0]["a"]) if segs else None, "checada": _hm_min(chk), "nota": a["nota"],
-                "min_comida": _mins(lambda g: g["s"] == "com"), "min_otros": _mins(lambda g: g["s"] not in ("on", "com"))})
+                "min_comida": _mins(lambda g: g["s"] in ("com", "des")), "min_otros": _mins(lambda g: g["s"] not in ("on", "com", "des", "fac"))})
     n = {"en_linea": 0, "comida": 0, "otro": 0, "sin_conexion": 0, "sin_iniciar": 0}
     for a in agentes_out:
         e = a["estado"]
-        n["en_linea" if e == "on" else "comida" if e == "com" else "otro" if e not in (None, "off") else "sin_conexion" if e == "off" else "sin_iniciar"] += 1
+        n["en_linea" if e in ("on", "fac") else "comida" if e in ("com", "des") else "otro" if e not in (None, "off") else "sin_conexion" if e == "off" else "sin_iniciar"] += 1
     return {"activo": True, "hoy": h, "ahora": _hm_min(ahora), "resumen": n, "total": len(agentes_out), "agentes": agentes_out}
 
 
