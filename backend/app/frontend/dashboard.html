@@ -8314,14 +8314,40 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
 
   // ---- Pestaña "Pendientes" (22-oct-2026, pedido de Jeremy: la ficha de Producción quedaba
   // saturada, el seguimiento de pendientes vive en su propia pestaña). Lee period.seguimiento.
+  /* Filtro de pendientes (2-dic-2026, pedido de Jeremy): «Según el periodo» (lo de siempre), «Todos los pendientes» (los que siguen abiertos hoy, de cualquier
+     mes) o un mes de asignación (solo Conekta: los datos salen de period_data.pendientes_por_asignacion). */
+  function pendFiltroHtml(PM, sel) {
+    var o = '<option value="periodo"' + (sel === 'periodo' ? ' selected' : '') + '>Según el periodo elegido</option>' +
+      '<option value="todos"' + (sel === 'todos' ? ' selected' : '') + '>Todos los pendientes (de cualquier mes)</option>';
+    PM.meses.forEach(function (m) { o += '<option value="' + m.mes + '"' + (sel === m.mes ? ' selected' : '') + '>Asignados en ' + esc(m.label) + ' (' + m.total + ')</option>'; });
+    return '<div class="qpend-filtro" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><span style="font-size:12.5px;font-weight:600;color:var(--ink-secondary);">Ver pendientes</span>' +
+      '<select class="qpend-sel" aria-label="Filtrar pendientes por mes de asignación">' + o + '</select></div>';
+  }
   function renderPendientes(section, period, corteTxt, esDia, G) {
     var wrap = section.querySelector('.qpend');
     if (!wrap) return;
     wrap.removeAttribute('data-sev'); wrap.removeAttribute('data-label');
+    wrap.__pfArgs = [section, period, corteTxt, esDia, G];
+    var PM = (!G && window.__periodData && window.__periodData.pendientes_por_asignacion && window.__periodData.pendientes_por_asignacion.meses) ? window.__periodData.pendientes_por_asignacion : null;
+    var fil = PM ? (wrap.__pfSel || 'periodo') : 'periodo';
+    if (PM && fil !== 'periodo' && fil !== 'todos' && !PM.meses.some(function (m) { return m.mes === fil; })) fil = wrap.__pfSel = 'periodo';
+    var filtroHtml = PM ? pendFiltroHtml(PM, fil) : '';
+    if (PM && !wrap.__pfBound) {
+      wrap.__pfBound = true;
+      wrap.addEventListener('change', function (ev) {
+        if (!ev.target.classList || !ev.target.classList.contains('qpend-sel')) return;
+        wrap.__pfSel = ev.target.value;
+        var a = wrap.__pfArgs; renderPendientes(a[0], a[1], a[2], a[3], a[4]);
+      });
+    }
     var p = period ? period.produccion : null;
     var sg = period ? period.seguimiento : null;
+    if (PM && fil !== 'periodo') {                                    // se reemplaza solo el seguimiento; el resto del periodo (agentes, tipos) se queda
+      var elegido = fil === 'todos' ? PM.todos : (PM.meses.filter(function (m) { return m.mes === fil; })[0] || {}).seguimiento;
+      if (elegido) { period = Object.assign({}, period, { seguimiento: elegido }); sg = elegido; p = (period.produccion && period.produccion.tiene_datos) ? period.produccion : { tiene_datos: true, agentes: ((period.produccion || {}).agentes) || [] }; corteTxt = fmtFecha(PM.corte) || corteTxt; }
+    }
     if (!sg || !p || !p.tiene_datos) {
-      wrap.innerHTML = '<div class="qcal-insight"><span>Sin tickets registrados en la bitácora para este periodo.</span></div>';
+      wrap.innerHTML = filtroHtml + '<div class="qcal-insight"><span>Sin tickets registrados en la bitácora para este periodo.</span></div>';
       return;
     }
     // Panorama (24-oct-2026, Jeremy): el texto NO repite lo que ya dicen los cuadros (total, escalados,
@@ -8350,8 +8376,13 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var insightHtml = frases.length
       ? '<div class="qcal-insight" style="margin-bottom:22px;"><svg class="ai-spark" viewBox="0 0 20 20" fill="none"><path d="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6L10 2.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span>' + frases.join(' ') + '</span></div>'
       : '';
-    wrap.innerHTML = insightHtml +
+    wrap.innerHTML = filtroHtml + insightHtml +
       renderSeguimientoHtml(period, p, corteTxt, G);
+    var dlb = wrap.querySelector('.seg-dl-btn');                     // el Excel baja lo mismo que se ve: el filtro y, en un mes ya cerrado, lo que sigue abierto hoy
+    if (dlb && PM) {
+      if (fil !== 'periodo') { dlb.setAttribute('data-corte', PM.corte); dlb.setAttribute('data-asig', fil); }
+      else if (!esDia && period.corte && String(period.corte).slice(0, 7) < String(PM.corte).slice(0, 7)) dlb.setAttribute('data-actual', '1');
+    }
     // Bandera de la pestaña (ver pendientesFichaProblem): solo avisa si hay tickets fuera de SLA.
     if (sg.fuera_sla > 0) {
       wrap.setAttribute('data-sev', 'warning');
@@ -16219,7 +16250,9 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     if (!se.correo) { say('La descarga funciona en el dashboard con sesión iniciada.'); return; }
     var corte = b.getAttribute('data-corte');
     b.disabled = true; say('Preparando archivo…');
-    fetch('/api/pendientes/conekta/export' + (corte ? '?corte=' + encodeURIComponent(corte) : ''), { credentials: 'same-origin' })
+    var asig = b.getAttribute('data-asig'), actual = b.getAttribute('data-actual');
+    var qs = [corte ? 'corte=' + encodeURIComponent(corte) : '', asig ? 'asig=' + encodeURIComponent(asig) : '', actual ? 'actual=1' : ''].filter(Boolean).join('&');
+    fetch('/api/pendientes/conekta/export' + (qs ? '?' + qs : ''), { credentials: 'same-origin' })
       .then(function (r) {
         if (!r.ok) throw new Error(r.status === 503 ? 'Todavía no hay una copia de la bitácora; se crea en la próxima actualización.' : 'No se pudo generar el archivo. Intenta de nuevo.');
         var cd = r.headers.get('Content-Disposition') || '';
@@ -20305,6 +20338,7 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
       Object.keys(np[k]).forEach(function (f) { viejo[f] = np[k][f]; });
     });
     if (nuevo.rango) PD.rango = nuevo.rango;
+    if (nuevo.pendientes_por_asignacion) PD.pendientes_por_asignacion = nuevo.pendientes_por_asignacion;
   }
   function recarga() {
     return Promise.all([api('GET', '/api/period-data'), api('GET', '/api/bitacora/admin/estado')]).then(function (r) {

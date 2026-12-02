@@ -25,12 +25,13 @@ Se quitaron el selector de mes («Diciembre 2026») y el botón «Home office pr
 - Un ticket **«En Espera» con «Fecha Fin» sigue pendiente**: esa fecha es el último toque del ejecutivo, no un cierre. Solo se cierra al cambiar el estatus a «Resuelto».
 - «Respuesta final minutos» **sí se calcula** en los «En Espera» (se mide hasta el último toque).
 - **Meses ya terminados** (septiembre, octubre, noviembre…) muestran como pendiente solo lo que **sigue abierto hoy**. Un ticket recibido en octubre y cerrado en noviembre ya no aparece como pendiente de octubre. El mes en curso y las vistas por día siguen siendo la foto de ese día.
+- **Filtro nuevo en la pestaña Pendientes (Conekta):** «Ver pendientes» con tres opciones: *Según el periodo elegido* (lo de siempre), *Todos los pendientes (de cualquier mes)* y *Asignados en <mes>* (por «Fecha de Llegada del Ticket»). Solo cuentan los que siguen abiertos hoy. El botón de Excel baja lo que se ve. Los datos salen de `pendientes_por_asignacion` en `period_data.json` (lo genera el pipeline) y el Excel acepta `?asig=todos|AAAA-MM&actual=1`.
 
 ### 6 · Acceso
 `alan.jimenez@grupocsi.com` entra con perfil **Dirección** (`app/access/profiles.py`). Ojo: el acceso tiene dos capas. TI debe agregarlo también al grupo de seguridad «Dashboard Inovitz - Acceso» de Entra ID; sin eso no llega a la aplicación. Las funciones que se limitan a Ramsés y Jeremy (crear campañas, capturar en Administración, retros de líderes) siguen en sus listas (`CAMPANAS_ADMINS`, `ADMIN_CAPTURA_QUIENES`, `RETROS_LIDER_QUIENES`); si Alan las necesita, se agrega su correo ahí.
 
 ## Archivos
-Modificados: `app/auxiliares/store.py`, `app/auxiliares/limites.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html` (texto de ayuda del Desayuno, «Cambiar incidencia», menús y barra de Asistencia), `app/access/profiles.py`, `app/data/pipeline.py`, `tests/test_auxiliares_desayuno.py`, `tests/test_parche_19_0_2.py` (nuevo).
+Modificados: `app/auxiliares/store.py`, `app/auxiliares/limites.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html` (texto de ayuda del Desayuno, «Cambiar incidencia», menús y barra de Asistencia), `app/access/profiles.py`, `app/data/pipeline.py`, `app/data/pendientes_export.py`, `app/routers/dashboard.py`, `tests/test_auxiliares_desayuno.py`, `tests/test_parche_19_0_2.py` (nuevo).
 
 ## Cómo probar tras instalar
 1. `pytest tests/test_auxiliares_desayuno.py` (6 pruebas).

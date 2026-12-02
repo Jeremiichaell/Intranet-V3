@@ -860,6 +860,28 @@ def build_produccion_period(tk_rows, tk_idx, date_filter, cap_start=None, cap_en
     }
 
 
+def build_pendientes_por_asignacion(tk_rows, tk_idx, corte, estatus_esperado=None, tipos_ref=None):
+    """Pedido de Jeremy (2-dic-2026): los pendientes de hoy se pueden ver TODOS juntos, sin importar el mes, o filtrados por el mes en que se asignaron.
+    Un ticket es pendiente si sigue abierto (sin cierre y no Resuelto). El mes sale de «Fecha de Llegada del Ticket» (la asignación); si falta, de la recepción.
+    {'corte', 'todos': seguimiento, 'meses': [{'mes': 'AAAA-MM', 'label', 'total', 'seguimiento'}] (el más reciente primero)}."""
+    k_asig = tk_idx.get('Fecha de Llegada del Ticket')
+    k_rec = tk_idx['Fecha de Recepción']
+    abiertos = [r for r in tk_rows if es_abierto_al_corte(r, tk_idx, corte, True)]
+    por_mes = defaultdict(list)
+    for r in abiertos:
+        v = (r[k_asig] if k_asig is not None else None) or r[k_rec]
+        por_mes[d(v).strftime('%Y-%m')].append(r)
+
+    def seg(filas):
+        x = build_seguimiento_pendientes(filas, tk_idx, corte, estatus_esperado, tipos_ref=tipos_ref, estado_actual=True)
+        x['tendencia'] = None                                     # la comparación con hace 7 días no tiene sentido sobre un subconjunto
+        return x
+    meses = []
+    for m in sorted(por_mes, reverse=True):
+        meses.append({'mes': m, 'label': f"{MESES[int(m[5:7]) - 1]} de {m[:4]}", 'total': len(por_mes[m]), 'seguimiento': seg(por_mes[m])})
+    return {'corte': corte.isoformat(), 'todos': seg(abiertos), 'meses': meses}
+
+
 def pendientes_snapshot(tk_rows, tk_idx, corte, mes_actual_num, anio_actual, estado_actual=False):
     """Tickets sin Fecha de Cierre, recibidos hasta 'corte' (inclusive). Separa los que son
     del mes/año que se está viendo vs. arrastrados de meses anteriores, Y separa cuántos son
@@ -1684,6 +1706,7 @@ def build_period_data(src_path, out_path=None, overlay=None, wb=None):
     result = {
         'rango': {'inicio': all_dates[0].isoformat(), 'fin': all_dates[-1].isoformat()},
         'periods': periods,
+        'pendientes_por_asignacion': build_pendientes_por_asignacion(tk_rows, tk_idx, max([c for c in (all_dates[-1], *cierres_fechas) if c <= hoy_corte] or [all_dates[-1]]), estatus_esperado, tipos_ref),
         # Horario programado por agente (ver load_agentes_horarios); [] si la bitácora aún no trae las columnas.
         'agentes_horarios': agentes_horarios,
         # No. de Empleado de la campaña (para filtrar la API de asistencia); no se envía al navegador.

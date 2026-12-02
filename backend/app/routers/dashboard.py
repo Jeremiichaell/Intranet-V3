@@ -151,7 +151,7 @@ def get_period_data(request: Request, periodo: str = None):
 
 
 @router.get("/pendientes/{campana}/export")
-def exportar_pendientes(campana: str, request: Request, corte: str = None):
+def exportar_pendientes(campana: str, request: Request, corte: str = None, asig: str = None, actual: int = 0):
     """Excel con los tickets pendientes de la bitácora al corte pedido (por omisión, el último día con datos). Lo pueden bajar
     Supervisor y Dirección (la pestaña Pendientes es operativa). Se arma aquí con la copia de la bitácora que deja el proceso de
     actualización; el navegador nunca recibe la lista de folios hasta que se pide el archivo."""
@@ -180,12 +180,12 @@ def exportar_pendientes(campana: str, request: Request, corte: str = None):
         except ValueError:
             raise HTTPException(status_code=400, detail="El corte debe ser una fecha AAAA-MM-DD.")
         dia = min(dia, ultimo)
-        detalle = X.pendientes_detalle(wb, dia, tk)
+        detalle = X.pendientes_detalle(wb, dia, tk, asig=asig, actual=bool(actual) or bool(asig))
     finally:
         wb = None
     logging.getLogger("pendientes").info("Descarga de pendientes: %s, corte %s", session.get("correo"), dia.isoformat())
     contenido = X.construir_xlsx(detalle, datetime.now(ZoneInfo("America/Mexico_City")))
-    nombre = "Pendientes_Conekta_%s.xlsx" % dia.isoformat()
+    nombre = "Pendientes_Conekta_%s%s.xlsx" % (dia.isoformat(), ("_" + asig) if asig else "")
     return StreamingResponse(
         io.BytesIO(contenido),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

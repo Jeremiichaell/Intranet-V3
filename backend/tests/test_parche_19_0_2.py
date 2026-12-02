@@ -52,3 +52,38 @@ def test_mes_cerrado_no_cuenta_como_pendiente_lo_que_ya_se_cerro():
     assert p.es_abierto_al_corte(cerrado_despues, idx, corte) is True                          # foto del día (vistas diarias)
     assert p.es_abierto_al_corte(cerrado_despues, idx, corte, estado_actual=True) is False     # mes ya cerrado: ya no es pendiente
     assert p.es_abierto_al_corte(sigue_abierto, idx, corte, estado_actual=True) is True
+
+
+def test_pendientes_por_mes_de_asignacion_y_todos():
+    from datetime import date
+    H2 = ['Fecha de Llegada del Ticket', 'Fecha de Recepción', 'Fecha de Cierre', 'Estatus del Ticket', 'Subcategoría de Cierre', 'SLA Esperado (auto)',
+          'Nombre del Agente', 'Tipo de Agente (auto)', 'Folio de Ticket (Conekta)', 'Categoría (auto)']
+    idx = {h: i for i, h in enumerate(H2)}
+    def t(asig, rec, cierre, st):
+        return (asig, rec, cierre, st, 'Tema', None, 'Ana', None, 1, None)
+    rows = [t(datetime(2026, 11, 20), datetime(2026, 11, 20), None, 'En Espera'),
+            t(datetime(2026, 11, 30), datetime(2026, 12, 1), None, 'En Espera'),         # asignado en noviembre, empezó en diciembre
+            t(datetime(2026, 12, 1), datetime(2026, 12, 1), None, 'En Espera'),
+            t(datetime(2026, 10, 30), datetime(2026, 10, 30), datetime(2026, 11, 23), 'Resuelto')]
+    x = p.build_pendientes_por_asignacion(rows, idx, date(2026, 12, 2))
+    assert x['todos']['total'] == 3
+    assert [(m['mes'], m['total']) for m in x['meses']] == [('2026-12', 1), ('2026-11', 2)]
+    assert x['meses'][1]['seguimiento']['total'] == 2
+
+
+def test_excel_de_pendientes_respeta_el_mes_de_asignacion():
+    from datetime import date
+    from app.data import pendientes_export as X
+    H2 = ['Fecha de Llegada del Ticket', 'Fecha de Recepción', 'Fecha de Cierre', 'Estatus del Ticket', 'Subcategoría de Cierre', 'SLA Esperado (auto)',
+          'Nombre del Agente', 'Tipo de Agente (auto)', 'Folio de Ticket (Conekta)', 'Categoría (auto)']
+    idx = {h: i for i, h in enumerate(H2)}
+    def t(asig, rec, cierre, st, folio):
+        return (asig, rec, cierre, st, 'Tema', None, 'Ana', None, folio, None)
+    rows = [t(datetime(2026, 11, 20), datetime(2026, 11, 20), None, 'En Espera', 1), t(datetime(2026, 12, 1), datetime(2026, 12, 1), None, 'En Espera', 2),
+            t(datetime(2026, 10, 30), datetime(2026, 10, 30), datetime(2026, 11, 23), 'Resuelto', 3)]
+    tk = (H2, idx, rows)
+    corte = date(2026, 12, 2)
+    assert len(X.pendientes_detalle(None, corte, tk, asig='todos', actual=True)['filas']) == 2
+    assert len(X.pendientes_detalle(None, corte, tk, asig='2026-11', actual=True)['filas']) == 1
+    assert len(X.pendientes_detalle(None, date(2026, 10, 31), tk)['filas']) == 1            # foto al 31-oct: el de octubre estaba abierto
+    assert len(X.pendientes_detalle(None, date(2026, 10, 31), tk, actual=True)['filas']) == 0  # mes cerrado: ya no

@@ -74,16 +74,21 @@ def tickets_efectivos(ruta: str):
     return tk
 
 
-def pendientes_detalle(wb, corte: date, tk=None) -> dict:
-    """Tickets pendientes al 'corte' con todas las columnas de la bitácora más antigüedad, SLA y fuera de SLA."""
+def pendientes_detalle(wb, corte: date, tk=None, asig=None, actual=False) -> dict:
+    """Tickets pendientes al 'corte' con todas las columnas de la bitácora más antigüedad, SLA y fuera de SLA.
+    actual=True: solo lo que sigue abierto hoy (meses ya cerrados). asig='todos' o 'AAAA-MM': además se filtra por el mes de asignación (2-dic-2026)."""
     headers, idx, rows = tk if tk is not None else P.load_sheet(wb, "Tickets Diarios")
     cols = [h for h in headers if h and h != NOTAS]
     keep = [(h, idx[h]) for h in cols]
     filas = []
     for r in rows:
         fr = r[idx["Fecha de Recepción"]]
-        if fr is None or P.d(fr) > corte or not P.es_abierto_al_corte(r, idx, corte):
+        if fr is None or P.d(fr) > corte or not P.es_abierto_al_corte(r, idx, corte, actual):
             continue
+        if asig and asig != "todos":
+            va = (r[idx["Fecha de Llegada del Ticket"]] if "Fecha de Llegada del Ticket" in idx else None) or fr
+            if P.d(va).strftime("%Y-%m") != asig:
+                continue
         st = r[idx["Estatus del Ticket"]]
         dias = P.dias_habiles(P.d(fr), corte)
         sla = P._sla_dias(r[idx["SLA Esperado (auto)"]])
