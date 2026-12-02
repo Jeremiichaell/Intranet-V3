@@ -1,4 +1,4 @@
-# Parche 19.0.1 · Desayuno repartible, «Cambiar incidencia» en Asistencia, menús con zoom y barra de Asistencia
+# Parche 19.0.1 · Desayuno repartible, Asistencia, pendientes «En Espera», acceso de Alan
 
 Se instala **encima del 19.0**. Copiar las carpetas `app/` y `tests/` sobre `backend/` y reiniciar el servicio. **No toca la base y no pide SQL.**
 
@@ -20,8 +20,16 @@ Con el zoom 0.8 que trae el dashboard, el menú salía corrido hacia arriba y a 
 ### 4 · Barra de Asistencia
 Se quitaron el selector de mes («Diciembre 2026») y el botón «Home office programado». El código sigue en el archivo; solo no se pintan. Con esto el supervisor ya no programa Home office desde esa pantalla.
 
+### 5 · Pendientes y tiempos de la bitácora (`app/data/pipeline.py`)
+- Un ticket **sin «Fecha inicio»** (asignado, nadie lo ha empezado) ya cuenta: usa el día de su «Fecha Asignacion» como recepción. Antes no caía en ningún mes y los pendientes del dash quedaban por debajo de los «En Espera» del Excel (con la bitácora del 2-dic: diciembre pasa de no existir a 186 pendientes; noviembre sigue en 150).
+- Un ticket **«En Espera» con «Fecha Fin» sigue pendiente**: esa fecha es el último toque del ejecutivo, no un cierre. Solo se cierra al cambiar el estatus a «Resuelto».
+- «Respuesta final minutos» **sí se calcula** en los «En Espera» (se mide hasta el último toque).
+
+### 6 · Acceso
+`alan.jimenez@grupocsi.com` entra con perfil **Dirección** (`app/access/profiles.py`). Ojo: el acceso tiene dos capas. TI debe agregarlo también al grupo de seguridad «Dashboard Inovitz - Acceso» de Entra ID; sin eso no llega a la aplicación. Las funciones que se limitan a Ramsés y Jeremy (crear campañas, capturar en Administración, retros de líderes) siguen en sus listas (`CAMPANAS_ADMINS`, `ADMIN_CAPTURA_QUIENES`, `RETROS_LIDER_QUIENES`); si Alan las necesita, se agrega su correo ahí.
+
 ## Archivos
-Modificados: `app/auxiliares/store.py`, `app/auxiliares/limites.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html` (texto de ayuda del Desayuno, «Cambiar incidencia», menús y barra de Asistencia), `tests/test_auxiliares_desayuno.py`.
+Modificados: `app/auxiliares/store.py`, `app/auxiliares/limites.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html` (texto de ayuda del Desayuno, «Cambiar incidencia», menús y barra de Asistencia), `app/access/profiles.py`, `app/data/pipeline.py`, `tests/test_auxiliares_desayuno.py`, `tests/test_parche_19_0_1.py` (nuevo).
 
 ## Cómo probar tras instalar
 1. `pytest tests/test_auxiliares_desayuno.py` (6 pruebas).
@@ -31,4 +39,4 @@ Modificados: `app/auxiliares/store.py`, `app/auxiliares/limites.py`, `app/fronte
 Reponer los cuatro archivos de la aplicación del 19.0.
 
 ## Aparte (no se instala)
-`Bitacora_Conekta_2026_compatible.xlsx`: la bitácora sin fórmulas de Excel 365 (`FILTER`, `UNIQUE`, `MAXIFS`), sin recálculo forzado al abrir y con rangos acotados en `Agentes`. Subirla a SharePoint en lugar de la actual si en Windows no abre.
+`Bitacora_Conekta_2026_corregida.xlsx`: la bitácora sin fórmulas de Excel 365 (`FILTER`, `UNIQUE`, `MAXIFS`), sin recálculo forzado al abrir, con rangos acotados en `Agentes`, y con «Fecha de cierre» y «Hora de cierre» llenándose solo cuando el estatus es «Resuelto». Subirla a SharePoint en lugar de la actual.

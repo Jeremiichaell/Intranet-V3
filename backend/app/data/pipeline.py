@@ -340,16 +340,23 @@ def normaliza_tickets(headers, idx, rows):
             ignoradas.append((n + 2, 'Fecha Fin', fin.isoformat()[:10] + ' (fecha futura)'))
             fin = None
         asig = _dt_valor(g(r, 'Fecha Asignacion'))
+        if str(g(r, 'Estatus') or '').strip() != 'Resuelto':
+            fin_cierre = None                                                        # En Espera/Escalado siguen abiertos aunque traigan «Fecha Fin» (la última vez que se tocó): no hay cierre
+        else:
+            fin_cierre = fin
+        rec = ini or asig
         seg = round((pc - ini).total_seconds()) if ini and pc and pc >= ini else None
         mins = round((fin - pc).total_seconds() / 60.0, 1) if pc and fin and fin >= pc else None
         sla = g(r, 'SLA Esperado (auto)')
         base = {
             'ID de Ticket': None, 'Fecha de Llegada del Ticket': asig, 'Hora de Llegada del Ticket': None,
-            'Fecha de Recepción': datetime(ini.year, ini.month, ini.day) if ini else None, 'Hora de Recepción': ini.time() if ini else None,
+            # Un ticket asignado que nadie ha empezado (sin «Fecha inicio») también se recibió: cae en el día de su asignación. Sin esto no contaba
+            # en ningún mes y los pendientes del dash quedaban por debajo de los «En Espera» del Excel.
+            'Fecha de Recepción': datetime(rec.year, rec.month, rec.day) if rec else None, 'Hora de Recepción': rec.time() if rec else None,
             'Folio de Ticket (Conekta)': g(r, 'ID'), 'Nombre del Agente': g(r, 'Agente'), 'Tipo de Agente (auto)': g(r, 'Tipo de Agente (auto)') or None,
             'Subcategoría de Cierre': g(r, 'Tipificacion'), 'Categoría (auto)': g(r, 'Categoría (auto)') or None, 'SLA Esperado (auto)': sla if sla != '' else None,
             'Estatus del Ticket': g(r, 'Estatus'),
-            'Fecha de Cierre': datetime(fin.year, fin.month, fin.day) if fin else None, 'Hora de Cierre': fin.time() if fin else None,
+            'Fecha de Cierre': datetime(fin_cierre.year, fin_cierre.month, fin_cierre.day) if fin_cierre else None, 'Hora de Cierre': fin_cierre.time() if fin_cierre else None,
             'Notas': g(r, 'Notas'),
             'Fecha inicio': ini, 'Fecha Primer contacto': pc, 'Fecha Fin': fin, '1er contacto en segundos': seg, 'Respuesta final minutos': mins}
         for h in pasan:

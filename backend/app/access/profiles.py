@@ -49,7 +49,7 @@ JEREMY_EMAIL = "jeremy.resendiz@grupocsi.com"
 
 def _load_seed_accesses() -> List[Acceso]:
     """
-    Lista inicial de 12 personas, tomada de 'Directorios de Accesos.xlsx'
+    Lista inicial de personas, tomada de 'Directorios de Accesos.xlsx'
     (25-sep-2026), con el Perfil que Jeremy asignó a cada una ese mismo día.
     """
     return [
@@ -65,6 +65,7 @@ def _load_seed_accesses() -> List[Acceso]:
         Acceso(JEREMY_EMAIL, "Resendiz Nava Jeremy Michael", "INOVITZ", Perfil.DIRECCION),
         Acceso("luis.luna@grupocsi.com", "Luna Avila Luis", "BUZZWORD", Perfil.DIRECCION),
         Acceso("arturo.jimenez@grupocsi.com", "Jimenez Terron Mario Arturo", "BUZZWORD", Perfil.DIRECCION),
+        Acceso("alan.jimenez@grupocsi.com", "Jimenez Alan", "INOVITZ", Perfil.DIRECCION),                    # 2-dic-2026, pedido de Jeremy: mismo perfil que Ramsés y Jeremy
     ]
 
 
