@@ -1,6 +1,6 @@
-# Parche 19.0.1 · Desayuno repartible, Asistencia, pendientes «En Espera», acceso de Alan
+# Parche 19.0.2 · Desayuno repartible, Asistencia, pendientes «En Espera», acceso de Alan
 
-Se instala **encima del 19.0**. Copiar las carpetas `app/` y `tests/` sobre `backend/` y reiniciar el servicio. **No toca la base y no pide SQL.**
+Se instala **encima del 19.0.1** (también sirve sobre el 19.0: el zip trae los archivos del 19.0.1 completos). Copiar las carpetas `app/` y `tests/` sobre `backend/` y reiniciar el servicio. **No toca la base y no pide SQL.**
 
 ## Qué corrige
 ### 1 · Desayuno: 15 minutos repartibles
@@ -29,14 +29,14 @@ Se quitaron el selector de mes («Diciembre 2026») y el botón «Home office pr
 `alan.jimenez@grupocsi.com` entra con perfil **Dirección** (`app/access/profiles.py`). Ojo: el acceso tiene dos capas. TI debe agregarlo también al grupo de seguridad «Dashboard Inovitz - Acceso» de Entra ID; sin eso no llega a la aplicación. Las funciones que se limitan a Ramsés y Jeremy (crear campañas, capturar en Administración, retros de líderes) siguen en sus listas (`CAMPANAS_ADMINS`, `ADMIN_CAPTURA_QUIENES`, `RETROS_LIDER_QUIENES`); si Alan las necesita, se agrega su correo ahí.
 
 ## Archivos
-Modificados: `app/auxiliares/store.py`, `app/auxiliares/limites.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html` (texto de ayuda del Desayuno, «Cambiar incidencia», menús y barra de Asistencia), `app/access/profiles.py`, `app/data/pipeline.py`, `tests/test_auxiliares_desayuno.py`, `tests/test_parche_19_0_1.py` (nuevo).
+Modificados: `app/auxiliares/store.py`, `app/auxiliares/limites.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html` (texto de ayuda del Desayuno, «Cambiar incidencia», menús y barra de Asistencia), `app/access/profiles.py`, `app/data/pipeline.py`, `tests/test_auxiliares_desayuno.py`, `tests/test_parche_19_0_2.py` (nuevo).
 
 ## Cómo probar tras instalar
 1. `pytest tests/test_auxiliares_desayuno.py` (6 pruebas).
 2. Perfil de un agente que entra antes de las 11:00: «Desayuno» → «En línea» → «Desayuno» otra vez: debe entrar de nuevo y mostrar los minutos que le quedan. Recargar con Ctrl+F5 si el navegador conserva la pantalla vieja.
 
 ## Marcha atrás
-Reponer los cuatro archivos de la aplicación del 19.0.
+Reponer los archivos de la versión anterior (19.0.1, o 19.0).
 
 ## Aparte (no se instala)
 `Bitacora_Conekta_2026_corregida.xlsx`: la bitácora sin fórmulas de Excel 365 (`FILTER`, `UNIQUE`, `MAXIFS`), sin recálculo forzado al abrir, con rangos acotados en `Agentes`, y con «Fecha de cierre» y «Hora de cierre» llenándose solo cuando el estatus es «Resuelto». Subirla a SharePoint en lugar de la actual.

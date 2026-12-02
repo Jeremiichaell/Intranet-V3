@@ -1,4 +1,4 @@
-"""Parche 19.0.1: acceso de Alan como Dirección y reglas de «En Espera» con Fecha Fin."""
+"""Parche 19.0.2: acceso de Alan como Dirección y reglas de «En Espera» con Fecha Fin."""
 from datetime import datetime
 
 from app.access.profiles import AccessDirectory, Perfil
