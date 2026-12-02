@@ -24,7 +24,7 @@ import threading
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Column, DateTime, Float, Integer, String, create_engine, select
+from sqlalchemy import CheckConstraint, Column, DateTime, Float, Integer, String, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.asistencia import store as astore
@@ -63,14 +63,22 @@ class Base(DeclarativeBase):
     pass
 
 
+def _lista_sql(vals) -> str:
+    return ", ".join("'%s'" % v for v in vals)
+
+
 class Evento(Base):
     __tablename__ = "aux_evento"
+    # parche 19.0.3: los CHECK de producción deben traer TODOS los estados de ESTADOS (el 19.0 sumó «des» y el 19.0.x «tkt» / «fac» sin tocar la base). Aquí se declaran para que
+    # también SQLite los haga cumplir en las pruebas; en producción los crea/actualiza `sql/10_aux_evento_estados.sql`.
+    __table_args__ = (CheckConstraint("estado IN (%s)" % _lista_sql(ESTADOS), name="aux_evento_estado_check"),
+                      CheckConstraint("modo IN (%s)" % _lista_sql(MODOS), name="aux_evento_modo_check"))
     id = Column(Integer, primary_key=True, autoincrement=True)
     campana = Column(String(40), nullable=False, index=True)
     num = Column(String(40), nullable=False, index=True)             # No. de Empleado
     nombre = Column(String(200), nullable=False)
     fecha = Column(String(10), nullable=False, index=True)            # AAAA-MM-DD (día local del inicio)
-    estado = Column(String(4), nullable=False)                        # on | com | per | ret | cap | reu | rh | tec
+    estado = Column(String(4), nullable=False)                        # on | com | des | per | ret | cap | reu | rh | tec | tkt | fac
     modo = Column(String(4), nullable=False)                          # home | ofi (modalidad ese día)
     ini = Column(DateTime, nullable=False)                            # UTC
     fin = Column(DateTime, nullable=True)                             # UTC; NULL = abierto

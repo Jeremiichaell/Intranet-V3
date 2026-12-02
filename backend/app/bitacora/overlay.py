@@ -316,14 +316,18 @@ def fila_ticket(head, ix, d):
     """Una fila de «Tickets Diarios». Lleva los valores con los nombres de columna de siempre Y con los del layout nuevo (parche 18.29):
     `_fila` solo llena las columnas que la hoja trae, así sirve para cualquiera de los dos layouts."""
     ini, pc, fin = _dt_hm(d.get("fecha"), d.get("hora")), _dt_hm(d.get("fpc"), d.get("hpc")), _dt_hm(d.get("fcie"), d.get("hcie"))
+    # parche 19.0.3: igual que `normaliza_tickets`, la fecha de cierre solo existe si el ticket está Resuelto. En «En Espera» / «Escalado» la fecha que trae la carga es la
+    # última actualización (Fecha Fin): sirve para «Respuesta final minutos», pero el ticket sigue pendiente.
+    resuelto = str(d.get("est") or "").strip() == "Resuelto"
+    fcie_c, hcie_c = (d.get("fcie"), d.get("hcie")) if resuelto else (None, None)
     vals = {"ID de Ticket": d.get("idt"), "Fecha de Llegada del Ticket": _dtm(d.get("flle")), "Hora de Llegada del Ticket": _t(d.get("hlle")),
             "Fecha de Recepción": _dtm(d["fecha"]), "Hora de Recepción": _t(d.get("hora")), "Folio de Ticket (Conekta)": d["folio"],
             "Nombre del Agente": d["nom"], "Tipo de Agente (auto)": d["tipo"], "Subcategoría de Cierre": d["sub"],
             "Categoría (auto)": d.get("catg"), "SLA Esperado (auto)": d.get("sla") or 0, "Estatus del Ticket": d["est"],
-            "Fecha de Cierre": _dtm(d.get("fcie")), "Hora de Cierre": _t(d.get("hcie")), "Notas": d.get("notas")}
+            "Fecha de Cierre": _dtm(fcie_c), "Hora de Cierre": _t(hcie_c), "Notas": d.get("notas")}
     vals.update({"Estatus": d["est"], "ID": d["folio"], "Fecha Asignacion": _dtm(d.get("flle") or d.get("fecha")), "Agente": d["nom"], "Fecha inicio": ini,
-                 "Fecha Primer contacto": pc, "Fecha Fin": fin, "Hora de asignacion": _t(d.get("hora")), "Fecha de cierre": _dtm(d.get("fcie")),
-                 "Hora de cierre": _t(d.get("hcie")), "Tipificacion": d["sub"],
+                 "Fecha Primer contacto": pc, "Fecha Fin": fin, "Hora de asignacion": _t(d.get("hora")), "Fecha de cierre": _dtm(fcie_c),
+                 "Hora de cierre": _t(hcie_c), "Tipificacion": d["sub"],
                  "1er contacto en segundos": round((pc - ini).total_seconds()) if ini and pc and pc >= ini else None,
                  "Respuesta final minutos": round((fin - pc).total_seconds() / 60.0, 1) if pc and fin and fin >= pc else None})
     return _fila(head, ix, **vals)

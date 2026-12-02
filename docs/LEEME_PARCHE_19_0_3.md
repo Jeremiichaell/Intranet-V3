@@ -1,0 +1,38 @@
+# Parche 19.0.3 · la carga de tickets ya no cierra los «En Espera» y la base acepta el Desayuno
+
+Se instala **encima del 19.0.2**. Copiar `app/` y `tests/` sobre `backend/` y reiniciar el servicio. Además hay **un SQL que corre TI** (`10_aux_evento_estados.sql`, como `guardias_owner`).
+Incluye también los archivos del 19.0.2 (por si alguno no quedó): es seguro sobrescribirlos.
+
+## 1 · Pendientes: la capa de cargas respeta «sin cierre si no está Resuelto»
+Causa (la encontró Ángel): `overlay.fila_ticket` ponía «Fecha de Cierre» a todo ticket cargado desde el dash. La regla nueva solo vivía en `normaliza_tickets`, así que los «En Espera»
+del lote 64 (con fecha de última actualización) contaban como cerrados: diciembre daba 160 en vez de 186.
+Ahora `fila_ticket` aplica la misma regla: la fecha/hora de cierre solo existe si el estatus es **Resuelto**. En «En Espera» y «Escalado» esa fecha sigue sirviendo como Fecha Fin
+(para «Respuesta final minutos»), pero el ticket queda pendiente. Lo guardado en `dash_lote` no se toca: el cambio es al armar la fila.
+Resultado esperado tras reiniciar: diciembre 186 (39 del mes + 147 arrastrados) y noviembre 147, igual con o sin la capa.
+
+## 2 · Desayuno: restricciones CHECK de `aux_evento`
+La base tenía `aux_evento_estado_check` con 8 estados (`on, com, per, ret, cap, reu, rh, tec`). El código usa 11: faltaban **`des`** (Desayuno), **`tkt`** (Con ticket) y **`fac`** (Trabajando).
+`10_aux_evento_estados.sql` borra y vuelve a crear los dos CHECK (`estado` con los 11, `modo` igual que antes). No toca filas; se puede repetir. Trae PostgreSQL activo y SQL Server / MySQL comentados.
+Después de correrlo no hace falta reiniciar. Verificación incluida en el propio script (`pg_get_constraintdef`).
+Mientras no se corra, «Con ticket» y «Trabajando» también fallarían en esa base.
+
+## 3 · Para que no se repita
+- El modelo `Evento` ahora **declara** los dos CHECK con `ESTADOS` y `MODOS`: SQLite también los hace cumplir (antes no los veía).
+- `tests/test_parche_19_0_3.py`: inserta cada estado de `ESTADOS` contra esos CHECK y compara el SQL de producción con la lista del código; si alguien agrega un estado sin actualizar el SQL, falla.
+  No sustituye una prueba contra PostgreSQL real (no hay PostgreSQL en la copia de desarrollo): lo que sí cubre es que la lista del script y la del código nunca se desalineen.
+
+## Archivos
+Nuevos: `10_aux_evento_estados.sql` (raíz del zip), `tests/test_parche_19_0_3.py`.
+Modificados: `app/bitacora/overlay.py`, `app/auxiliares/store.py`.
+Repetidos del 19.0.2: `app/routers/dashboard.py`, `app/frontend/{dashboard,auxiliares}.html`, `app/access/profiles.py`, `app/auxiliares/limites.py`, `app/data/{pendientes_export,pipeline}.py`, `tests/{test_auxiliares_desayuno,test_parche_19_0_2}.py`.
+
+## Cómo probar
+1. Correr `10_aux_evento_estados.sql` y el Desayuno de un agente de Getnet: ya no debe dar 409.
+2. Reiniciar y revisar Pendientes de Conekta: diciembre 186, noviembre 147, septiembre y octubre 0; el filtro «Ver pendientes» sigue funcionando.
+3. `pytest tests/` en el servidor.
+
+## Pendiente
+Revisar con Adrián Vázquez los 2,148 errores del lote 64 (`Tickets_Diarios_Plantilla (2).xlsx`): es un tema de la carga, no de este parche.
+
+## Marcha atrás
+Reponer `overlay.py` y `store.py` del 19.0.2. Los CHECK nuevos son un superconjunto de los anteriores: pueden quedarse.
