@@ -183,3 +183,16 @@ def test_agente_pide_correccion_y_supervisor_la_resuelve(base):
     assert est[cid]["estado"] == "aprobada" and est[rid]["estado"] == "rechazada" and est[rid]["nota"] == "Sí fue retardo"
     # un agente no ve ni retira lo de otro y no puede resolver
     assert c.post(f"/api/correcciones/{camp}/{cid}/resolver", json={}).status_code in (401, 403)
+
+
+def test_kpis_diarios_promedian_por_fecha_de_inicio():
+    from datetime import datetime
+    th = ['Fecha de Recepción', 'Nombre del Agente', 'Fecha inicio', '1er contacto en segundos', 'Respuesta final minutos']
+    tix = {h: i for i, h in enumerate(th)}
+    # recepción el 1 pero empezó a trabajarlo el 2: cuenta en el día 2
+    trows = [(datetime(2026, 12, 1), 'Ana', datetime(2026, 12, 2, 9, 0), 60, 10.0), (datetime(2026, 12, 2), 'Ana', datetime(2026, 12, 2, 10, 0), 120, 20.0)]
+    kh = ['Fecha', 'Nombre del Agente', '1ª Respuesta (seg)', 'Respuesta Final (min)']
+    kix = {h: i for i, h in enumerate(kh)}
+    krows = []
+    p.integra_tiempos_kpi(kh, kix, krows, tix, trows)
+    assert len(krows) == 1 and krows[0][0] == datetime(2026, 12, 2) and krows[0][2] == 90.0 and krows[0][3] == 15.0

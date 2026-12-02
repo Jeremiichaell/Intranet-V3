@@ -15137,7 +15137,8 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
   window.addEventListener('scroll', function (e) {
     var t = e.target;
     if (t && t.closest && t.closest('.att-ed, .att-pop, .lg-menu')) return;
-    closePop();
+    /* 2-dic-2026 (2): un scroll ligero de la página ya no cierra el cuadro: se queda pegado a su celda (se reposiciona). Solo se cierra con clic fuera, Escape o cambio de ancho. */
+    Array.prototype.forEach.call(document.querySelectorAll('.att-ed, .att-pop'), function (p) { if (p._src && p._src.isConnected) placeNear(p, p._src); });
   }, true);
   function legendHtml() {
     var sty = { A: 'att-A', R: 'att-R', D: 'att-D', V: 'att-V', VU: 'att-VU', INCG: 'att-INCG', BAJA: 'att-BAJA', F: 'att-FI', FJ: 'att-FJ', FI: 'att-FI', G: 'att-G', GP: 'att-G' };
@@ -18227,11 +18228,12 @@ window.__asRetFab = function (CAMP, CFG) {
   }
   function histFil() { return HIST.filter(function (h) { return (!UI.filtro || h.snap.nombre === UI.filtro) && (!UI.mm || h.snap.mes.slice(5) === UI.mm) && (!UI.aa || h.snap.mes.slice(0, 4) === UI.aa) && (!UI.tipo || h.snap.tipo === UI.tipo); }); }
   function bloque() {
+    if (UI.tab === 'desc') UI.tab = 'pend';      /* la pestaña «Quitadas» se retiró (2-dic-2026): solo Pendientes e Historial */
     var pend = pendientes(), hist = histFil(), h = '';
     reportar(pend);
     var VN = (!LID && window.__vacN) ? window.__vacN(CAMP) : 0;      /* solicitudes de vacaciones por aprobar (parche 18.24) */
     h += '<div class="ar-head"><div><b>Retros de asistencia</b><span class="s">' + (LID ? 'Faltas y retardos de Team Leaders y Supervisores · se preparan solas con la cuadrícula · solo Ramsés y Jeremy las brindan' : 'Faltas, retardos y días sin checada · se preparan solas con lo que ya está en la cuadrícula') + '</span></div>' + semaf(pend) +
-      '<div class="ar-seg" role="group"><button type="button" data-ar="tab" data-v="pend" aria-pressed="' + (UI.tab === 'pend') + '">Pendientes (' + (pend.length + VN) + ')</button><button type="button" data-ar="tab" data-v="hist" aria-pressed="' + (UI.tab === 'hist') + '">Historial (' + HIST.length + ')</button>' + (DESC.length ? '<button type="button" data-ar="tab" data-v="desc" aria-pressed="' + (UI.tab === 'desc') + '">Quitadas (' + DESC.length + ')</button>' : '') + '</div></div>';
+      '<div class="ar-seg" role="group"><button type="button" data-ar="tab" data-v="pend" aria-pressed="' + (UI.tab === 'pend') + '">Pendientes (' + (pend.length + VN) + ')</button><button type="button" data-ar="tab" data-v="hist" aria-pressed="' + (UI.tab === 'hist') + '">Historial (' + HIST.length + ')</button>' + '</div></div>';
     if (!BR.retros_ok) h += '<div class="ar-note" style="margin:0 0 8px">Las retros se guardan en el servidor y ahora mismo no está disponible su almacén: puedes ver los pendientes, pero todavía no se pueden guardar ni quitar. Avisa a TI.</div>';
     if (!LID) {      /* lo pendiente de retroalimentación, para la campanita (solo conteos y nombres: nada administrativo) */
       var rn = { nombre: NC, f: [], r: [], k: '' };

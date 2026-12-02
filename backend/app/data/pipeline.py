@@ -379,6 +379,8 @@ def integra_tiempos_kpi(kpi_headers, kpi_idx, kpi_rows, tk_idx, tk_rows):
     grupos = defaultdict(lambda: {'seg': [], 'min': [], 'tipo': None})
     for r in tk_rows:
         f, nom = r[tk_idx['Fecha de Recepción']], r[tk_idx['Nombre del Agente']]
+        if 'Fecha inicio' in tk_idx and r[tk_idx['Fecha inicio']] is not None:
+            f = r[tk_idx['Fecha inicio']]                                       # 19.0.3: el día es el de «Fecha inicio»: ahí empieza a trabajar el ejecutivo el ticket
         if f is None or not nom:
             continue
         gp = grupos[(d(f), str(nom).strip())]
