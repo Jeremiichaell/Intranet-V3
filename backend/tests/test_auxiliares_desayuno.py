@@ -1,6 +1,13 @@
 """Desayuno de Auxiliares: 15 min, una vez al día, solo para quienes entran antes de las 11:00."""
+import pytest
+
 from app.auxiliares import limites
+from app.guardias import retos
+from app.guardias import store as gstore
 from app.routers import auxiliares as r
+from test_asistencia import client  # noqa: F401
+from test_guardia import EVID, activa, agente_http, entorno  # noqa: F401  (entorno primero: reloj lo necesita)
+from test_auxiliares import NUM, _checada, avanza, reloj  # noqa: F401
 
 
 def test_limite_de_desayuno_15_min_y_se_suma_en_una_sola_corrida():
@@ -21,3 +28,38 @@ def test_quien_entra_a_las_11_o_despues_no_tiene_desayuno():
     assert not r.desayuno_permitido("11:00–20:00", {}) and not r.desayuno_permitido("12:30–21:00", {})
     assert not r.desayuno_permitido(None, {"segs": [{"a": 11 * 60 + 5, "b": None}]})        # sin turno: cuenta la hora real en que arrancó
     assert r.desayuno_permitido(None, {}) and r.desayuno_permitido("", {"segs": [{"a": 9 * 60}]})
+
+
+@pytest.fixture
+def con_evidencia(monkeypatch, reloj):
+    monkeypatch.delenv("AUXILIARES_HOME_EVIDENCIA", raising=False)
+    monkeypatch.setattr(gstore, "ahora", lambda: reloj["v"])
+    monkeypatch.setattr(retos, "ASINCRONO", False)
+    return reloj
+
+
+def test_el_agente_pulsa_desayuno_en_site_y_se_activa(reloj):
+    activa(); c = agente_http()
+    _checada(537)                                                                         # en Site la jornada arranca con su checada del biométrico
+    assert c.post("/api/auxiliares/iniciar", json={"modo": "ofi"}).status_code == 200
+    y = c.get("/api/auxiliares/yo").json()
+    assert y["desayuno_permitido"] is True and y["desayuno_usado"] is False
+    r = c.post("/api/auxiliares/estado", json={"estado": "des"})
+    assert r.status_code == 200, r.text
+    assert r.json()["estado"] == "des" and c.get("/api/auxiliares/yo").json()["estado"] == "des"
+    avanza(reloj, minutes=10)
+    assert c.post("/api/auxiliares/estado", json={"estado": "on"}).status_code == 200
+    y = c.get("/api/auxiliares/yo").json()
+    assert y["desayuno_usado"] is True
+    assert c.post("/api/auxiliares/estado", json={"estado": "des"}).status_code == 409       # una sola vez al día
+
+
+def test_el_agente_pulsa_desayuno_en_home_y_se_activa(reloj, con_evidencia):
+    activa(); c = agente_http()
+    assert c.post("/api/auxiliares/iniciar", json={"modo": "home", **EVID}).status_code == 200
+    r = c.post("/api/auxiliares/estado", json={"estado": "des"})
+    assert r.status_code == 200, r.text
+    assert r.json()["estado"] == "des"
+    avanza(reloj, minutes=10)
+    assert c.post("/api/auxiliares/estado", json={"estado": "per"}).status_code == 200      # de desayuno a personal sin atorarse
+    assert c.post("/api/auxiliares/estado", json={"estado": "on"}).status_code == 200
