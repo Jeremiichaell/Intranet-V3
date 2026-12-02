@@ -41,6 +41,9 @@ Archivos: `dashboard.html`, `app/asistencia/{store,registro,export,parser}.py`, 
 ## 3e · Formato de RH: apellido paterno, materno y nombres
 El formato imprimía todo el nombre en «Nombre(s)». Ahora se reparte: apellido paterno, materno y nombres. Para Liderazgo se usan los apellidos capturados en su alta; donde no existan (por ejemplo, la hoja Agentes de Conekta), se reparten del nombre tal como lo trae el dashboard (paterno, materno, nombres), cuidando apellidos compuestos con De, De la, Del, San, Santa… Con un solo apellido (dos palabras) queda paterno y nombres. La firma sigue saliendo con el nombre completo («nombres, paterno, materno»). La revisión final del nombre sigue siendo a mano si es un caso raro.
 
+## 3f · Botones naranja de Producción y Equipo con texto blanco sobre fondo claro
+«Configurar producción», «Cargar datos», «Subir archivo», «Descargar layout» y los botones principales de Equipo (`.pri`) se veían como botón claro con letras blancas. El cristal general los pisaba; ahora se quedan naranjas con texto blanco, también al pasar el cursor. Solo CSS en `dashboard.html`.
+
 ## Archivos
 Nuevos: `10_aux_evento_estados.sql` (raíz del zip), `tests/test_parche_19_0_3.py`.
 Modificados: `app/bitacora/overlay.py`, `app/auxiliares/store.py`, `app/asistencia/{store,registro,export,parser}.py`, `app/notify/asistencia.py`, `app/routers/{asistencia,checadas,campanas}.py`, `app/asistencia/permisos.py`, `tests/test_campanas.py`.

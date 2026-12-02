@@ -22034,8 +22034,8 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
 
   /* ---- mismo cristal tintado en el resto de tarjetas, recuadros, botones y pastillas del dashboard ---- */
   html body .scope-btn, html body .period-picker-btn, html body .period-tag, html body .mode-switch, html body .module-nav, html body .alv-nav,
-  html body .att-btn:not([class*=primary]):not([class*=danger]), html body .eqp-btn:not([class*=primary]):not([class*=danger]),
-  html body .tkv-btn:not([class*=primary]):not([class*=danger]), html body .alv-dlbtn:not([class*=primary]):not([class*=danger]) {
+  html body .att-btn:not([class*=primary]):not([class*=danger]), html body .eqp-btn:not([class*=primary]):not([class*=danger]):not(.pri),
+  html body .tkv-btn:not([class*=primary]):not([class*=danger]):not(.pri), html body .alv-dlbtn:not([class*=primary]):not([class*=danger]) {
     background:
       radial-gradient(90% 90% at 100% 0%, rgba(120,150,230,.04), rgba(120,150,230,0) 65%),
       linear-gradient(135deg, rgba(255,255,255,.66), rgba(252,253,255,.46));
@@ -22070,6 +22070,10 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
   html body .att-btn:hover svg, html body .eqp-btn:hover svg, html body .tkv-btn:hover svg, html body .alv-dlbtn:hover svg, html body .att-month:hover svg,
   html body .tpd-compare-picker.open .tpd-compare-btn svg, html body button.lg-sel-btn.open svg { opacity: 1; filter: saturate(1); }
   html body .scope-btn:hover { color: inherit; }
+  /* 2-dic-2026: los botones principales (.pri) de Producción/Equipo quedaban con el cristal claro de arriba y su texto blanco (no se leía); se quedan naranjas, también al acercarse */
+  html body .tkv-btn.pri, html body .tkv-btn.pri:hover { background: var(--acc); border-color: transparent; color: #fff; box-shadow: 0 6px 16px rgba(242,106,46,.28); }
+  html body .eqp-btn.pri, html body .eqp-btn.pri:hover { background: #f26a2e; border-color: transparent; color: #fff; }
+  html body .tkv-btn.pri:hover, html body .eqp-btn.pri:hover { filter: brightness(1.07); }
   html body button.lg-sel-btn:active, html body .att-btn:active, html body .eqp-btn:active, html body .tkv-btn:active, html body .alv-dlbtn:active { transform: translateY(0) scale(.98); }
   /* el resto de botones (sin lista propia): mismo destello naranja al acercarse */
   html body button:not(.logout-btn):not(.agacc-btn):not(.refrescar-btn):not(:disabled):hover { box-shadow: 0 8px 20px rgba(193,80,46,.16); }
