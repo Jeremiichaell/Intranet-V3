@@ -15091,7 +15091,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     if (nmc) { var curN = document.querySelector('.att-ed'), sameN = curN && curN._src === nmc; closePop(); if (!sameN) openFichaPersona(nmc); return; }
     var c = e.target.closest ? e.target.closest('.att-cell[data-pop], .pch-cell[data-pop-txt]') : null;
     if (c) { var cur = document.querySelector((c.hasAttribute('data-ed') || c.hasAttribute('data-fi')) ? '.att-ed' : '.att-pop'), same = cur && cur._src === c; closePop(); if (!same) (c.hasAttribute('data-fi') ? openFicha : c.hasAttribute('data-ed') ? openEd : openPop)(c); return; }
-    if (!(e.target.closest && (e.target.closest('.att-pop') || e.target.closest('.att-ed')))) closePop();
+    if (!(e.target.closest && (e.target.closest('.att-pop') || e.target.closest('.att-ed') || e.target.closest('.lg-menu')))) closePop();
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') closePop();
@@ -15836,7 +15836,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       '<div class="qcal-insight" style="margin:0 0 18px;">' + SPARK + '<span>' + insight + '</span></div>' +
       '<div class="qcal-section" style="margin-top:20px;"><div class="qcal-section-title-row"><div class="qcal-section-title">Semana por agente</div><span class="qcal-section-hint">' + (futureWeek ? 'Semana programada (aún no ocurre)' : (days[6] < today ? 'Semana pasada' : 'Semana en curso')) + '</span></div>' +
       '<div class="att-ctl"><div class="att-week"><button class="att-nav" type="button" data-att-act="prev" aria-label="Semana anterior"' + (wi <= 0 ? ' disabled' : '') + '>‹</button><span class="att-week-lbl">' + fmtRange(days[0], days[6]) + (days[0].slice(0, 4) !== today.slice(0, 4) ? ' ' + days[0].slice(0, 4) : '') + '</span><button class="att-nav" type="button" data-att-act="next" aria-label="Semana siguiente"' + (wi >= weeks.length - 1 ? ' disabled' : '') + '>›</button>' +
-      '<button class="att-btn" type="button" data-att-act="thisweek">Hoy</button></div>' + monthSel + HOP.btn + '</div>' + HOP.box +
+      '<button class="att-btn" type="button" data-att-act="thisweek">Hoy</button></div>' + '</div>' + HOP.box +
       '<div class="table-scroll"><table class="att-grid att-wk"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div></div>' +
       issuesBox + pb +
       (inWeek.length < 7 ? '<div class="att-foot">Esta semana el archivo de asistencia no cubre los 7 días; los que faltan se muestran vacíos.</div>' : '');
@@ -22047,9 +22047,13 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
       if (c.tagName === 'OPTGROUP') { h += '<div class="lg-grp">' + (c.label || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div>'; Array.prototype.forEach.call(c.children, item); } else item(c);
     });
     m.innerHTML = h; document.body.appendChild(m);
-    var r = b.getBoundingClientRect(); m.style.minWidth = Math.max(r.width, 140) + 'px';
-    var mh = Math.min(m.scrollHeight, 300), below = window.innerHeight - r.bottom - 12;
-    m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8)) + 'px';
+    /* El body trae zoom:.8 en pantallas medianas: getBoundingClientRect() da píxeles reales y left/top de un
+       position:fixed se miden en píxeles con zoom; sin dividir entre z el menú salía lejos de su botón. */
+    var z = parseFloat(getComputedStyle(document.body).zoom) || 1, r0 = b.getBoundingClientRect();
+    var r = { left: r0.left / z, top: r0.top / z, bottom: r0.bottom / z, width: r0.width / z }, vw = window.innerWidth / z, vh = window.innerHeight / z;
+    m.style.minWidth = Math.max(r.width, 140) + 'px';
+    var mh = Math.min(m.scrollHeight, 300), below = vh - r.bottom - 12;
+    m.style.left = Math.max(8, Math.min(r.left, vw - m.offsetWidth - 8)) + 'px';
     m.style.top = (below >= mh || below >= r.top - 12 ? r.bottom + 6 : Math.max(8, r.top - mh - 6)) + 'px';
     var act = m.querySelector('.active'); if (act) m.scrollTop = Math.max(0, act.offsetTop - 60);
     m.addEventListener('click', function (e) {
