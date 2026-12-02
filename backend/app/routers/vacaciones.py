@@ -11,6 +11,9 @@ Vacaciones y récord de asistencia del agente (parche 18.24).
     GET  /api/vacaciones/{campana}/{id}/previa   lo que el supervisor revisa antes de decidir: récord del agente, los días pedidos y quién más pide o ya tiene vacaciones esas fechas
     POST /api/vacaciones/{campana}/{id}/autorizar
     POST /api/vacaciones/{campana}/{id}/rechazar   {motivo}
+  Correcciones de incidencias (19.0.3; el agente pide que le revisen un día de su récord):
+    GET/POST /api/agente/correcciones   {fecha, pedido, motivo}      POST /api/agente/correcciones/{id}/cancelar
+    POST /api/correcciones/{campana}/{id}/resolver   {codigo?, nota?}  sin código = aprobar lo que pidió; con código = corregir          POST .../rechazar {motivo}
 
 Cada paso manda correo a Ramsés y a Jeremy (app/notify/vacaciones.py). El agente nunca recibe el número de empleado de nadie ni datos de otras personas.
 """
@@ -25,9 +28,10 @@ from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.access.profiles import Perfil
-from app.asistencia import parser, permisos, registro, saldos, store, vacaciones
+from app.asistencia import correcciones, parser, permisos, registro, saldos, store, vacaciones
 from app.auxiliares import roster
 from app.guardias import agentes
+from app.notify import correcciones as ncor
 from app.notify import vacaciones as nvac
 from app.routers.dashboard import _require_session
 
@@ -141,9 +145,11 @@ def avisos(request: Request):
             sd = saldos.saldo(camp, y["num"], y["nombre"])
             x["saldo"] = {"disponibles": sd["disponibles"], "pide": saldos.habiles(y["desde"], y["hasta"]), "total": sd["total"]} if sd else None
         rec = [vacaciones._publico(x) for x in vacaciones.recientes(camp)] if dir_ else []
-        if pend or rec:
-            out.append({"campana": camp, "nombre": nasis._camp_nombre(camp), "pendientes": pend, "recientes": rec})
-    return {"campanas": out, "es_direccion": dir_, "total_pendientes": sum(len(c["pendientes"]) for c in out)}
+        cpend = [correcciones._publico(x) for x in correcciones.pendientes(camp)]                         # 19.0.3: revisiones de incidencias que piden los agentes
+        crec = [correcciones._publico(x) for x in correcciones.recientes(camp)] if dir_ else []
+        if pend or rec or cpend or crec:
+            out.append({"campana": camp, "nombre": nasis._camp_nombre(camp), "pendientes": pend, "recientes": rec, "correcciones": {"pendientes": cpend, "recientes": crec}})
+    return {"campanas": out, "es_direccion": dir_, "total_pendientes": sum(len(c["pendientes"]) + len(c["correcciones"]["pendientes"]) for c in out)}
 
 
 def _resolver(camp: str, session: dict) -> None:
@@ -229,6 +235,88 @@ async def rechazar(camp: str, id_: str, body: RechazoIn, request: Request, backg
         raise HTTPException(status_code=400, detail=str(e))
     log.info("vacaciones %s: %s rechazó %s", camp, s.get("correo"), id_)
     background.add_task(nvac.notify, "rechazada", it, _quien(s))
+    return avisos(request)
+
+
+# ---------------------------------------------------------------- correcciones de incidencias (19.0.3)
+def _mias_cor(a: Dict[str, Any]) -> Dict[str, Any]:
+    return {"items": correcciones.de_agente(a["camp"], a["num"]), "opciones": [{"codigo": k, "texto": v} for k, v in correcciones.PEDIBLES.items()], "max_atras": correcciones.MAX_ATRAS_DIAS}
+
+
+@router.get("/api/agente/correcciones")
+def mis_correcciones(request: Request):
+    return _mias_cor(_agente(request))
+
+
+class CorreccionIn(BaseModel):
+    fecha: str = Field(min_length=10, max_length=10)
+    pedido: str = Field(min_length=2, max_length=4)
+    motivo: str = Field(min_length=1, max_length=400)
+
+
+@router.post("/api/agente/correcciones")
+async def pedir_correccion(body: CorreccionIn, request: Request, background: BackgroundTasks):
+    a = _agente(request)
+    try:
+        it = await asyncio.to_thread(correcciones.solicitar, a["camp"], a["num"], a["nombre"], body.fecha, body.pedido, body.motivo)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    log.info("correcciones %s: solicitud %s de %s (%s)", a["camp"], it["id"], a["nombre"], it["fecha"])
+    background.add_task(ncor.notify, "solicitada", it, a["nombre"])
+    return _mias_cor(a)
+
+
+@router.post("/api/agente/correcciones/{id_}/cancelar")
+async def cancelar_correccion(id_: str, request: Request):
+    a = _agente(request)
+    try:
+        await asyncio.to_thread(correcciones.cancelar, a["camp"], id_, a["num"])
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    return _mias_cor(a)
+
+
+class ResolverCorreccionIn(BaseModel):
+    codigo: Optional[str] = Field(default=None, max_length=4)       # sin código = aprobar lo que pidió el agente; con código = corregir con esa incidencia
+    nota: Optional[str] = Field(default=None, max_length=300)
+
+
+@router.post("/api/correcciones/{camp}/{id_}/resolver")
+async def resolver_correccion(camp: str, id_: str, body: ResolverCorreccionIn, request: Request, background: BackgroundTasks):
+    s = _require_session(request)
+    if _perfil(s) not in (Perfil.SUPERVISOR, Perfil.DIRECCION):
+        raise HTTPException(status_code=403, detail="Tu perfil no puede resolver correcciones.")
+    _resolver(camp, s)
+    try:
+        it = await asyncio.to_thread(correcciones.resolver, camp, id_, s.get("correo") or "desconocido", s.get("nombre") or "", body.codigo, body.nota or "")
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    log.info("correcciones %s: %s resolvió %s como %s", camp, s.get("correo"), id_, it.get("estado"))
+    background.add_task(ncor.notify, it["estado"], it, _quien(s))
+    return avisos(request)
+
+
+class RechazoCorreccionIn(BaseModel):
+    motivo: str = Field(min_length=1, max_length=300)
+
+
+@router.post("/api/correcciones/{camp}/{id_}/rechazar")
+async def rechazar_correccion(camp: str, id_: str, body: RechazoCorreccionIn, request: Request, background: BackgroundTasks):
+    s = _require_session(request)
+    if _perfil(s) not in (Perfil.SUPERVISOR, Perfil.DIRECCION):
+        raise HTTPException(status_code=403, detail="Tu perfil no puede resolver correcciones.")
+    _resolver(camp, s)
+    try:
+        it = await asyncio.to_thread(correcciones.rechazar, camp, id_, s.get("correo") or "desconocido", body.motivo, s.get("nombre") or "")
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    background.add_task(ncor.notify, "rechazada", it, _quien(s))
     return avisos(request)
 
 

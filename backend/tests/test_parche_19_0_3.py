@@ -149,3 +149,37 @@ console.log(JSON.stringify([out, casos]));
     import json
     out, casos = json.loads(r.stdout)
     assert out == casos
+
+
+# ---------------------------------------------------------------- correcciones de incidencias del agente
+def test_agente_pide_correccion_y_supervisor_la_resuelve(base):
+    from app.asistencia import correcciones, store as astore
+    from tests import test_campanas as tcam
+    from tests import test_equipo_conekta as teq
+    from tests.test_parche_18_24 import _http_agente
+    tcam.crear()
+    c = _http_agente("200003", "Ana Lucía Soto")
+    hoy = correcciones.hoy_local()
+    d = (hoy - dt.timedelta(days=2)).isoformat()
+    assert c.post("/api/agente/correcciones", json={"fecha": d, "pedido": "AM", "motivo": "x"}).status_code == 400            # motivo muy corto
+    assert c.post("/api/agente/correcciones", json={"fecha": (hoy + dt.timedelta(days=2)).isoformat(), "pedido": "AM", "motivo": "sí llegué a tiempo"}).status_code == 400
+    r = c.post("/api/agente/correcciones", json={"fecha": d, "pedido": "AM", "motivo": "sí llegué a tiempo, falló el checador"})
+    assert r.status_code == 200 and r.json()["items"][0]["estado"] == "pendiente"
+    assert c.post("/api/agente/correcciones", json={"fecha": d, "pedido": "AM", "motivo": "otra vez lo mismo"}).status_code == 400    # una por día
+    sup = tcam.cl("sup@example.com", "Supervisor")
+    av = sup.get("/api/vacaciones/avisos").json()
+    cp = av["campanas"][0]["correcciones"]["pendientes"]
+    assert len(cp) == 1 and cp[0]["pedido"] == "AM" and av["total_pendientes"] >= 1
+    camp, cid = av["campanas"][0]["campana"], cp[0]["id"]
+    # solo revisar: el supervisor tiene que elegir
+    r2 = c.post("/api/agente/correcciones", json={"fecha": (hoy - dt.timedelta(days=3)).isoformat(), "pedido": "REV", "motivo": "no estoy de acuerdo"}).json()
+    rid = [x for x in r2["items"] if x["pedido"] == "REV"][0]["id"]
+    assert sup.post(f"/api/correcciones/{camp}/{rid}/resolver", json={}).status_code == 400
+    assert sup.post(f"/api/correcciones/{camp}/{rid}/rechazar", json={"motivo": "Sí fue retardo"}).status_code == 200
+    assert sup.post(f"/api/correcciones/{camp}/{cid}/resolver", json={}).status_code == 200
+    assert astore.load(camp)["agents"][0]["days"][d] == "AM"
+    assert sup.post(f"/api/correcciones/{camp}/{cid}/resolver", json={}).status_code == 400                                   # ya resuelta
+    est = {x["id"]: x for x in c.get("/api/agente/correcciones").json()["items"]}
+    assert est[cid]["estado"] == "aprobada" and est[rid]["estado"] == "rechazada" and est[rid]["nota"] == "Sí fue retardo"
+    # un agente no ve ni retira lo de otro y no puede resolver
+    assert c.post(f"/api/correcciones/{camp}/{cid}/resolver", json={}).status_code in (401, 403)

@@ -20885,7 +20885,30 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
   }
 
   /* ---------- lo que se dibuja dentro del cuadro «Retros de asistencia» ---------- */
-  window.__vacN = function (slug) { var c = camp(slug); return c ? c.pendientes.length : 0; };
+  window.__vacN = function (slug) { var c = camp(slug); return c ? c.pendientes.length + cpend(c).length : 0; };
+  var CODS = [['AM', 'Asistencia'], ['RM', 'Retardo'], ['D', 'Descanso'], ['FJ', 'Falta justificada'], ['FI', 'Falta injustificada'], ['INCG', 'Incapacidad']], CSEL = {};
+  function cpend(c) { return (c && c.correcciones && c.correcciones.pendientes) || []; }
+  function crecs(c) { return (c && c.correcciones && c.correcciones.recientes) || []; }
+  function cfila(x) {                                                      /* 19.0.3: el agente pidió que le revisen un día de su récord */
+    var o = OPEN[x.id], rev = x.pedido === 'REV', sel = CSEL[x.id] || (rev ? '' : x.pedido);
+    var h = '<div class="ar-row vac-row" data-vid="' + esc(x.id) + '"><div class="ar-n">' + esc(x.nombre) + '<small>Pide revisar su día</small></div>' +
+      '<div class="ar-w"><i class="ar-tag v">Revisión</i>' + fc(x.fecha) + ' <em>· decía «' + esc(x.actual_texto) + '» · pide «' + esc(x.pedido_texto) + '» · enviada el ' + fd(String(x.creada).slice(0, 10)) + '</em></div>' +
+      '<div class="ar-c"><b>Lo que cuenta el agente:</b> ' + esc(x.motivo) + '</div>' +
+      '<div class="ar-act">' + (rev ? '' : '<button type="button" class="ar-btn" data-va="capr" data-id="' + esc(x.id) + '"' + (o === 'capr' ? ' disabled' : '') + '>Aprobar</button>') +
+      '<button type="button" class="ar-btn sec" data-va="ccor" data-id="' + esc(x.id) + '"' + (o === 'ccor' ? ' disabled' : '') + '>Corregir…</button>' +
+      '<button type="button" class="ar-btn sec" data-va="crech" data-id="' + esc(x.id) + '"' + (o === 'crech' ? ' disabled' : '') + '>Rechazar</button></div>';
+    if (o === 'capr') h += '<div class="vac-pn vac-c"><span>Asistencia quedará como <b>' + esc(x.pedido_texto) + '</b> el ' + fc(x.fecha) + ' y se avisará a Ramsés y a Jeremy.</span><span class="vac-a"><button type="button" class="ar-btn" data-va="capr-si" data-id="' + esc(x.id) + '">Confirmar</button><button type="button" class="ar-btn sec" data-va="no" data-id="' + esc(x.id) + '">Cancelar</button></span></div>';
+    if (o === 'ccor') h += '<div class="vac-pn vac-c"><span class="vac-a" style="flex-wrap:wrap">' + CODS.map(function (k) { return '<button type="button" class="ar-btn' + (sel === k[0] ? '' : ' sec') + '" data-va="ccod" data-cod="' + k[0] + '" data-id="' + esc(x.id) + '">' + k[1] + '</button>'; }).join('') + '</span>' +
+      '<input type="text" maxlength="200" data-vm="' + esc(x.id) + '" placeholder="Nota para el agente (opcional; en falta justificada es el motivo)" value="' + esc(MOT[x.id] || '') + '" aria-label="Nota"><span class="vac-a"><button type="button" class="ar-btn" data-va="ccor-si" data-id="' + esc(x.id) + '"' + (sel ? '' : ' disabled') + '>Corregir como ' + esc((CODS.filter(function (k) { return k[0] === sel; })[0] || ['', '…'])[1]) + '</button><button type="button" class="ar-btn sec" data-va="no" data-id="' + esc(x.id) + '">Cancelar</button></span></div>';
+    if (o === 'crech') h += '<div class="vac-pn vac-c"><input type="text" maxlength="200" data-vm="' + esc(x.id) + '" placeholder="Motivo corto (lo verá el agente)" value="' + esc(MOT[x.id] || '') + '" aria-label="Motivo para rechazar"><span class="vac-a"><button type="button" class="ar-btn" data-va="crech-si" data-id="' + esc(x.id) + '">Enviar</button><button type="button" class="ar-btn sec" data-va="no" data-id="' + esc(x.id) + '">Cancelar</button></span></div>';
+    if (ERR[x.id]) h += '<div class="vac-pn"><span class="vac-er">' + esc(ERR[x.id]) + '</span></div>';
+    return h + '</div>';
+  }
+  function cfilaRec(x) {
+    var ok = x.estado !== 'rechazada';
+    return '<div class="ar-row vac-row"><div class="ar-n">' + esc(x.nombre) + '<small>Revisión de su día</small></div><div class="ar-w"><i class="ar-tag v">Revisión</i>' + fc(x.fecha) + ' <em>· ' + (ok ? 'quedó como ' + esc(x.final_texto || '') : 'sin cambio' + (x.nota ? ' · ' + esc(x.nota) : '')) + '</em></div>' +
+      '<div class="ar-c">' + (x.estado === 'aprobada' ? 'Aprobada' : x.estado === 'corregida' ? 'Corregida' : 'Rechazada') + (x.resuelta_por ? ' por ' + esc(x.resuelta_por) : '') + '</div><div class="ar-act"><span class="vac-t ' + (ok ? 'ok' : 'no') + '">' + (x.estado === 'aprobada' ? 'Aprobada' : x.estado === 'corregida' ? 'Corregida' : 'Rechazada') + '</span></div></div>';
+  }
 
   function previa(x) {
     var p = PV[x.id];
@@ -20937,8 +20960,9 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
     var c = camp(slug);
     if (!c) return '';
     var h = '';
-    if (parte !== 'res') h += c.pendientes.map(fila).join('');
+    if (parte !== 'res') h += cpend(c).map(cfila).join('') + c.pendientes.map(fila).join('');
     if (parte !== 'pend' && c.recientes && c.recientes.length) h += '<div class="vac-sub">Vacaciones resueltas en los últimos 7 días</div>' + c.recientes.map(filaRec).join('');
+    if (parte !== 'pend' && crecs(c).length) h += '<div class="vac-sub">Revisiones de incidencias resueltas en los últimos 7 días</div>' + crecs(c).map(cfilaRec).join('');
     return h;
   };
 
@@ -20963,6 +20987,9 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
       var n = c.pendientes.length;
       if (n) out.push({ key: 'vac|' + c.campana + '|' + c.pendientes.map(function (x) { return x.id; }).join(','), camp: c.campana, campName: c.nombre, vac: true, crit: false, section: 'asistencia', secLabel: 'Asistencia',
         label: n === 1 ? '1 solicitud de vacaciones por autorizar' : n + ' solicitudes de vacaciones por autorizar', detail: c.pendientes.map(function (x) { return x.nombre + ' · ' + rango(x.desde, x.hasta); }).join('\n') });
+      var cp = cpend(c);
+      if (cp.length) out.push({ key: 'cor|' + c.campana + '|' + cp.map(function (x) { return x.id; }).join(','), camp: c.campana, campName: c.nombre, vac: true, crit: false, section: 'asistencia', secLabel: 'Asistencia',
+        label: cp.length === 1 ? '1 revisión de incidencia por resolver' : cp.length + ' revisiones de incidencias por resolver', detail: cp.map(function (x) { return x.nombre + ' · ' + fc(x.fecha) + ' · pide ' + x.pedido_texto; }).join('\n') });
       var rec = (c.recientes || []).filter(function (x) { return x.resuelta && Date.parse(x.resuelta) >= corte; });
       if (rec.length) out.push({ key: 'vac|' + c.campana + '|rec|' + rec.map(function (x) { return x.id; }).join(','), camp: c.campana, campName: c.nombre, vac: true, crit: false, section: 'asistencia', secLabel: 'Asistencia',
         label: rec.length === 1 ? 'Vacaciones ' + (rec[0].estado === 'autorizada' ? 'autorizadas' : 'no autorizadas') + ': ' + rec[0].nombre : rec.length + ' solicitudes de vacaciones resueltas', detail: rec.map(function (x) { return x.nombre + ' · ' + rango(x.desde, x.hasta) + ' · ' + x.estado; }).join('\n') });
@@ -21000,6 +21027,15 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
     var blk = b.closest('.ar-block[data-arc]'); if (!blk) return;
     var a = b.getAttribute('data-va'), id = b.getAttribute('data-id'), slug = blk.getAttribute('data-arc');
     if (a === 'prev') { if (PVO[id]) { delete PVO[id]; repinta(); } else abrePrevia(id, slug); }
+    else if (a === 'capr' || a === 'ccor' || a === 'crech') { OPEN[id] = a; delete ERR[id]; repinta(); var i2 = document.querySelector('[data-vm="' + id + '"]'); if (i2) i2.focus(); }
+    else if (a === 'ccod') { CSEL[id] = b.getAttribute('data-cod'); repinta(); }
+    else if (a === 'capr-si') resuelve(id, slug, '/api/correcciones/' + encodeURIComponent(slug) + '/' + encodeURIComponent(id) + '/resolver', {}, 'Revisión aprobada. Ya quedó en Asistencia y se avisó a Ramsés y a Jeremy.');
+    else if (a === 'ccor-si') resuelve(id, slug, '/api/correcciones/' + encodeURIComponent(slug) + '/' + encodeURIComponent(id) + '/resolver', { codigo: CSEL[id] || null, nota: ((document.querySelector('[data-vm="' + id + '"]') || {}).value || '').trim() }, 'Incidencia corregida. Ya quedó en Asistencia y se avisó a Ramsés y a Jeremy.');
+    else if (a === 'crech-si') {
+      var m2 = ((document.querySelector('[data-vm="' + id + '"]') || {}).value || '').trim();
+      if (!m2) { ERR[id] = 'Escribe el motivo; el agente lo verá.'; repinta(); return; }
+      resuelve(id, slug, '/api/correcciones/' + encodeURIComponent(slug) + '/' + encodeURIComponent(id) + '/rechazar', { motivo: m2 }, 'Revisión rechazada. El agente verá tu motivo.');
+    }
     else if (a === 'aut' || a === 'rech') { OPEN[id] = a; delete ERR[id]; repinta(); var i = document.querySelector('[data-vm="' + id + '"]'); if (i) i.focus(); }
     else if (a === 'no') { delete OPEN[id]; delete ERR[id]; repinta(); }
     else if (a === 'aut-si') resuelve(id, slug, '/api/vacaciones/' + encodeURIComponent(slug) + '/' + encodeURIComponent(id) + '/autorizar', undefined, 'Vacaciones autorizadas. Ya quedaron en Asistencia y se avisó a Ramsés y a Jeremy.');
@@ -21010,7 +21046,7 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
     }
   });
   document.addEventListener('input', function (e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-vm')) MOT[t.getAttribute('data-vm')] = t.value; });
-  document.addEventListener('keydown', function (e) { var t = e.target; if (e.key === 'Enter' && t && t.getAttribute && t.getAttribute('data-vm')) { e.preventDefault(); var b = t.closest('.vac-c').querySelector('[data-va="rech-si"]'); if (b) b.click(); } });
+  document.addEventListener('keydown', function (e) { var t = e.target; if (e.key === 'Enter' && t && t.getAttribute && t.getAttribute('data-vm')) { e.preventDefault(); var b = t.closest('.vac-c').querySelector('[data-va="rech-si"],[data-va="crech-si"],[data-va="ccor-si"]'); if (b) b.click(); } });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) carga(); });
   setInterval(carga, 60000);
   setTimeout(carga, 600);

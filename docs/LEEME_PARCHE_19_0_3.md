@@ -44,8 +44,15 @@ El formato imprimía todo el nombre en «Nombre(s)». Ahora se reparte: apellido
 ## 3f · Botones naranja de Producción y Equipo con texto blanco sobre fondo claro
 «Configurar producción», «Cargar datos», «Subir archivo», «Descargar layout» y los botones principales de Equipo (`.pri`) se veían como botón claro con letras blancas. El cristal general los pisaba; ahora se quedan naranjas con texto blanco, también al pasar el cursor. Solo CSS en `dashboard.html`.
 
+## 3g · El agente puede pedir que le revisen un día de su récord
+- En **Mi récord** (perfil del agente), al tocar un día que ya pasó (hasta 45 días atrás) aparece **«Pedir que revisen este día»**: elige qué le corresponde (asistencia, falta justificada, incapacidad, descanso o «solo que lo revisen») y cuenta qué pasó (obligatorio). Puede retirar la solicitud mientras esté pendiente. Máximo 5 pendientes y una por día. Las vacaciones siguen con su flujo propio.
+- La solicitud llega al **supervisor de su campaña** (y a Dirección) en la misma bandeja y campana de las vacaciones: **Aprobar** (se pone lo que pidió el agente), **Corregir…** (elige él la incidencia correcta y una nota) o **Rechazar** (con motivo). Aprobar y corregir escriben en Asistencia; el agente ve la respuesta y el motivo en su pantalla en menos de 30 s.
+- **Correo a Ramsés y a Jeremy** (`mailer.notify_recipients()`) cuando el agente la pide y cuando el supervisor la aprueba, corrige o rechaza.
+- Se guarda en `data/asistencia/<campaña>.correcciones.json` (sin tablas ni SQL). Endpoints nuevos: `/api/agente/correcciones` (GET/POST, `/{id}/cancelar`) y `/api/correcciones/{campaña}/{id}/resolver|rechazar`; `/api/vacaciones/avisos` trae además `correcciones`.
+
 ## Archivos
-Nuevos: `10_aux_evento_estados.sql` (raíz del zip), `tests/test_parche_19_0_3.py`.
+Nuevos: `10_aux_evento_estados.sql` (raíz del zip), `tests/test_parche_19_0_3.py`, `app/asistencia/correcciones.py`, `app/notify/correcciones.py`.
+Además modificado: `app/routers/vacaciones.py`.
 Modificados: `app/bitacora/overlay.py`, `app/auxiliares/store.py`, `app/asistencia/{store,registro,export,parser}.py`, `app/notify/asistencia.py`, `app/routers/{asistencia,checadas,campanas}.py`, `app/asistencia/permisos.py`, `tests/test_campanas.py`.
 Repetidos del 19.0.2: `app/routers/dashboard.py`, `app/frontend/{dashboard,auxiliares}.html`, `app/access/profiles.py`, `app/auxiliares/limites.py`, `app/data/{pendientes_export,pipeline}.py`, `tests/{test_auxiliares_desayuno,test_parche_19_0_2}.py`.
 

@@ -597,6 +597,11 @@
   .mi-det .t{flex:1 1 200px;line-height:1.5;color:var(--ink2)}.mi-det .t b{color:var(--ink);font-size:14px}
   .mi-det .mo{display:block;margin-top:6px;color:var(--bad);background:var(--bad-bg);border-radius:10px;padding:6px 10px;font-size:12.5px}
   .mi-det .btn{width:auto;flex:0 0 auto;padding:10px 16px;font-size:13.5px;border-radius:12px}
+  .mi-det .mo{display:block;margin-top:8px;font-size:12.5px;color:var(--bad);background:var(--bad-bg);border-radius:10px;padding:7px 10px}
+  .mi-det .mo.ok{color:var(--ink);background:rgba(255,255,255,.5)}
+  .mi-cor{display:grid;gap:8px;margin-top:10px;font-size:12.5px;font-weight:600}
+  .mi-cor label{display:grid;gap:4px}.mi-cor select,.mi-cor textarea{font:inherit;font-weight:400;padding:8px 10px;border-radius:10px;border:1px solid var(--hair);background:rgba(255,255,255,.55);width:100%;box-sizing:border-box}
+  .mi-cor-b{display:flex;gap:8px;flex-wrap:wrap}
   .mi-sol-t{font-family:'Poppins',sans-serif;font-weight:700;font-size:14.5px;margin:2px 0 8px}
   .mi-info{font-size:12.5px;line-height:1.55;color:var(--ink2);margin:0 0 12px}.mi-info b{color:var(--ink)}
   .mi-f{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
@@ -1283,7 +1288,24 @@
       if(sd&&sd.libres<=0&&f>=v.primera_fecha)t+='<br>Ya no tienes días de vacaciones disponibles'+(sd.pendientes?' (los que te quedan ya están en solicitudes pendientes)':'')+'.';
       else if(f>=v.primera_fecha)btn='<button type="button" class="btn primary" id="mi-pedir">Solicitar vacaciones</button>';
       else t+='<br>Las vacaciones se piden con '+v.anticipacion+' días de anticipación; la primera fecha disponible es el '+esc(v.primera_texto)+'.'}
+    var cr=corDe(f);                                                                   /* 19.0.3: revisión de la incidencia que pidió el agente */
+    if(cr){
+      if(cr.estado==='pendiente')t+='<span class="mo ok"><b>Pediste que revisen este día</b> ('+esc(cr.pedido_texto)+'). Tu supervisor aún no responde. <button type="button" class="mi-x" data-ccancel="'+esc(cr.id)+'">Retirar</button></span>';
+      else if(cr.estado==='aprobada'||cr.estado==='corregida')t+='<span class="mo ok"><b>Tu supervisor '+(cr.estado==='aprobada'?'aprobó tu revisión':'revisó tu día y lo corrigió')+'.</b> Quedó como: '+esc(cr.final_texto||'')+'.'+(cr.nota?' '+esc(cr.nota):'')+'</span>';
+      else if(cr.estado==='rechazada')t+='<span class="mo"><b>Tu supervisor no cambió este día.</b>'+(cr.nota?' Motivo: '+esc(cr.nota):'')+'</span>'}
+    var poder=f<=hoy&&f>=mas(hoy,-((MI.cor&&MI.cor.max_atras)||45))&&!(d&&d.codigo==='BAJA')&&!(cr&&cr.estado==='pendiente');
+    if(poder&&MI.corAbre===f&&MI.cor){
+      t+='<div class="mi-cor"><label>¿Qué te corresponde?<select id="mi-cor-p">'+MI.cor.opciones.map(function(o){return '<option value="'+esc(o.codigo)+'"'+(o.codigo===MI.corP?' selected':'')+'>'+esc(o.texto)+'</option>'}).join('')+'</select></label>'+
+        '<label>Cuéntale a tu supervisor qué pasó<textarea id="mi-cor-m" rows="2" maxlength="300" placeholder="Ej.: llegué a tiempo, el checador no registró mi entrada">'+esc(MI.corM||'')+'</textarea></label>'+
+        '<div class="mi-cor-b"><button type="button" class="btn primary" id="mi-cor-go">Enviar a mi supervisor</button><button type="button" class="btn" id="mi-cor-no">Cancelar</button></div><div class="err" id="mi-cor-e" hidden></div></div>'}
+    else if(poder&&MI.cor)btn+=(btn?' ':'')+'<button type="button" class="btn" id="mi-cor-ab">'+(cr?'Pedir otra revisión':'Pedir que revisen este día')+'</button>';
     box.innerHTML='<span class="t">'+t+'</span>'+btn}
+  function corDe(iso){var c=MI.cor;if(!c)return null;var hoy=MI.rec?MI.rec.hoy:'';
+    for(var i=0;i<c.items.length;i++){var x=c.items[i];if(x.fecha!==iso||x.estado==='cancelada')continue;
+      if(x.estado==='pendiente')return x;
+      if(x.estado==='rechazada'||x.estado==='aprobada'||x.estado==='corregida')return x}
+    return null}
+  function miCorrecciones(){return api('GET','/api/agente/correcciones').then(function(c){MI.cor=c;if(MI.rec)miPintaDet()}).catch(function(){})}
   function miPinta(){miPintaTot();miPintaSems();miPintaSem();miPintaDet();miPie()}
   function miPie(){
     var n=MI.vac?MI.vac.solicitudes.filter(function(x){return x.estado==='pendiente'}).length:0;
@@ -1327,14 +1349,25 @@
   function miInicia(){
     if(MI.ini)return;MI.ini=true;
     api('GET','/api/agente/vacaciones').then(pintaVac).catch(function(){});
+    miCorrecciones();
     miRecord('')}                                         /* sin mes: el servidor responde con el mes en curso */
   function miElige(f){MI.sel=f;miPintaSem();miPintaDet()}
   $('mi-prev').onclick=function(){miRecord(sumaMes(MI.mes,-1))};$('mi-next').onclick=function(){miRecord(sumaMes(MI.mes,1))};
   $('mi-sems').addEventListener('click',function(e){var b=e.target.closest('button[data-s]');if(!b)return;MI.sem=+b.getAttribute('data-s');MI.sel='';miPintaSems();miPintaSem();miPintaDet()});
   $('mi-sem').addEventListener('click',function(e){var b=e.target.closest('button[data-f]');if(b&&!b.disabled)miElige(b.getAttribute('data-f'))});
   $('mi-det').addEventListener('click',function(e){
+    if(e.target.closest('#mi-cor-ab')){MI.corAbre=MI.sel;MI.corM='';MI.corP='AM';miPintaDet();return}
+    if(e.target.closest('#mi-cor-no')){MI.corAbre='';miPintaDet();return}
+    var cc=e.target.closest('[data-ccancel]');
+    if(cc){if(BUSY)return;BUSY=true;api('POST','/api/agente/correcciones/'+encodeURIComponent(cc.getAttribute('data-ccancel'))+'/cancelar').then(function(c){MI.cor=c;miPintaDet()}).catch(function(er){alert(er.message)}).then(function(){BUSY=false});return}
+    if(e.target.closest('#mi-cor-go')){
+      var er=$('mi-cor-e');er.hidden=true;if(BUSY)return;BUSY=true;$('mi-cor-go').disabled=true;
+      api('POST','/api/agente/correcciones',{fecha:MI.sel,pedido:$('mi-cor-p').value,motivo:$('mi-cor-m').value}).then(function(c){MI.cor=c;MI.corAbre='';MI.corM='';miPintaDet()})
+        .catch(function(x){var e2=$('mi-cor-e');if(e2){e2.textContent=x.message;e2.hidden=false;$('mi-cor-go').disabled=false}}).then(function(){BUSY=false});return}
     if(!e.target.closest('#mi-pedir'))return;
     $('mi-desde').value=MI.sel;$('mi-hasta').value=MI.sel;miVista('sol')});
+  $('mi-det').addEventListener('input',function(e){if(e.target.id==='mi-cor-m')MI.corM=e.target.value;if(e.target.id==='mi-cor-p')MI.corP=e.target.value});
+  $('mi-det').addEventListener('change',function(e){if(e.target.id==='mi-cor-p')MI.corP=e.target.value});
   $('mi-no').onclick=function(){miVista('sem')};$('mi-lis-no').onclick=function(){miVista('sem')};
   $('mi-lis-b').onclick=function(){miVista('lis');miVacaciones()};
   $('mi-desde').addEventListener('change',function(){var d=$('mi-desde').value,h=$('mi-hasta');if(d&&(!h.value||h.value<d))h.value=d;h.min=d||(MI.vac&&MI.vac.primera_fecha)||''});
@@ -1360,7 +1393,10 @@
     api('GET','/api/agente/registro?mes='+encodeURIComponent(MI.mes)).then(function(r){
       var sig=JSON.stringify([r.dias,r.totales,r.vac_saldo]);
       if(r.mes!==MI.mes||sig===MISIG)return;
-      MISIG=sig;MI.rec=r;miPinta()}).catch(function(){})}
+      MISIG=sig;MI.rec=r;miPinta()}).catch(function(){});
+    api('GET','/api/agente/correcciones').then(function(c){                          /* 19.0.3: la respuesta del supervisor a una revisión pedida */
+      if(JSON.stringify(c.items)===JSON.stringify(MI.cor&&MI.cor.items))return;
+      MI.cor=c;if(!MI.corAbre&&MI.rec)miPintaDet()}).catch(function(){})}
   setInterval(miRefresca,30000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&MI.ini){miVacaciones();miRefresca()}});      /* si el supervisor ya contestó o corrigió algo, se ve al volver a la pestaña */
   /* ---- arranque: un latido primero (si cerró la pestaña a comer y vuelve, la jornada se retoma) ---- */
