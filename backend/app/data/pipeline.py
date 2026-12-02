@@ -103,18 +103,20 @@ def load_estatus_esperado(wb):
     return out
 
 
-def es_abierto_al_corte(row, idx, corte):
-    """Ticket recibido hasta 'corte' y aún abierto en esa fecha (ver ESTATUS_PENDIENTES)."""
+def es_abierto_al_corte(row, idx, corte, estado_actual=False):
+    """Ticket recibido hasta 'corte' y aún abierto en esa fecha (ver ESTATUS_PENDIENTES).
+    estado_actual=True (meses ya cerrados, pedido de Jeremy 2-dic): un ticket recibido en el mes pero que ya se cerró, aunque haya sido después del corte,
+    no cuenta como pendiente de ese mes; solo cuenta lo que sigue abierto hoy."""
     fr = row[idx['Fecha de Recepción']]
     if fr is None or d(fr) > corte:
         return False
     fc = row[idx['Fecha de Cierre']]
     if fc is not None:
-        return d(fc) > corte
+        return False if estado_actual else d(fc) > corte
     return row[idx['Estatus del Ticket']] != 'Resuelto'
 
 
-def build_seguimiento_pendientes(tk_rows, tk_idx, corte, estatus_esperado=None, tipos_ref=None):
+def build_seguimiento_pendientes(tk_rows, tk_idx, corte, estatus_esperado=None, tipos_ref=None, estado_actual=False):
     """Snapshot de seguimiento de pendientes al 'corte': por agente, con el detalle por folio,
     antigüedad en días hábiles y fuera de SLA. Pensado para la sección Producción.
     Solo agregados por agente (sin lista de folios: la vista del dashboard no los muestra y así el
@@ -133,7 +135,7 @@ def build_seguimiento_pendientes(tk_rows, tk_idx, corte, estatus_esperado=None, 
             resuelto_sin_cierre += 1
         if fc is not None and d(fc) <= corte and st in ESTATUS_PENDIENTES:
             estatus_inconsistente += 1
-        if not es_abierto_al_corte(r, tk_idx, corte):
+        if not es_abierto_al_corte(r, tk_idx, corte, estado_actual):
             continue
         sub = (r[tk_idx['Subcategoría de Cierre']] or '').strip()
         dias = dias_habiles(d(fr), corte)
@@ -184,7 +186,7 @@ def build_seguimiento_pendientes(tk_rows, tk_idx, corte, estatus_esperado=None, 
     previo = corte - timedelta(days=7)
     tendencia = None
     if fechas and previo >= min(fechas):
-        n_prev = sum(1 for r in tk_rows if es_abierto_al_corte(r, tk_idx, previo))
+        n_prev = sum(1 for r in tk_rows if es_abierto_al_corte(r, tk_idx, previo, estado_actual))
         tendencia = {'fecha': previo.isoformat(), 'total': n_prev, 'delta': len(todos) - n_prev}
     con_sla = [t for t in todos if t['sla_dias'] is not None and t['estatus'] != 'Escalado']
     espera = [t for t in todos if t['estatus'] == 'En Espera']
@@ -858,11 +860,11 @@ def build_produccion_period(tk_rows, tk_idx, date_filter, cap_start=None, cap_en
     }
 
 
-def pendientes_snapshot(tk_rows, tk_idx, corte, mes_actual_num, anio_actual):
+def pendientes_snapshot(tk_rows, tk_idx, corte, mes_actual_num, anio_actual, estado_actual=False):
     """Tickets sin Fecha de Cierre, recibidos hasta 'corte' (inclusive). Separa los que son
     del mes/año que se está viendo vs. arrastrados de meses anteriores, Y separa cuántos son
     imputables al equipo vs. detenidos por una causa externa (Escalado / En Espera — Ronda #31)."""
-    abiertos = [r for r in tk_rows if es_abierto_al_corte(r, tk_idx, corte)]
+    abiertos = [r for r in tk_rows if es_abierto_al_corte(r, tk_idx, corte, estado_actual)]
     del_mes = sum(1 for r in abiertos if d(r[tk_idx['Fecha de Recepción']]).month == mes_actual_num and d(r[tk_idx['Fecha de Recepción']]).year == anio_actual)
     arrastrados = len(abiertos) - del_mes
     imputables = [r for r in abiertos if es_pendiente_imputable(r, tk_idx)]
@@ -1587,6 +1589,7 @@ def build_period_data(src_path, out_path=None, overlay=None, wb=None):
     months_present = sorted(set((dt.year, dt.month) for dt in all_dates))
     for (anio, mes) in months_present:
         key = f"{anio}-{mes:02d}"
+        mes_cerrado = (anio, mes) < (hoy_corte.year, hoy_corte.month)       # un mes ya terminado muestra como pendiente solo lo que sigue abierto hoy
         month_filter = lambda dt, m=mes, y=anio: dt.month == m and dt.year == y
         last_day_of_data = max([dt for dt in all_dates if dt.year == anio and dt.month == mes])
         # Parche 18.22: un día en que solo se cerraron tickets (sin tickets nuevos ni KPIs) también es un día con datos.
@@ -1606,8 +1609,8 @@ def build_period_data(src_path, out_path=None, overlay=None, wb=None):
             # este mes (no acumulada, no confundir con la ventana acumulada de Capacidad arriba)
             # -- alimenta la gráfica nueva de tendencia diaria + comparación mes contra mes.
             'tickets_por_dia': build_tickets_por_dia_mes(tk_rows, tk_idx, anio, mes, last_day_of_data),
-            'pendientes': pendientes_snapshot(tk_rows, tk_idx, last_day_of_data, mes, anio),
-            'seguimiento': build_seguimiento_pendientes(tk_rows, tk_idx, last_day_of_data, estatus_esperado, tipos_ref=tipos_ref),
+            'pendientes': pendientes_snapshot(tk_rows, tk_idx, last_day_of_data, mes, anio, estado_actual=mes_cerrado),
+            'seguimiento': build_seguimiento_pendientes(tk_rows, tk_idx, last_day_of_data, estatus_esperado, tipos_ref=tipos_ref, estado_actual=mes_cerrado),
             'corte': last_day_of_data.isoformat(),
             'facturacion': build_facturacion_period(fc_rows, fc_idx, dh_rows, dh_idx, month_filter),
             'otros_costos': otros_costos_for_period(otros_costos_all, month_filter),

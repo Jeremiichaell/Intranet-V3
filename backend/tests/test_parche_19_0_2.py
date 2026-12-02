@@ -41,3 +41,14 @@ def test_ticket_sin_fecha_inicio_cuenta_el_dia_de_su_asignacion():
     dia = datetime(2026, 12, 1, 8, 30)
     h, idx, rows = p.normaliza_tickets(*_filas(_fila('En Espera', 3, dia, None, None, None)))
     assert rows[0][idx['Fecha de Recepción']] == datetime(2026, 12, 1)
+
+
+def test_mes_cerrado_no_cuenta_como_pendiente_lo_que_ya_se_cerro():
+    from datetime import date
+    idx = {'Fecha de Recepción': 0, 'Fecha de Cierre': 1, 'Estatus del Ticket': 2}
+    cerrado_despues = (datetime(2026, 10, 30), datetime(2026, 11, 23), 'Resuelto')
+    sigue_abierto = (datetime(2026, 10, 30), None, 'En Espera')
+    corte = date(2026, 10, 31)
+    assert p.es_abierto_al_corte(cerrado_despues, idx, corte) is True                          # foto del día (vistas diarias)
+    assert p.es_abierto_al_corte(cerrado_despues, idx, corte, estado_actual=True) is False     # mes ya cerrado: ya no es pendiente
+    assert p.es_abierto_al_corte(sigue_abierto, idx, corte, estado_actual=True) is True

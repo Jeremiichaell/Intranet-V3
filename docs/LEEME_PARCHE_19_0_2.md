@@ -21,9 +21,10 @@ Con el zoom 0.8 que trae el dashboard, el menú salía corrido hacia arriba y a 
 Se quitaron el selector de mes («Diciembre 2026») y el botón «Home office programado». El código sigue en el archivo; solo no se pintan. Con esto el supervisor ya no programa Home office desde esa pantalla.
 
 ### 5 · Pendientes y tiempos de la bitácora (`app/data/pipeline.py`)
-- Un ticket **sin «Fecha inicio»** (asignado, nadie lo ha empezado) ya cuenta: usa el día de su «Fecha Asignacion» como recepción. Antes no caía en ningún mes y los pendientes del dash quedaban por debajo de los «En Espera» del Excel (con la bitácora del 2-dic: diciembre pasa de no existir a 186 pendientes; noviembre sigue en 150).
+- Un ticket **sin «Fecha inicio»** (asignado, nadie lo ha empezado) ya cuenta: usa el día de su «Fecha Asignacion» como recepción. Antes no caía en ningún mes y los pendientes del dash quedaban por debajo de los «En Espera» del Excel (con la bitácora del 2-dic: diciembre pasa de no existir a 186 pendientes).
 - Un ticket **«En Espera» con «Fecha Fin» sigue pendiente**: esa fecha es el último toque del ejecutivo, no un cierre. Solo se cierra al cambiar el estatus a «Resuelto».
 - «Respuesta final minutos» **sí se calcula** en los «En Espera» (se mide hasta el último toque).
+- **Meses ya terminados** (septiembre, octubre, noviembre…) muestran como pendiente solo lo que **sigue abierto hoy**. Un ticket recibido en octubre y cerrado en noviembre ya no aparece como pendiente de octubre. El mes en curso y las vistas por día siguen siendo la foto de ese día.
 
 ### 6 · Acceso
 `alan.jimenez@grupocsi.com` entra con perfil **Dirección** (`app/access/profiles.py`). Ojo: el acceso tiene dos capas. TI debe agregarlo también al grupo de seguridad «Dashboard Inovitz - Acceso» de Entra ID; sin eso no llega a la aplicación. Las funciones que se limitan a Ramsés y Jeremy (crear campañas, capturar en Administración, retros de líderes) siguen en sus listas (`CAMPANAS_ADMINS`, `ADMIN_CAPTURA_QUIENES`, `RETROS_LIDER_QUIENES`); si Alan las necesita, se agrega su correo ahí.
