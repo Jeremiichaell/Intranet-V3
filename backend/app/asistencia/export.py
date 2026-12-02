@@ -18,9 +18,9 @@ from openpyxl.utils import get_column_letter
 
 from app.xlsx_seguro import proteger_libro
 
-CODIGOS = ["A", "R", "FJ", "FI", "D", "V", "VU", "INCG", "G", "GP"]       # la F ya no existe (31-oct-2026): toda falta es FI
+CODIGOS = ["A", "R", "FJ", "FI", "D", "V", "VU", "INCG", "BAJA", "G", "GP"]       # la F ya no existe (31-oct-2026): toda falta es FI
 NOMBRES = {"A": "Asistencia", "R": "Retardo", "F": "Falta", "FJ": "Falta justificada", "FI": "Falta injustificada", "D": "Descanso", "V": "Vacaciones", "VU": "Vacación urgente", "RM": "Retardo puesto a mano", "AM": "Asistencia puesta a mano",
-           "INCG": "Incapacidad", "G": "Guardia", "GP": "Guardia presencial", "": "Sin registro"}
+           "INCG": "Incapacidad", "BAJA": "Baja del proyecto", "G": "Guardia", "GP": "Guardia presencial", "": "Sin registro"}
 DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 FUENTES = {"checadas": "Checadas", "supervisor": "Supervisor", "guardia": "Guardia (app)", "calculado": "Calculado", "": ""}
 MAX_FILAS = 6000

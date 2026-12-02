@@ -26,11 +26,11 @@ log = logging.getLogger("asistencia.registro")
 
 RET_MIN = 11                                       # entrada hasta el minuto 11 = asistencia; después, retardo (igual que RET_MIN del dashboard)
 FALTA_MIN = 60                                     # hoy sin checada: falta pasados 60 minutos de su hora de entrada
-PROT = {"D", "V", "VU", "FJ", "FI", "INCG"}        # decisiones del supervisor: mandan sobre lo que digan las checadas
+PROT = {"D", "V", "VU", "FJ", "FI", "INCG", "BAJA"}        # decisiones del supervisor: mandan sobre lo que digan las checadas
 TZ = ZoneInfo("America/Mexico_City")
 DESDE = "2026-10-01"                               # el dash tiene datos de asistencia desde aquí
 TEXTO = {"A": "Asistencia", "R": "Retardo", "FI": "Falta injustificada", "FJ": "Falta justificada", "D": "Descanso", "V": "Vacaciones", "VU": "Vacaciones",
-         "INCG": "Incapacidad", "G": "Guardia de fin de semana", "GP": "Guardia de fin de semana"}
+         "INCG": "Incapacidad", "BAJA": "Baja del proyecto", "G": "Guardia de fin de semana", "GP": "Guardia de fin de semana"}
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 
@@ -236,7 +236,7 @@ def mes(camp: str, num: str, nombre: str, mes_s: str, hoy: Optional[dt.date] = N
         k = "V" if c == "VU" else ("G" if c == "GP" else c)
         if k in tot and (s <= hoy.isoformat() or k not in ("A", "R", "FI")):
             tot[k] += 1
-        if c and (s <= hoy.isoformat() or c in ("V", "VU", "D", "INCG", "FJ", "G", "GP")):
+        if c and (s <= hoy.isoformat() or c in ("V", "VU", "D", "INCG", "FJ", "G", "GP", "BAJA")):
             dias.append({"fecha": s, "dia": DIAS[d.weekday()], "codigo": "V" if c == "VU" else ("G" if c == "GP" else c), "texto": TEXTO.get(c, c),
                          "entrada": _hm(x.get("e")), "salida": _hm(x.get("s")), "futuro": s > hoy.isoformat()})
         d += dt.timedelta(days=1)

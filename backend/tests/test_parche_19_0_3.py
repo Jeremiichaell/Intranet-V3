@@ -75,3 +75,16 @@ def test_el_sql_de_produccion_trae_los_mismos_estados_que_el_codigo():
     mod = re.search(r"aux_evento_modo_check\s+CHECK \(modo IN \(([^)]*)\)\)", bloque).group(1)
     assert re.findall(r"'(\w+)'", est) == list(store.ESTADOS)
     assert re.findall(r"'(\w+)'", mod) == list(store.MODOS)
+
+
+# ---------------------------------------------------------------- Asistencia: incidencia «Baja del proyecto»
+def test_baja_se_registra_por_persona_y_se_quita():
+    from tests.test_asistencia import client
+    c = client("Supervisor")
+    r = c.post("/api/asistencia/conekta/incidencia", json={"agentes": ["Ana Pérez"], "desde": "2026-10-26", "hasta": "2026-10-28", "codigo": "BAJA", "motivo": "Renuncia"})
+    assert r.status_code == 200
+    assert r.json()["dataset"]["agents"][0]["days"] == {"2026-10-26": "BAJA", "2026-10-27": "BAJA", "2026-10-28": "BAJA"}
+    dos = c.post("/api/asistencia/conekta/incidencia", json={"agentes": ["Ana Pérez", "Luis Gómez"], "desde": "2026-10-26", "codigo": "BAJA"})
+    assert dos.status_code in (400, 422)                                   # la baja es individual
+    q = c.post("/api/asistencia/conekta/incidencia", json={"agentes": ["Ana Pérez"], "desde": "2026-10-26", "hasta": "2026-10-28", "codigo": None})
+    assert q.status_code == 200

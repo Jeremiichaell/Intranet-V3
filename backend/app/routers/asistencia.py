@@ -164,7 +164,7 @@ class IncidenciaIn(BaseModel):
     agentes: List[str] = Field(min_length=1, max_length=store.MAX_AGENTES_INCIDENCIA)
     desde: str = Field(min_length=10, max_length=10)
     hasta: Optional[str] = Field(default=None, min_length=10, max_length=10)
-    codigo: Optional[str] = Field(default=None, max_length=8)       # D, V, VU, INCG, FJ, FI, G, GP, AM, RM; null = quitar lo capturado
+    codigo: Optional[str] = Field(default=None, max_length=8)       # D, V, VU, INCG, BAJA, FJ, FI, G, GP, AM, RM; null = quitar lo capturado
     motivo: Optional[str] = Field(default=None, max_length=300)     # opcional: por qué (IMSS, accidente en el camino…)
     hora_e: Optional[str] = Field(default=None, max_length=5)       # solo guardia (G o GP): HH:MM en que debe presentarse / conectarse
     hora_s: Optional[str] = Field(default=None, max_length=5)

@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from app.notify import mailer
 
-ETIQUETAS = {"D": "Descanso", "V": "Vacaciones", "VU": "Vacación urgente (permiso especial)", "RM": "Retardo puesto a mano", "INCG": "Incapacidad", "FJ": "Falta justificada", "FI": "Falta injustificada", "G": "Guardia de fin de semana", "GP": "Guardia presencial (checador)", "AM": "Asistencia manual"}
+ETIQUETAS = {"D": "Descanso", "V": "Vacaciones", "VU": "Vacación urgente (permiso especial)", "RM": "Retardo puesto a mano", "INCG": "Incapacidad", "BAJA": "Baja del proyecto", "FJ": "Falta justificada", "FI": "Falta injustificada", "G": "Guardia de fin de semana", "GP": "Guardia presencial (checador)", "AM": "Asistencia manual"}
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 

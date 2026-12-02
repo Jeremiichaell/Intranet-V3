@@ -26,9 +26,14 @@ Se cerraba al escribir en «Motivo» (hasta con un punto) y al elegir una incide
 desplazamiento interno del propio campo de texto) y cualquier `resize` (teclado en pantalla, barras del navegador). Ahora ignora los scroll que vienen del propio cuadro o de sus menús, y solo
 cierra con `resize` si cambia el ancho. Mover la página de fondo sigue cerrándolo. Cambio en `dashboard.html`.
 
+## 3c · Asistencia: nueva incidencia «Baja» (ya no está en el proyecto)
+En «Cambiar incidencia» aparece **Baja (ya no está en el proyecto)** (código `BAJA`). Se registra por persona, con la fecha de inicio y «Hasta» (al elegirla se pone el máximo, 61 días; se puede acortar).
+Es decisión del supervisor (las checadas no la cambian), no cuenta como falta, asistencia ni capacidad; sale gris con «BAJA» en la semana, en la leyenda, en el Excel de asistencia y en el correo de aviso.
+Archivos: `dashboard.html`, `app/asistencia/{store,registro,export,parser}.py`, `app/notify/asistencia.py`, `app/routers/asistencia.py`. No hay cambios en la base: el código se guarda en el mismo archivo de incidencias.
+
 ## Archivos
 Nuevos: `10_aux_evento_estados.sql` (raíz del zip), `tests/test_parche_19_0_3.py`.
-Modificados: `app/bitacora/overlay.py`, `app/auxiliares/store.py`.
+Modificados: `app/bitacora/overlay.py`, `app/auxiliares/store.py`, `app/asistencia/{store,registro,export,parser}.py`, `app/notify/asistencia.py`, `app/routers/asistencia.py`.
 Repetidos del 19.0.2: `app/routers/dashboard.py`, `app/frontend/{dashboard,auxiliares}.html`, `app/access/profiles.py`, `app/auxiliares/limites.py`, `app/data/{pendientes_export,pipeline}.py`, `tests/{test_auxiliares_desayuno,test_parche_19_0_2}.py`.
 
 ## Cómo probar

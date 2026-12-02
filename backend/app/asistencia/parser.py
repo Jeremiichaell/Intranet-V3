@@ -57,7 +57,7 @@ _CODE_MAP = {
     "VU": "VU", "VACACION URGENTE": "VU", "VACACIONES URGENTES": "VU",
     "RM": "RM", "RETARDO MANUAL": "RM", "RETARDO A MANO": "RM", "AM": "AM", "ASISTENCIA MANUAL": "AM",
     "R": "R", "RET": "R", "RETARDO": "R",
-    "INCG": "INCG", "INC": "INCG", "INCAPACIDAD": "INCG",
+    "INCG": "INCG", "INC": "INCG", "INCAPACIDAD": "INCG", "BAJA": "BAJA",
     "F": "FI", "FALTA": "FI",                    # desde el 31-oct-2026 la F ya no existe: toda falta es injustificada (FI) mientras el supervisor no la justifique (FJ)
     "FJ": "FJ", "F J": "FJ", "FALTA JUSTIFICADA": "FJ", "F JUSTIFICADA": "FJ", "JUSTIFICADA": "FJ",
     "G": "G", "GUARDIA": "G", "GP": "GP", "GUARDIA PRESENCIAL": "GP",

@@ -156,7 +156,7 @@ def clear(camp: str, who: str) -> None:
 
 # ---------------------------------------------------------------- incidencias capturadas en el dash
 INCIDENCIA_FILE = "Incidencias (dash)"
-CODIGOS_INCIDENCIA = ("D", "V", "VU", "INCG", "FJ", "FI", "G", "GP", "AM", "RM")  # G = guardia de fin de semana en casa (la cumple registrándose en /guardia); GP = guardia presencial (se cumple checando en el biométrico)
+CODIGOS_INCIDENCIA = ("D", "V", "VU", "INCG", "FJ", "FI", "G", "GP", "AM", "RM", "BAJA")  # G = guardia de fin de semana en casa (la cumple registrándose en /guardia); GP = guardia presencial (se cumple checando en el biométrico)
 VAC_ANTICIPACION_DIAS = int(os.environ.get("ASISTENCIA_VAC_DIAS", "14"))      # lineamiento: las vacaciones se piden con 14 días naturales de anticipación (Jeremy, 5-nov-2026)
 MAX_RANGO_DIAS = 62
 MAX_AGENTES_INCIDENCIA = 300
@@ -217,6 +217,8 @@ def apply_incidencia(camp: str, who: str, agentes: list, desde: str, hasta: str,
         raise ValueError("La asistencia o el retardo puestos a mano solo se marcan para hoy o días pasados.")
     if codigo == "VU" and len(names) != 1:
         raise ValueError("La vacación urgente es individual: se registra una persona a la vez.")
+    if codigo == "BAJA" and len(names) != 1:
+        raise ValueError("La baja es individual: se registra una persona a la vez.")
     if codigo == "VU" and not re.sub(r"\s+", " ", str(motivo or "")).strip():
         raise ValueError("El motivo es obligatorio en la vacación urgente.")
     if codigo in ("G", "GP") and any(dt.date.fromisoformat(d).weekday() < 5 for d in days):
