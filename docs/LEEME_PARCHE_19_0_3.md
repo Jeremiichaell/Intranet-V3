@@ -55,9 +55,11 @@ El formato imprimía todo el nombre en «Nombre(s)». Ahora se reparte: apellido
 - **Retros de asistencia:** se quitó la pestaña «Quitadas»; quedan Pendientes e Historial.
 - **KPIs Diarios:** el promedio por asesor y por día de «1er contacto en segundos» y «Respuesta final minutos» (de Tickets Diarios) ya existía desde el 18.29; ahora el día que se usa es el de **Fecha inicio** (cuando el ticket la trae), no el de recepción/asignación. `app/data/pipeline.py`.
 
+- **Bajas en Equipo:** el filtro y las tarjetas de «Bajas» (y las personas dadas de baja) solo las ve Dirección (Ramsés y Jeremy). El servidor ya no las envía a Supervisores (`/api/campanas/{campaña}/personal`); Liderazgo ya era solo de Dirección. Las bajas programadas a futuro siguen viéndose porque la persona aún está activa.
+
 ## Archivos
 Nuevos: `10_aux_evento_estados.sql` (raíz del zip), `tests/test_parche_19_0_3.py`, `app/asistencia/correcciones.py`, `app/notify/correcciones.py`.
-Además modificado: `app/routers/vacaciones.py`, `app/data/pipeline.py` (ya iba en el zip).
+Además modificado: `app/routers/vacaciones.py`, `app/data/pipeline.py`, `app/routers/campanas.py`.
 Modificados: `app/bitacora/overlay.py`, `app/auxiliares/store.py`, `app/asistencia/{store,registro,export,parser}.py`, `app/notify/asistencia.py`, `app/routers/{asistencia,checadas,campanas}.py`, `app/asistencia/permisos.py`, `tests/test_campanas.py`.
 Repetidos del 19.0.2: `app/routers/dashboard.py`, `app/frontend/{dashboard,auxiliares}.html`, `app/access/profiles.py`, `app/auxiliares/limites.py`, `app/data/{pendientes_export,pipeline}.py`, `tests/{test_auxiliares_desayuno,test_parche_19_0_2}.py`.
 

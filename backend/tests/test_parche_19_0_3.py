@@ -196,3 +196,14 @@ def test_kpis_diarios_promedian_por_fecha_de_inicio():
     krows = []
     p.integra_tiempos_kpi(kh, kix, krows, tix, trows)
     assert len(krows) == 1 and krows[0][0] == datetime(2026, 12, 2) and krows[0][2] == 90.0 and krows[0][3] == 15.0
+
+
+def test_bajas_de_equipo_solo_las_ve_direccion(base):
+    from tests import test_campanas as tcam
+    tcam.crear()
+    d = tcam.cl()
+    r = d.post("/api/campanas/getnetonboarding/baja", json={"emp": "200004", "fecha": "2026-11-02", "motivo": "Renuncia voluntaria"})
+    assert r.status_code == 200
+    assert any(x.get("baja") for x in d.get("/api/campanas/getnetonboarding/personal").json()["personal"])
+    sup = tcam.cl("sup@example.com", "Supervisor").get("/api/campanas/getnetonboarding/personal").json()["personal"]
+    assert sup and not any(x.get("baja") for x in sup) and all(x["emp"] != "200004" for x in sup)

@@ -18918,7 +18918,7 @@ body.dyn-scope #headerPeriodPicker,body.dyn-scope #scopeFlagBadge{display:none !
   }
   function pinta(S) {
     var c = defDe(S.slug) || {nombre: S.slug, posiciones: []}, todos = S.per || [], h = '';
-    var base = !!c.base, per = todos.filter(function (p) { return !p.baja || p.baja.futura; }), bj = todos.filter(function (p) { return p.baja && !p.baja.futura; });
+    var base = !!c.base, per = todos.filter(function (p) { return !p.baja || p.baja.futura; }), bj = DIRE ? todos.filter(function (p) { return p.baja && !p.baja.futura; }) : [];      /* las bajas solo las ve Dirección */
     var sinPos = !(c.posiciones && c.posiciones.length);
     var ag = per.filter(function (p) { return p.rol === 'agente'; }), tl = per.filter(function (p) { return p.rol === 'team_leader'; }).length, su = per.filter(function (p) { return p.rol === 'supervisor'; }).length;
     var pc = c.plantilla_contratada, dif = pc == null ? null : ag.length - pc;

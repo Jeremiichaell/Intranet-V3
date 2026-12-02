@@ -713,7 +713,7 @@ def reactivar_conekta(b: ReactivarLiderIn, request: Request):
 
 @router.get("/{slug}/personal")
 def personal(slug: str, request: Request):
-    _sesion(request)
+    s = _sesion(request)
     if slug not in store.definidas():
         raise HTTPException(404, "No existe esa campaña.")
     try:
@@ -723,7 +723,10 @@ def personal(slug: str, request: Request):
         cache = {}
     est = _estado_cuentas()
     out = []
+    es_dir = s.get("perfil") == Perfil.DIRECCION.value
     for p in store.personal(slug, con_bajas=True):
+        if not es_dir and p.get("baja") and not (p["baja"] or {}).get("futura"):    # 19.0.3: las bajas solo las ve Dirección (Ramsés y Jeremy)
+            continue
         q = dict(p)
         q["conexion"] = _conexion(slug, p, cache, est)
         if p.get("rol") in ("team_leader", "supervisor"):
