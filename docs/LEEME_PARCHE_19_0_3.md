@@ -21,6 +21,11 @@ Mientras no se corra, «Con ticket» y «Trabajando» también fallarían en esa
 - `tests/test_parche_19_0_3.py`: inserta cada estado de `ESTADOS` contra esos CHECK y compara el SQL de producción con la lista del código; si alguien agrega un estado sin actualizar el SQL, falla.
   No sustituye una prueba contra PostgreSQL real (no hay PostgreSQL en la copia de desarrollo): lo que sí cubre es que la lista del script y la del código nunca se desalineen.
 
+## 3b · Asistencia: el cuadro «Cambiar incidencia» ya no se cierra solo
+Se cerraba al escribir en «Motivo» (hasta con un punto) y al elegir una incidencia (Descanso, Vacación urgente…). Causa: el cierre automático escuchaba cualquier `scroll` (en captura, incluido el
+desplazamiento interno del propio campo de texto) y cualquier `resize` (teclado en pantalla, barras del navegador). Ahora ignora los scroll que vienen del propio cuadro o de sus menús, y solo
+cierra con `resize` si cambia el ancho. Mover la página de fondo sigue cerrándolo. Cambio en `dashboard.html`.
+
 ## Archivos
 Nuevos: `10_aux_evento_estados.sql` (raíz del zip), `tests/test_parche_19_0_3.py`.
 Modificados: `app/bitacora/overlay.py`, `app/auxiliares/store.py`.

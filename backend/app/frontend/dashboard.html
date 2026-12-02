@@ -15128,8 +15128,15 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     if (e.key === 'Escape') closePop();
     else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.att-cell[data-pop], .pch-cell[data-pop-txt], td.nm[data-fp]')) { e.preventDefault(); e.target.click(); }
   });
-  window.addEventListener('resize', closePop);
-  window.addEventListener('scroll', closePop, true);
+  /* 2-dic-2026: el cuadro «Cambiar incidencia» se cerraba solo al escribir en el motivo (o al elegir «Vacación urgente»): el scroll interno del propio campo de texto o del cuadro
+     (que en captura llega hasta window) y cualquier «resize» (teclado en pantalla, barra del navegador) lo cerraban. Solo se cierra si se mueve la página de fondo o cambia el ANCHO. */
+  var __vw = window.innerWidth;
+  window.addEventListener('resize', function () { if (window.innerWidth !== __vw) { __vw = window.innerWidth; closePop(); } });
+  window.addEventListener('scroll', function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest('.att-ed, .att-pop, .lg-menu')) return;
+    closePop();
+  }, true);
   function legendHtml() {
     var sty = { A: 'att-A', R: 'att-R', D: 'att-D', V: 'att-V', VU: 'att-VU', INCG: 'att-INCG', F: 'att-FI', FJ: 'att-FJ', FI: 'att-FI', G: 'att-G', GP: 'att-G' };
     return '<div class="att-legend">' + ORDER.map(function (k) { return '<span><i class="' + sty[k] + '">' + k + '</i>' + ST[k] + '</span>'; }).join('') +
