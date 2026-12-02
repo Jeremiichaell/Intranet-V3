@@ -28,7 +28,7 @@ def _n(nombre: str, defecto: int) -> int:
     return v if v > 0 else defecto
 
 
-LIMITE = {"com": _n("AUXILIARES_LIM_COMIDA", 60), "des": _n("AUXILIARES_LIM_DESAYUNO", 15), "per": _n("AUXILIARES_LIM_PERSONAL", 15)}
+LIMITE = {"com": _n("AUXILIARES_LIM_COMIDA", 60), "des": store.DESAYUNO_MIN, "per": _n("AUXILIARES_LIM_PERSONAL", 15)}
 AVISO = {"com": _n("AUXILIARES_AVISO_COMIDA", 10), "des": _n("AUXILIARES_AVISO_DESAYUNO", 3), "per": _n("AUXILIARES_AVISO_PERSONAL", 3)}      # minutos que quedan cuando se le avisa al agente
 TEXTO = {"com": "Comida", "des": "Desayuno", "per": "Personal"}
 RECIENTE_MIN = 60                                                                                  # cuánto sigue viéndose en la campana un exceso ya terminado

@@ -50,8 +50,25 @@ def test_el_agente_pulsa_desayuno_en_site_y_se_activa(reloj):
     avanza(reloj, minutes=10)
     assert c.post("/api/auxiliares/estado", json={"estado": "on"}).status_code == 200
     y = c.get("/api/auxiliares/yo").json()
-    assert y["desayuno_usado"] is True
-    assert c.post("/api/auxiliares/estado", json={"estado": "des"}).status_code == 409       # una sola vez al día
+    assert y["desayuno_usado"] is False                                                       # llevaba 10 de 15 min: todavía puede terminar su desayuno
+    assert c.post("/api/auxiliares/estado", json={"estado": "des"}).status_code == 200
+    avanza(reloj, minutes=5)
+    assert c.post("/api/auxiliares/estado", json={"estado": "on"}).status_code == 200
+    assert c.get("/api/auxiliares/yo").json()["desayuno_usado"] is True                       # ya sumó sus 15 min
+    r = c.post("/api/auxiliares/estado", json={"estado": "des"})
+    assert r.status_code == 409 and "15 minutos" in r.json()["detail"]
+
+
+def test_un_toque_por_error_en_desayuno_no_lo_gasta(reloj):
+    activa(); c = agente_http()
+    _checada(537)
+    c.post("/api/auxiliares/iniciar", json={"modo": "ofi"})
+    assert c.post("/api/auxiliares/estado", json={"estado": "des"}).status_code == 200
+    avanza(reloj, seconds=20)
+    assert c.post("/api/auxiliares/estado", json={"estado": "on"}).status_code == 200
+    y = c.get("/api/auxiliares/yo").json()
+    assert y["desayuno_usado"] is False
+    assert c.post("/api/auxiliares/estado", json={"estado": "des"}).status_code == 200       # lo puede volver a tomar completo
 
 
 def test_el_agente_pulsa_desayuno_en_home_y_se_activa(reloj, con_evidencia):

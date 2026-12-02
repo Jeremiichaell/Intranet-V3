@@ -8,6 +8,7 @@ Reunión, RH, Problemas técnicos). «Sin conexión» no se guarda: es el hueco 
 Reglas:
   - Un solo tramo abierto por persona (fin = NULL). Cambiar de estado cierra el abierto y abre el nuevo.
   - Comida: una vez al día (un tramo de comida ya cerrado impide otro).
+  - Desayuno: DESAYUNO_MIN (15) minutos al día, en uno o varios tramos; se agota al sumarlos (no antes).
   - Latido cada minuto mientras la pantalla está abierta. Si pasan más de GAP_SEG sin latido, el tramo se corta en el último latido (queda «sin conexión»)
     y al volver se abre otro del mismo estado.
   - Un tramo abierto de un día anterior se cierra solo (en su último latido).
@@ -34,6 +35,17 @@ AUX = ESTADOS[1:]
 NOMBRES = {"on": "En línea", "com": "Comida", "des": "Desayuno", "per": "Personal", "ret": "Retro supervisor", "cap": "Capacitación", "reu": "Reunión", "rh": "RH", "tec": "Problemas técnicos", "tkt": "Con ticket", "fac": "Trabajando"}
 MODOS = ("home", "ofi")
 GAP_SEG = int(os.environ.get("AUXILIARES_GAP_SEG", "180"))      # sin latido por más de esto: sin conexión
+
+
+def _min_env(nombre: str, defecto: int) -> int:
+    try:
+        v = int(os.environ.get(nombre, "") or defecto)
+    except ValueError:
+        return defecto
+    return v if v > 0 else defecto
+
+
+DESAYUNO_MIN = _min_env("AUXILIARES_LIM_DESAYUNO", 15)             # minutos de desayuno por día (se pueden tomar en varios tramos hasta completarlos)
 GAP_AUSENTE_SEG = int(os.environ.get("AUXILIARES_GAP_AUSENTE_SEG", "7200"))   # en Comida, Personal y demás auxiliares el agente se fue de su lugar y bloquea o suspende el equipo: ese hueco sin latidos
                                                                             # sigue contando como el auxiliar hasta este tope (2 h); pasado el tope se corta como antes
 
@@ -181,7 +193,9 @@ def _repara(s: Session, num: str, now: dt.datetime) -> Optional[Evento]:
 
 
 def desayuno_usado(s: Session, num: str, fecha: str) -> bool:
-    return s.execute(select(Evento.id).where(Evento.num == num, Evento.fecha == fecha, Evento.estado == "des", Evento.fin.is_not(None))).first() is not None
+    """El desayuno es de DESAYUNO_MIN minutos al día, repartibles en varios tramos: se agota cuando ya sumó ese tiempo (un toque por error no lo gasta)."""
+    tramos = s.execute(select(Evento.ini, Evento.fin).where(Evento.num == num, Evento.fecha == fecha, Evento.estado == "des", Evento.fin.is_not(None))).all()
+    return sum((fin - ini).total_seconds() for ini, fin in tramos) / 60.0 >= DESAYUNO_MIN
 
 
 def comida_usada(s: Session, num: str, fecha: str) -> bool:
@@ -222,7 +236,7 @@ def cambiar(num: str, estado: str, nota: Optional[str] = None, now: Optional[dt.
             if estado == "com" and comida_usada(s, num, ev.fecha):
                 raise Conflicto("Ya usaste tu comida hoy.")
             if estado == "des" and desayuno_usado(s, num, ev.fecha):
-                raise Conflicto("Ya usaste tu desayuno hoy.")
+                raise Conflicto(f"Ya usaste tus {DESAYUNO_MIN} minutos de desayuno hoy.")
             _cierra(ev, now)
             s.add(Evento(campana=ev.campana, num=num, nombre=ev.nombre, fecha=ev.fecha, estado=estado, modo=ev.modo, ini=now, latido=now,
                          nota=((nota or "").strip()[:300] or None) if estado in ("tec", "tkt") else None))
@@ -306,7 +320,7 @@ def dia_de(num: str, fecha: str, now: Optional[dt.datetime] = None) -> Dict[str,
     abierto = segs[-1] if segs and segs[-1]["b"] is None else None
     return {"fecha": fecha, "mod": evs[-1].modo if evs else None, "segs": segs, "estado": abierto["s"] if abierto else ("off" if segs else None),
             "desde": abierto["a"] if abierto else None, "nota": abierto.get("nota") if abierto else None,
-            "comida_usada": any(g["s"] == "com" and g["b"] is not None for g in segs), "desayuno_usado": any(g["s"] == "des" and g["b"] is not None for g in segs), "ahora": round(minutos(now), 2)}
+            "comida_usada": any(g["s"] == "com" and g["b"] is not None for g in segs), "desayuno_usado": sum(g["b"] - g["a"] for g in segs if g["s"] == "des" and g["b"] is not None) >= DESAYUNO_MIN, "ahora": round(minutos(now), 2)}
 
 
 def campana_de(num: str) -> str:

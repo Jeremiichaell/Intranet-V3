@@ -1044,12 +1044,12 @@
     $('a-note').hidden=id!=='tec';
     if(id==='tec'&&document.activeElement!==$('a-txt')&&$('a-txt').value===''&&Y.nota)$('a-txt').value=Y.nota;
     var h='';ST.slice(1,9).forEach(function(x){if(x.id==='des'&&Y.desayuno_permitido===false)return;var dis=((x.id==='com'&&Y.comida_usada&&id!=='com')||(x.id==='des'&&Y.desayuno_usado&&id!=='des'));
-      h+='<button data-s="'+x.id+'" aria-pressed="'+(id===x.id)+'" '+(dis?'disabled':'')+' style="--c:'+x.c+'"><span class="ic">'+ico(x.id)+'</span><b style="color:var(--ink)">'+x.n+'</b>'+(dis?'<span>'+(x.id==='des'?'Ya lo usaste hoy':'Ya la usaste hoy')+'</span>':'')+'</button>'});
+      h+='<button data-s="'+x.id+'" aria-pressed="'+(id===x.id)+'" '+(dis?'disabled':'')+' style="--c:'+x.c+'"><span class="ic">'+ico(x.id)+'</span><b style="color:var(--ink)">'+x.n+'</b>'+(dis?'<span>'+(x.id==='des'?'Ya usaste tus '+(((Y.limites||{}).des||{}).lim||15)+' min':'Ya la usaste hoy')+'</span>':'')+'</button>'});
     var A=$('a-aux');if(A.getAttribute('data-k')!==h){A.innerHTML=h;A.setAttribute('data-k',h)}
     $('a-retoma').hidden=!!H.cerrada;
     $('a-offt').textContent=H.cerrada?'Finalizaste tu jornada a las '+(H.salida||'')+'. Gracias, que descanses.':Y.mod==='home'?'Registraste tu salida'+(last&&last.b!=null?' a las '+clk(last.b):'')+'. Si fue un error o vuelves a conectarte, retoma tu jornada.':'Estás sin conexión. Cuando vuelvas, retoma tu jornada.';
     $('a-fine').hidden=!!H.cerrada;
-    $('a-fine').textContent=Y.mod==='home'?'Tu supervisor ve en vivo en qué estado estás. La comida y el desayuno son una vez al día; al regresar, toca «En línea» o el icono de arriba.'+(fin?(AV.activo?' Durante tu jornada te pediremos, dos veces y a horas al azar, una foto y tu ubicación (tendrás 15 minutos para responder): te avisamos a este dispositivo aunque cierres la pestaña. Comida y personal pausan la verificación. Al terminar, toca «Finalizar jornada».':' Durante tu jornada te pediremos, dos veces y a horas al azar, una foto y tu ubicación (tendrás 15 minutos para responder). Mantén esta pestaña abierta o activa los avisos abajo. Comida y personal pausan la verificación. Al terminar, toca «Finalizar jornada».'):''):'En Site tu entrada y tu salida son tus checadas en el biométrico; aquí solo marcas tus auxiliares.';
+    $('a-fine').textContent=Y.mod==='home'?'Tu supervisor ve en vivo en qué estado estás. La comida es una vez al día y el desayuno suma hasta 15 min; al regresar, toca «En línea» o el icono de arriba.'+(fin?(AV.activo?' Durante tu jornada te pediremos, dos veces y a horas al azar, una foto y tu ubicación (tendrás 15 minutos para responder): te avisamos a este dispositivo aunque cierres la pestaña. Comida y personal pausan la verificación. Al terminar, toca «Finalizar jornada».':' Durante tu jornada te pediremos, dos veces y a horas al azar, una foto y tu ubicación (tendrás 15 minutos para responder). Mantén esta pestaña abierta o activa los avisos abajo. Comida y personal pausan la verificación. Al terminar, toca «Finalizar jornada».'):''):'En Site tu entrada y tu salida son tus checadas en el biométrico; aquí solo marcas tus auxiliares.';
     /* mi dia */
     var tu=(Y.turno||'09:00–18:00').split('–'),a0=m(tu[0]),b0=m(tu[1]);
     var from=Math.min(a0,segs.length?Math.floor(segs[0].a/60)*60:a0),to=Math.max(b0,Math.ceil(n/60)*60);
@@ -1097,7 +1097,7 @@
   var LIMT={};
   function usoLim(id,n){          /* minutos usados: la comida suma todo lo del día (se usa una vez); lo personal junta los tramos seguidos, así un corte de conexión no reinicia el reloj */
     var sg=Y.segs||[],tot=0,k=sg.length-1;function du(g){return Math.max(0,(g.b==null?n:g.b)-g.a)}
-    if(id==='com'){sg.forEach(function(g){if(g.s==='com')tot+=du(g)});return tot}
+    if(id==='com'||id==='des'){sg.forEach(function(g){if(g.s===id)tot+=du(g)});return tot}
     while(k>=0&&sg[k].s===id){tot+=du(sg[k]);k--}
     return tot}
   function toast(t){var e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on')},3500)}
