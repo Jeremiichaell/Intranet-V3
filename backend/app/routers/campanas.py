@@ -138,7 +138,8 @@ def para_pagina(s: dict) -> Dict[str, Any]:
         if s.get("perfil") not in (Perfil.SUPERVISOR.value, Perfil.DIRECCION.value) or not db.activo():
             return {"activo": False, "campanas": [], "puede_crear": False}
         return {"activo": True, "campanas": [_publica(d) for _, d in sorted(store.definidas().items())], "puede_crear": store.puede_crear(s.get("correo")),
-                "lider": s.get("perfil") == Perfil.DIRECCION.value}                  # «Liderazgo y administración»: solo Dirección la ve
+                "lider": s.get("perfil") == Perfil.DIRECCION.value,                 # «Liderazgo y administración» completa: solo Dirección
+                "lider_vista": s.get("perfil") == Perfil.SUPERVISOR.value}          # el Supervisor ve solo su Asistencia y pide sus vacaciones (parche 19.0.3)
     except Exception:                                                              # noqa: BLE001
         log.exception("campanas: no se pudo armar el estado para la página")
         return {"activo": False, "campanas": [], "puede_crear": False}
@@ -202,7 +203,15 @@ def headcount_lista(request: Request):
 def lideres(request: Request):
     """«Liderazgo y administración» (solo Dirección): los Team Leaders y Supervisores de las campañas dadas de alta desde el dashboard, los de Conekta y las personas
     dadas de alta a mano (administrativos o líderes que no están fijos en una campaña), una vez por persona, con su horario, correo, las campañas que cubren y si ya hay
-    checadas suyas del biométrico. `bajas` trae a quienes se dieron de baja (solo las de alta manual se pueden dar de baja desde aquí)."""
+    checadas suyas del biométrico. `bajas` trae a quienes se dieron de baja (solo las de alta manual se pueden dar de baja desde aquí).
+    Al Supervisor (parche 19.0.3) solo se le entrega lo que necesita la Asistencia: nombre, apellidos, número, horario y cuál es él (`yo`); nada de correos, retros ni conexión."""
+    s = _sesion(request)
+    if s.get("perfil") == Perfil.SUPERVISOR.value:
+        from app.asistencia import permisos as _perm
+        yo = _perm.lider_propio(s)
+        mini = [{**{k: p.get(k) for k in ("emp", "dn", "cn", "pat", "mat", "nom", "ent", "sal", "hh", "ing", "rol")}, "yo": bool(yo and str(yo.get("emp")) == str(p.get("emp")))}
+                for p in store.lideres()]
+        return {"lideres": mini, "bajas": [], "campanas": [], "base": store.campana_base()}
     _direccion(request)
     try:
         from app.checadas import store as cstore

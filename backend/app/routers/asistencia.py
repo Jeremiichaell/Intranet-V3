@@ -43,9 +43,16 @@ log = logging.getLogger("asistencia")
 
 
 def _solo_direccion_en_lider(request: Request) -> None:
-    """La asistencia de «Liderazgo y administración» (líderes de todas las campañas) solo la ve Dirección."""
-    if request.path_params.get("campana") == "lider" and request.session.get("perfil") != Perfil.DIRECCION.value:
-        raise HTTPException(status_code=403, detail="Liderazgo y administración solo lo ve Dirección.")
+    """«Liderazgo y administración»: Dirección lo maneja todo. El Supervisor (parche 19.0.3) solo la VE (lecturas) y pide sus propias vacaciones (POST /incidencia, que
+    revisa que sea el código V y su propio nombre). Cualquier otra escritura es solo de Dirección."""
+    if request.path_params.get("campana") != "lider":
+        return
+    perfil = request.session.get("perfil")
+    if perfil == Perfil.DIRECCION.value:
+        return
+    if perfil == Perfil.SUPERVISOR.value and (request.method == "GET" or request.url.path.endswith("/incidencia")):
+        return
+    raise HTTPException(status_code=403, detail="Liderazgo y administración solo lo maneja Dirección.")
 
 
 router = APIRouter(prefix="/api/asistencia", tags=["asistencia"], dependencies=[Depends(_solo_direccion_en_lider)])
@@ -176,7 +183,11 @@ async def incidencia(campana: str, body: IncidenciaIn, request: Request, backgro
     _check_camp(campana)
     if _perfil(session) not in (Perfil.SUPERVISOR, Perfil.DIRECCION):
         raise HTTPException(status_code=403, detail="Tu perfil no puede registrar incidencias.")
-    _exigir_supervisor_de(campana, session)
+    if campana == "lider" and _perfil(session) == Perfil.SUPERVISOR:      # parche 19.0.3: el supervisor solo solicita SUS vacaciones (14 días de anticipación, regla de store)
+        if body.codigo != "V" or len(body.agentes) != 1 or not permisos.es_propio(session, body.agentes[0]):
+            raise HTTPException(status_code=403, detail="En Liderazgo y administración solo puedes solicitar tus propias vacaciones.")
+    else:
+        _exigir_supervisor_de(campana, session)
     info: dict = {}
     try:
         ds = await asyncio.to_thread(store.apply_incidencia, campana, _who(session), body.agentes, body.desde, body.hasta or body.desde, body.codigo, info,

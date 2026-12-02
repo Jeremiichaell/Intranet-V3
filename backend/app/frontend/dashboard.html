@@ -9166,12 +9166,13 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     });
     window.__dynScopes = DYN;
     /* «Liderazgo y administración» (solo Dirección): KPIs por campaña, Asistencia y Equipo de los Team Leaders y Supervisores. */
-    var LIDER_TABS = ['kpis', 'asistencia', 'equipo', 'headcount', 'envivo'], ES_LIDER = !!(CPD.activo && CPD.lider);
+    var ES_LIDER_DIR = !!(CPD.activo && CPD.lider), ES_LIDER_VISTA = !!(CPD.activo && CPD.lider_vista && !CPD.lider), ES_LIDER = ES_LIDER_DIR || ES_LIDER_VISTA;      /* 19.0.3: el Supervisor ve «Liderazgo y administración» solo en Asistencia (pide sus vacaciones) */
+    var LIDER_TABS = ES_LIDER_VISTA ? ['asistencia'] : ['kpis', 'asistencia', 'equipo', 'headcount', 'envivo'];
     if (ES_LIDER) SCOPES.lider = { label: 'Liderazgo y administración', sub: 'Team Leaders y Supervisores', color: 'var(--brand-500)' };
     function isLider(sc) { return ES_LIDER && sc === 'lider'; }
     function isDyn(sc) { return !!DYN[sc]; }
     function tabOK(sec) { if (sec === 'facturas') return isDyn(currentScope) && !!FX[currentScope]; return isLider(currentScope) ? LIDER_TABS.indexOf(sec) > -1 : (isDyn(currentScope) ? ((DYN_TABS.indexOf(sec) > -1 || (sec === 'kpis' && PDM_KPI[currentScope]) || (sec === 'pendientes' && PDM_PEND[currentScope])) && (sec !== 'historial' || ES_JER || PDM_CFG[currentScope] || FX[currentScope])) : ((sec !== 'equipo' || currentScope === 'conekta') && (sec !== 'tickets' || currentScope === 'conekta') && inMode(sec))); }
-    function defSection() { return isLider(currentScope) ? 'kpis' : (isDyn(currentScope) ? 'asistencia' : 'kpis'); }
+    function defSection() { return isLider(currentScope) ? (ES_LIDER_VISTA ? 'asistencia' : 'kpis') : (isDyn(currentScope) ? 'asistencia' : 'kpis'); }
     function syncTabsForScope() {
       paintModeTabs(false);
       document.body.classList.toggle('dyn-scope', isDyn(currentScope) || isLider(currentScope));
@@ -9194,11 +9195,11 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
         menu.insertBefore(areas, div); menu.insertBefore(lab, div); menu.insertBefore(li, div);
         if (aux) {
           var mk = function (sec, html) { var e = document.createElement('section'); e.className = 'campaign-section'; e.setAttribute('data-campaign', 'lider'); e.setAttribute('data-section', sec); e.style.display = 'none'; e.innerHTML = html; aux.parentNode.insertBefore(e, aux); };
-          mk('kpis', '<div class="alv lkp" data-lider="kpis"></div>');
+          if (!ES_LIDER_VISTA) mk('kpis', '<div class="alv lkp" data-lider="kpis"></div>');
           mk('asistencia', '<div class="card-block"><div class="att" data-camp="lider"></div></div>');
-          mk('equipo', '<div class="alv eqp" data-lider="equipo"></div>');
+          if (!ES_LIDER_VISTA) { mk('equipo', '<div class="alv eqp" data-lider="equipo"></div>');
           mk('headcount', '<div class="alv eqp" data-lider="headcount"></div>');
-          mk('envivo', '<div class="alv eqp" data-lider="envivo"></div>');
+          mk('envivo', '<div class="alv eqp" data-lider="envivo"></div>'); }
         }
       }
       Object.keys(DYN).forEach(function (slug) {
@@ -15203,10 +15204,15 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     if (d && d.nombre) return d.nombre;
     return camp === 'conekta' ? 'Conekta' : String(camp || '');
   }
-  function areaRH(camp) { return 'Operación · ' + campNom(camp); }
+  function areaRH(camp) { return camp === 'lider' ? 'Liderazgo y administración' : 'Operación · ' + campNom(camp); }
   function sdKey(n, d) { return normName(n) + '|' + d; }
   function sdAg(camp, name) { var st = state[camp]; return st && st.data && st.data.agents.filter(function (a) { return normName(a.name) === normName(name); })[0]; }
-  function persCamp(camp, name) { return camp !== 'conekta' && window.__personaCamp ? window.__personaCamp(camp, name) : null; }      // apellidos, puesto e ingreso de quien se dio de alta en el dash
+  function persLider(name) {      // Liderazgo y administración: apellidos y puesto de la persona; sin apellidos separados en su registro, se reparten del nombre (paterno, materno, nombres)
+    var r = (DYNR.lider || []).filter(function (x) { return normName(x.nombre) === normName(name); })[0]; if (!r) return null;
+    var puesto = { supervisor: 'Supervisor', team_leader: 'Team Leader', lider: 'Líder' }[r.rol] || r.puesto || '', ing = r.ing ? String(r.ing).slice(0, 10) : '';
+    return r.pat ? { pat: r.pat, mat: r.mat || '', nom: r.nom || '', puesto: puesto, ing: ing } : { puesto: puesto, ing: ing };
+  }
+  function persCamp(camp, name) { return camp === 'lider' ? persLider(name) : (camp !== 'conekta' && window.__personaCamp ? window.__personaCamp(camp, name) : null); }      // apellidos, puesto e ingreso de quien se dio de alta en el dash
   function ingCamp(camp, name) { var p = persCamp(camp, name); return p && p.ing ? dmy(p.ing) : ''; }
   function nextWork(camp, name, d) {
     var ag = sdAg(camp, name), x = addDays(d, 1);
@@ -15281,6 +15287,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
   var INC_CODES = [['AM', 'Asistencia (puesta a mano)'], ['RM', 'Retardo (puesto a mano)'], ['D', 'Descanso'], ['V', 'Vacaciones'], ['VU', 'Vacación urgente (permiso especial)'], ['FJ', 'Falta justificada'], ['FI', 'Falta injustificada'], ['INCG', 'Incapacidad'], ['BAJA', 'Baja (ya no está en el proyecto)'], ['G', 'Guardia de fin de semana (en casa)'], ['GP', 'Guardia presencial (checador)']];
   /* Cada supervisor modifica solo la campaña que supervisa (29-oct-2026): el servidor avisa con puede_editar=false cuando la sesión no es de esa campaña ni de Dirección
      (ver asistencia/permisos.py) y entonces no se ofrecen menú, histórico, autorizar ni corregir. El servidor lo exige igual: esto solo evita botones que darían 403. */
+  function soloVac(camp) { return camp === 'lider' && (window.__currentSession || {}).perfil === 'Supervisor'; }      // 19.0.3: el supervisor, en Liderazgo y administración, solo pide SUS vacaciones
   function canEdit() { var se = window.__currentSession || {}; return (!se.perfil || se.perfil === 'Supervisor' || se.perfil === 'Dirección') && !(typeof SRV !== 'undefined' && SRV && SRV.puede === false); }
   function rangeDays(a, b) { var out = [], d = a; while (d <= b && out.length < 800) { out.push(d); d = addDays(d, 1); } return out; }
   /* Asistencia es solo del equipo operativo (decisión de Jeremy, 27-oct-2026): el líder de proyecto y el supervisor son administrativos y no
@@ -15471,8 +15478,37 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     if (y + p.offsetHeight > vh - 8) y = Math.max(8, r.top / z - p.offsetHeight - 8);
     p.style.left = x + 'px'; p.style.top = y + 'px';
   }
+  /* Solicitud de vacaciones del propio supervisor (Liderazgo y administración): sin elegir incidencia ni tocar a nadie más; 14 días de anticipación y el formato de RH para imprimir. */
+  function openVacProp(el) {
+    var camp = el.closest('.att').getAttribute('data-camp'), name = el.getAttribute('data-pop-n'), d = el.getAttribute('data-pop-d'), cur = el.getAttribute('data-ed-cur') || '';
+    var p = document.createElement('div'); p.className = 'att-ed liquid-glass liquid-glass-concepts'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Solicitar vacaciones'); p._src = el;
+    p.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var t = ev.target.closest('[data-sd]'); if (t) { ev.preventDefault(); var a = t.getAttribute('data-sd'); if (a === 'vdl') fmtVac(camp, name, d); else if (a === 'close') closeEd(); return; }
+      var b = ev.target.closest('[data-vp]'); if (!b) return;
+      if (b.getAttribute('data-vp') === 'cancel') { closeEd(); return; }
+      var to = p.querySelector('.att-ed-to').value || d, err = p.querySelector('.att-ed-err'), msg = vacCheck('V', d, '');
+      if (to < d) { err.textContent = 'La fecha final no puede ser anterior al día.'; return; }
+      if (msg) { err.textContent = msg; return; }
+      Array.prototype.forEach.call(p.querySelectorAll('button'), function (x) { x.disabled = true; });
+      saveInc(camp, [name], d, to, 'V', {}).then(function () { doneVac(p, camp, name, d, to, 'V'); }).catch(function (e) {
+        err.textContent = (e && e.message) || 'No se pudo guardar.'; Array.prototype.forEach.call(p.querySelectorAll('button'), function (x) { x.disabled = false; });
+      });
+    });
+    if (cur === 'V' || cur === 'VU') { doneVac(p, camp, name, d, d, cur); p.querySelector('.att-sd-sum b').textContent = 'Vacaciones solicitadas'; }
+    else {
+      var msg0 = vacCheck('V', d, '');
+      p.innerHTML = '<div class="att-ed-h"><b>' + esc(name) + '</b><span>' + esc(dayFull(d)) + '</span></div>' +
+        '<div class="att-ed-hint ' + (msg0 ? 'bad' : 'ok') + '" style="margin-top:10px">' + (msg0 ? esc(msg0) : 'Cumple los ' + VAC_DIAS + ' días naturales de anticipación.') + '</div>' +
+        '<div class="att-ed-row"><label>Hasta <input type="date" class="att-ed-to" value="' + d + '" min="' + d + '" max="' + addDays(d, 61) + '"></label></div>' +
+        '<div class="att-ed-act"><span class="sp"></span><button type="button" class="att-btn sm" data-vp="cancel">Cancelar</button><button type="button" class="att-btn primary sm" data-vp="save"' + (msg0 ? ' disabled' : '') + '>Solicitar vacaciones</button></div>' +
+        '<div class="att-ed-err" role="alert"></div><div class="att-ed-note">Se avisa por correo a Ramsés y a Jeremy. Al guardar podrás imprimir el formato de RH.</div>';
+    }
+    document.body.appendChild(p); placeNear(p, el);
+  }
   function openEd(el) {
     closePop();
+    if (soloVac(el.closest('.att').getAttribute('data-camp'))) { openVacProp(el); return; }
     var root = el.closest('.att'), camp = root.getAttribute('data-camp'), st = state[camp], name = el.getAttribute('data-pop-n'), d = el.getAttribute('data-pop-d');
     var cur = el.getAttribute('data-ed-cur') || '', own = el.hasAttribute('data-ed-own'), sel = INC_CODES.some(function (c) { return c[0] === cur; }) ? cur : '';
     var ag = st.data && st.data.agents.filter(function (a) { return normName(a.name) === normName(name); })[0], note0 = (ag && ag.notes && ag.notes[d]) || '', gh0 = ag && ag.gh && ag.gh[d], sc = ag ? schedFor(ag.num, ag.name) : null;
@@ -15820,7 +15856,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var head = '<th class="nm">Agente</th>' + days.map(function (d, k) {
       return '<th class="' + (d === today ? 'today ' : '') + (k >= 5 ? 'we' : '') + '">' + DOW[k] + '<small>' + dNum(d) + '</small></th>';
     }).join('') + '<th>Horas</th><th class="al">Alertas</th>';
-    var EDIT_OK = canEdit(), pn0 = st.punch, byN = {}, byNm = {};
+    var EDIT_OK = canEdit(), SOLOVAC = soloVac(camp), pn0 = st.punch, byN = {}, byNm = {};
     if (EDIT_OK) hoCarga(camp);
     var HOP = EDIT_OK ? hoPanel(camp, AGS) : { btn: '', box: '' };
     if (pn0) Object.keys(pn0.recs).forEach(function (k) { var r0 = pn0.recs[k]; if (r0.num) byN[String(r0.num)] = k; byNm[normName(r0.name)] = k; });
@@ -15829,7 +15865,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       var rkA = (ag.num && byN[String(ag.num)]) || byNm[normName(ag.name)] || null, recA = rkA ? pn0.recs[rkA] : null, hTot = 0, hxP = 0, hxO = 0;
       var cells = days.map(function (d) {
         var s = ag.days[d], inRange = data.dates.indexOf(d) >= 0, label, ttl;
-        var editable = EDIT_OK && (data.derived || data.example) && inRange && s !== '?', note = (ag.notes && ag.notes[d]) || '', ghd = ag.gh && ag.gh[d];
+        var editable = (EDIT_OK || (SOLOVAC && window.__liderYo && normName(ag.name) === window.__liderYo && (!s || s === 'V' || s === 'VU'))) && (data.derived || data.example) && inRange && s !== '?', note = (ag.notes && ag.notes[d]) || '', ghd = ag.gh && ag.gh[d];
         if (s && cnts[s] != null) cnts[s]++;
         var pp = recA && d <= today ? recA.days[d] : null, oo = pp ? dayInfo(pp, d, today) : null, xmark = '';
         if (oo) {
@@ -16123,7 +16159,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     };
     if (slug === 'lider') {                                                                          // Liderazgo y administración: el personal son los Team Leaders y Supervisores de las campañas
       fetch('/api/campanas/lideres', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
-        DYNR[slug] = (j.lideres || []).map(function (p) { return { nombre: p.cn || p.dn, num: p.emp, entrada: p.ent, salida: p.sal, comida_ini: '', comida_fin: '', hist: (p.hh || []).map(function (x) { return { desde: x.desde, entrada: x.ent, salida: x.sal, comida_ini: x.ci, comida_fin: x.cf }; }) }; });
+        DYNR[slug] = (j.lideres || []).map(function (p) { if (p.yo) window.__liderYo = normName(p.cn || p.dn); return { nombre: p.cn || p.dn, num: p.emp, pat: p.pat, mat: p.mat, nom: p.nom, rol: p.rol, puesto: p.puesto || p.pos, ing: p.ing, entrada: p.ent, salida: p.sal, comida_ini: '', comida_fin: '', hist: (p.hh || []).map(function (x) { return { desde: x.desde, entrada: x.ent, salida: x.sal, comida_ini: x.ci, comida_fin: x.cf }; }) }; });
         _sch = null; go();
       }).catch(function () { DYNR[slug] = []; go(); });
       return;
@@ -18344,11 +18380,20 @@ window.__asRetFab('conekta', { nombre: 'Conekta' });
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function ymd(d) { return d ? { dd: d.slice(8, 10), mm: d.slice(5, 7), aa: d.slice(0, 4) } : { dd: '', mm: '', aa: '' }; }
   function persona(name, o) {
-    if (o && o.pers) return { p: o.pers.pat || '', m: o.pers.mat || '', n: o.pers.nom || String(name || ''), puesto: o.pers.puesto || '', tipo: '' };
+    if (o && o.pers && o.pers.pat) return { p: o.pers.pat || '', m: o.pers.mat || '', n: o.pers.nom || String(name || ''), puesto: o.pers.puesto || '', tipo: '' };
     var a = window.__retro && window.__retro.ag ? window.__retro.ag(name) : null;
     if (a && PART[a.id]) return { p: PART[a.id][0], m: PART[a.id][1], n: PART[a.id][2], puesto: a.puesto, tipo: a.tipo };
-    var t = String(name || '').trim().split(/\s+/); if (t.length >= 4) return { p: t[t.length - 2], m: t[t.length - 1], n: t.slice(0, t.length - 2).join(' '), puesto: '', tipo: '' };
-    return { p: '', m: '', n: String(name || ''), puesto: '', tipo: '' };
+    var pz = (o && o.pers && o.pers.puesto) || '', q = partes(name); if (q) return { p: q.p, m: q.m, n: q.n, puesto: pz, tipo: '' };
+    return { p: '', m: '', n: String(name || ''), puesto: pz, tipo: '' };
+  }
+  /* Los nombres del dashboard vienen como en el catálogo: apellido paterno, materno y nombres («Flores Dueñas Jose Alberto»). Partículas de apellido compuesto (De la, Del, San, Santa…) se quedan con su apellido. */
+  var PARTICULAS = { de: 1, del: 1, la: 1, las: 1, los: 1, y: 1, san: 1, santa: 1, da: 1, das: 1, do: 1, dos: 1, van: 1, von: 1 };
+  function partes(name) {
+    var t = String(name || '').trim().split(/\s+/).filter(Boolean), i = 0; if (t.length < 2) return null;
+    function ape(reserva) { var s = []; while (i < t.length - reserva - 1 && PARTICULAS[t[i].toLowerCase()]) s.push(t[i++]); s.push(t[i++]); return s.join(' '); }
+    var p = ape(1), m = '';
+    if (t.length - i >= 2) m = ape(1);
+    return { p: p, m: m, n: t.slice(i).join(' ') };
   }
   function nombreCompleto(P, raw) { return P.p ? (P.n + ' ' + P.p + ' ' + P.m).trim() : String(raw || ''); }
   function box(txt, w, cls) { return '<span class="bx ' + (cls || '') + '" style="' + (w ? 'width:' + w + 'px' : '') + '">' + esc(txt) + '</span>'; }
@@ -18396,7 +18441,7 @@ window.__asRetFab('conekta', { nombre: 'Conekta' });
     var d = f.contentWindow.document; d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(titulo) + '</title><style>@page land{size:A4 landscape;margin:12mm}@page port{size:letter portrait;margin:14mm}.pl{page:land}.pp{page:port}' + ((window.__retro && window.__retro.MN_CSS) || '') + CSS + '</style></head><body>' + body + '</body></html>'); d.close();
     setTimeout(function () { conTitulo(titulo, function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { } }); setTimeout(function () { f.remove(); }, 2000); }, 350);
   }
-  window.__formatoRH = { titulo: titulo, larga: larga, conTitulo: conTitulo, imprimirDocs: imprimirDocs, imprimir: imprimir, html: html, css: CSS, persona: persona };
+  window.__formatoRH = { partes: partes, titulo: titulo, larga: larga, conTitulo: conTitulo, imprimirDocs: imprimirDocs, imprimir: imprimir, html: html, css: CSS, persona: persona };
 })();
 </script>
 <style>

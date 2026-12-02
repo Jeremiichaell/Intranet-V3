@@ -35,8 +35,16 @@ log = logging.getLogger("checadas")
 
 
 def _solo_direccion_en_lider(request: Request) -> None:
-    if request.path_params.get("campana") == "lider" and request.session.get("perfil") != Perfil.DIRECCION.value:
-        raise HTTPException(status_code=403, detail="Liderazgo y administración solo lo ve Dirección.")
+    """«Liderazgo y administración»: Dirección lo maneja todo. El Supervisor (parche 19.0.3) solo la VE (lecturas) y pide sus propias vacaciones (POST /incidencia, que
+    revisa que sea el código V y su propio nombre). Cualquier otra escritura es solo de Dirección."""
+    if request.path_params.get("campana") != "lider":
+        return
+    perfil = request.session.get("perfil")
+    if perfil == Perfil.DIRECCION.value:
+        return
+    if perfil == Perfil.SUPERVISOR.value and (request.method == "GET" or request.url.path.endswith("/incidencia")):
+        return
+    raise HTTPException(status_code=403, detail="Liderazgo y administración solo lo maneja Dirección.")
 
 
 router = APIRouter(prefix="/api/checadas", tags=["checadas"], dependencies=[Depends(_solo_direccion_en_lider)])

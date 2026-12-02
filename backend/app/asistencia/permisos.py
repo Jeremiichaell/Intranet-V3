@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from app.guardias.agentes import _tokens
 
@@ -157,10 +157,39 @@ def _nombres_sesion(session: Dict[str, Any]) -> List[str]:
     return [n for n in nombres if n]
 
 
+def lider_propio(session: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """La persona de «Liderazgo y administración» que es quien tiene la sesión (parche 19.0.3): por correo (el de su alta) o, si no lo tiene, por nombre completo.
+    None si no se reconoce; entonces no puede pedir vacaciones desde ahí."""
+    try:
+        from app.campanas import store as campanas_store
+        gente = campanas_store.lideres()
+    except Exception:                                      # noqa: BLE001
+        return None
+    correo = str(session.get("correo") or "").strip().lower()
+    if correo:
+        for p in gente:
+            if str(p.get("mail") or "").strip().lower() == correo:
+                return p
+    nombres = _nombres_sesion(session)
+    hallados = [p for p in gente if any(_mismo_nombre(n, str(x or "")) for n in nombres for x in (p.get("dn"), p.get("cn")))]
+    return hallados[0] if len(hallados) == 1 else None
+
+
+def es_propio(session: Dict[str, Any], nombre: str) -> bool:
+    """¿Ese nombre de la lista de Liderazgo es la persona de la sesión? Se compara el nombre exacto (sin acentos ni mayúsculas) contra su registro."""
+    p = lider_propio(session)
+    if not p:
+        return False
+    n = " ".join(_tokens(nombre))
+    return bool(n) and n in {" ".join(_tokens(p.get(k))) for k in ("dn", "cn")}
+
+
 def puede_modificar(campana: str, session: Dict[str, Any]) -> bool:
     perfil = session.get("perfil")
     if perfil == "Dirección":
         return True
+    if campana == "lider":                                 # Liderazgo y administración: el supervisor la ve y solo pide sus propias vacaciones (ver routers/asistencia.py)
+        return False
     if perfil != "Supervisor":
         return False
     if not activa():

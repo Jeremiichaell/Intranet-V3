@@ -630,8 +630,10 @@ def test_lideres_una_vez_por_persona_y_solo_direccion(base):
     assert set(lis) == {"200001", "200002"}                                              # los agentes no son «Liderazgo»
     assert sorted(c["slug"] for c in lis["200001"]["campanas"]) == ["getnetonboarding", "globalpayments"] and lis["200001"]["ent"] == "09:00"
     assert lis["200001"]["mail"] == "daniel.rivera@grupocsi.com" and "conexion" in lis["200001"]
-    assert cl("sup@example.com", "Supervisor").get("/api/campanas/lideres").status_code == 403
-    assert cl().get("/api/campanas").json()["lider"] is True and cl("sup@example.com", "Supervisor").get("/api/campanas").json()["lider"] is False
+    sup = cl("sup@example.com", "Supervisor")
+    assert sup.get("/api/campanas/lideres").status_code == 200                           # 19.0.3: el supervisor la ve, pero solo lo mínimo (sin correos ni conexión)
+    assert all("mail" not in x and "conexion" not in x for x in sup.get("/api/campanas/lideres").json()["lideres"])
+    assert cl().get("/api/campanas").json()["lider"] is True and sup.get("/api/campanas").json()["lider"] is False and sup.get("/api/campanas").json()["lider_vista"] is True
 
 
 def test_asistencia_de_lideres_solo_direccion_y_con_sus_numeros(base):
@@ -642,8 +644,9 @@ def test_asistencia_de_lideres_solo_direccion_y_con_sus_numeros(base):
     assert set(mapping.nums_de("lider")) == {"200001", "200002"}
     assert "200001" not in mapping.nums_de("getnetonboarding")                           # el líder no se cuenta como agente de la campaña
     assert cl().get("/api/asistencia/lider").status_code == 200
-    assert cl("sup@example.com", "Supervisor").get("/api/asistencia/lider").status_code == 403
-    assert cl("sup@example.com", "Supervisor").get("/api/checadas/lider").status_code == 403
+    assert cl("sup@example.com", "Supervisor").get("/api/asistencia/lider").status_code == 200       # 19.0.3: la ve el supervisor (solo lectura)
+    assert cl("sup@example.com", "Supervisor").get("/api/checadas/lider").status_code == 200
+    assert cl("sup@example.com", "Supervisor").post("/api/checadas/lider/autorizar", json={}).status_code == 403
     assert cl("sup@example.com", "Supervisor").get("/api/asistencia/getnetonboarding").status_code == 200      # lo demás no cambia
 
 
@@ -673,7 +676,7 @@ def test_alta_manual_en_liderazgo_sin_campana(base):
 
 def test_alta_manual_validaciones_y_permisos(base):
     assert cl("sup@example.com", "Supervisor").post("/api/campanas/lideres/alta", json=MARIANA).status_code == 403
-    assert cl("sup@example.com", "Supervisor").get("/api/campanas/lideres").status_code == 403
+    assert cl("sup@example.com", "Supervisor").get("/api/campanas/lideres").status_code == 200       # lectura mínima (19.0.3); alta solo Dirección
     assert cl().post("/api/campanas/lideres/alta", json=dict(MARIANA, rol="agente")).status_code == 409            # los agentes van en su campaña
     assert cl().post("/api/campanas/lideres/alta", json=dict(MARIANA, mail="")).status_code == 409               # TL y supervisor necesitan correo
     assert cl().post("/api/campanas/lideres/alta", json=dict(MARIANA, emp="12")).status_code == 409

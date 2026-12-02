@@ -10,6 +10,8 @@ from sqlalchemy.exc import IntegrityError
 from app.auxiliares import store
 from app.bitacora import overlay
 from app.data import pipeline as p
+from tests.test_campanas import base  # noqa: F401  (fixture con la base de campañas)
+from tests.test_guardia import entorno  # noqa: F401
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HEAD = ['Fecha de Recepción', 'Folio de Ticket (Conekta)', 'Estatus del Ticket', 'Fecha de Cierre', 'Hora de Cierre', 'Fecha Fin',
@@ -88,3 +90,62 @@ def test_baja_se_registra_por_persona_y_se_quita():
     assert dos.status_code in (400, 422)                                   # la baja es individual
     q = c.post("/api/asistencia/conekta/incidencia", json={"agentes": ["Ana Pérez"], "desde": "2026-10-26", "hasta": "2026-10-28", "codigo": None})
     assert q.status_code == 200
+
+
+# ---------------------------------------------------------------- Liderazgo y administración visible para el supervisor
+def test_supervisor_ve_liderazgo_y_solo_pide_sus_propias_vacaciones(base, monkeypatch):
+    from app.asistencia import store as astore
+    monkeypatch.setattr(astore, "VAC_ANTICIPACION_DIAS", 14)
+    from tests.test_campanas import FILAS, cl, crear
+    assert crear().status_code == 200                                      # Daniel Rivera (supervisor) y Laura Salas (TL) entran a Liderazgo
+    daniel = cl("daniel.rivera@grupocsi.com", "Supervisor")
+    lis = daniel.get("/api/campanas/lideres").json()["lideres"]
+    assert {x["emp"] for x in lis} == {"200001", "200002"}
+    assert [x["emp"] for x in lis if x["yo"]] == ["200001"]                # sabe cuál es él; no se entregan correos
+    assert all("mail" not in x for x in lis)
+    futuro = (dt.date.today() + dt.timedelta(days=20)).isoformat()
+    url = "/api/asistencia/lider/incidencia"
+    ok = daniel.post(url, json={"agentes": ["Rivera Molina Daniel"], "desde": futuro, "hasta": futuro, "codigo": "V"})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["dataset"]["agents"][0]["days"][futuro] == "V"
+    # a otra persona, o con otro código, o varias personas: no
+    assert daniel.post(url, json={"agentes": ["Salas Vega Laura"], "desde": futuro, "codigo": "V"}).status_code == 403
+    assert daniel.post(url, json={"agentes": ["Rivera Molina Daniel"], "desde": futuro, "codigo": "D"}).status_code == 403
+    assert daniel.post(url, json={"agentes": ["Rivera Molina Daniel"], "desde": futuro, "codigo": None}).status_code == 403
+    assert daniel.post(url, json={"agentes": ["Rivera Molina Daniel", "Salas Vega Laura"], "desde": futuro, "codigo": "V"}).status_code == 403
+    # los 14 días de anticipación se exigen igual
+    pronto = (dt.date.today() + dt.timedelta(days=3)).isoformat()
+    assert daniel.post(url, json={"agentes": ["Rivera Molina Daniel"], "desde": pronto, "codigo": "V"}).status_code == 400
+    # nada más de Liderazgo: ni cargas ni histórico
+    assert daniel.post("/api/asistencia/lider/export", json={}).status_code == 403
+    assert daniel.delete("/api/asistencia/lider").status_code == 403
+    # un supervisor que no es de Liderazgo no puede pedir por nadie
+    otro = cl("otro.sup@example.com", "Supervisor")
+    assert otro.post(url, json={"agentes": ["Rivera Molina Daniel"], "desde": futuro, "codigo": "V"}).status_code == 403
+    # Dirección sigue pudiendo todo
+    assert cl().post(url, json={"agentes": ["Salas Vega Laura"], "desde": pronto, "codigo": "D"}).status_code == 200
+
+
+def test_formato_rh_reparte_paterno_materno_y_nombres():
+    """Corre la función `partes` del dashboard con Node (si no está instalado, se omite)."""
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node no está instalado")
+    html = open(os.path.join(RAIZ, "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    i = html.index("var PARTICULAS")
+    j = html.index("window.__formatoRH = {", i)
+    trozo = html[i:j]
+    trozo = trozo[:trozo.rindex("}")] if False else trozo
+    js = trozo + """
+const casos = {"Flores Dueñas Jose Alberto": ["Flores", "Dueñas", "Jose Alberto"], "Gonzalez Lopez Gabriela": ["Gonzalez", "Lopez", "Gabriela"],
+  "Santa Rosa Castro David": ["Santa Rosa", "Castro", "David"], "De la Cruz Pérez Ana María": ["De la Cruz", "Pérez", "Ana María"], "Soto Ana": ["Soto", "", "Ana"]};
+const out = {}; for (const k in casos) { const q = partes(k); out[k] = [q.p, q.m, q.n]; }
+console.log(JSON.stringify([out, casos]));
+"""
+    r = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    import json
+    out, casos = json.loads(r.stdout)
+    assert out == casos

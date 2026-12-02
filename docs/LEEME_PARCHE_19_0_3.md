@@ -29,11 +29,21 @@ cierra con `resize` si cambia el ancho. Mover la página de fondo sigue cerránd
 ## 3c · Asistencia: nueva incidencia «Baja» (ya no está en el proyecto)
 En «Cambiar incidencia» aparece **Baja (ya no está en el proyecto)** (código `BAJA`). Se registra por persona, con la fecha de inicio y «Hasta» (al elegirla se pone el máximo, 61 días; se puede acortar).
 Es decisión del supervisor (las checadas no la cambian), no cuenta como falta, asistencia ni capacidad; sale gris con «BAJA» en la semana, en la leyenda, en el Excel de asistencia y en el correo de aviso.
-Archivos: `dashboard.html`, `app/asistencia/{store,registro,export,parser}.py`, `app/notify/asistencia.py`, `app/routers/asistencia.py`. No hay cambios en la base: el código se guarda en el mismo archivo de incidencias.
+Archivos: `dashboard.html`, `app/asistencia/{store,registro,export,parser}.py`, `app/notify/asistencia.py`, `app/routers/{asistencia,checadas,campanas}.py`, `app/asistencia/permisos.py`, `tests/test_campanas.py`. No hay cambios en la base: el código se guarda en el mismo archivo de incidencias.
+
+## 3d · Liderazgo y administración visible para los Supervisores
+- El Supervisor ve «Liderazgo y administración» (en Áreas) **solo con la pestaña Asistencia**. KPIs, Equipo, Headcount y En vivo siguen siendo de Dirección.
+- Ve a todo el equipo, pero **solo puede dar clic en sus propios días** (cada quien se reconoce por su correo de alta en Liderazgo, o por su nombre completo si no tiene correo). Ahí aparece **Solicitar vacaciones** (con «Hasta»); se exigen los 14 días naturales de anticipación, se avisa por correo igual que siempre y, al guardar, sale el icono para **imprimir el formato de RH**. Si ya hay vacaciones ese día, el clic abre el mismo cuadro con el icono de imprimir.
+- No puede cambiar incidencias (ni las suyas ni las de nadie), ni cargar archivos, ni descargar el histórico. El servidor lo exige: en `/api/asistencia/lider/incidencia` solo acepta código **V**, una sola persona y que sea la de la sesión; Dirección no cambia.
+- `GET /api/campanas/lideres` al Supervisor le entrega solo lo mínimo (nombre, apellidos, número, horario y cuál es él): sin correos, retros ni conexión.
+- Si alguien no aparece como suyo en Liderazgo (sin correo ni nombre que coincida), no ve celdas para solicitar: hay que darle de alta su correo en Liderazgo.
+
+## 3e · Formato de RH: apellido paterno, materno y nombres
+El formato imprimía todo el nombre en «Nombre(s)». Ahora se reparte: apellido paterno, materno y nombres. Para Liderazgo se usan los apellidos capturados en su alta; donde no existan (por ejemplo, la hoja Agentes de Conekta), se reparten del nombre tal como lo trae el dashboard (paterno, materno, nombres), cuidando apellidos compuestos con De, De la, Del, San, Santa… Con un solo apellido (dos palabras) queda paterno y nombres. La firma sigue saliendo con el nombre completo («nombres, paterno, materno»). La revisión final del nombre sigue siendo a mano si es un caso raro.
 
 ## Archivos
 Nuevos: `10_aux_evento_estados.sql` (raíz del zip), `tests/test_parche_19_0_3.py`.
-Modificados: `app/bitacora/overlay.py`, `app/auxiliares/store.py`, `app/asistencia/{store,registro,export,parser}.py`, `app/notify/asistencia.py`, `app/routers/asistencia.py`.
+Modificados: `app/bitacora/overlay.py`, `app/auxiliares/store.py`, `app/asistencia/{store,registro,export,parser}.py`, `app/notify/asistencia.py`, `app/routers/{asistencia,checadas,campanas}.py`, `app/asistencia/permisos.py`, `tests/test_campanas.py`.
 Repetidos del 19.0.2: `app/routers/dashboard.py`, `app/frontend/{dashboard,auxiliares}.html`, `app/access/profiles.py`, `app/auxiliares/limites.py`, `app/data/{pendientes_export,pipeline}.py`, `tests/{test_auxiliares_desayuno,test_parche_19_0_2}.py`.
 
 ## Cómo probar
