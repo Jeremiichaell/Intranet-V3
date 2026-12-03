@@ -5549,7 +5549,7 @@
             <div class="alv-card">
               <h3 style="margin-bottom:12px">Detalle por agente</h3>
               <table><thead><tr><th>Agente</th><th data-r="th-ent">Entrada</th><th>En línea</th><th>Total auxiliares</th><th style="text-align:right">% en línea</th></tr></thead><tbody data-r="det"></tbody></table>
-              <div class="help"><b>Cómo leerlo:</b> «En línea» es el tiempo disponible para atender. Cada auxiliar tiene su columna (solo aparecen los que se usaron en el periodo) y «Total auxiliares» suma todo el tiempo fuera de línea. Las horas que se pagan siguen saliendo de la entrada y la salida (checador o registro); los auxiliares solo explican en qué se fue el tiempo.</div>
+              <div class="help"><b>Cómo leerlo:</b> «En línea» es el tiempo disponible para atender. El «% en línea» no cuenta la comida ni el desayuno (son tiempo de derecho del agente) y lleva color: verde de 90 % en adelante, amarillo de 85 a 89 %, rojo por debajo de 85 %. Cada auxiliar tiene su columna (solo aparecen los que se usaron en el periodo) y «Total auxiliares» suma todo el tiempo fuera de línea. Las horas que se pagan siguen saliendo de la entrada y la salida (checador o registro); los auxiliares solo explican en qué se fue el tiempo.</div>
             </div>
           </div>
         </div>
@@ -16353,6 +16353,8 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
   function totS(segs){var t={};ST.forEach(function(s){t[s.id]=0});segs.forEach(function(sg){t[sg.s]+=dur(sg)});return t}
   function tot(a){return totS(a.segs)}
   function totAll(t){var s=0;for(var i=0;i<NS;i++)s+=t[ST[i].id];return s}
+  /* Base del «% en línea» (3-dic-2026, Jeremy): la comida y el desayuno son tiempo de derecho del agente, no cuentan contra su disponibilidad */
+  function totBase(t){return totAll(t)-t.com-t.des}
   var ini=function(n){return n.split(' ').filter(Boolean).slice(0,2).map(function(x){return x[0]}).join('').toUpperCase()};
   function tlHtml(segs,from,to){var h='';segs.forEach(function(sg){var e=sg.b==null?NOW():sg.b;h+='<i style="width:'+((e-sg.a)/(to-from)*100)+'%;background:'+S[sg.s].c+'" data-tip="'+S[sg.s].n+' · '+clk(sg.a)+'–'+(sg.b==null?'ahora':clk(sg.b))+'"></i>'});return h}
 
@@ -16441,7 +16443,7 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
   function pctColor(on,all){if(all<PC_MIN)return '';var v=Math.round(on/all*100);return ' style="font-weight:700;color:'+(v>=90?'var(--status-good)':v>=85?'var(--status-warning-ink)':'var(--status-critical)')+'"'}
   function pintaResumen(){
     var R=range(),D=rangeData(R),n=NOW();
-    var all=0,on=0;D.forEach(function(d){all+=totAll(d.t);on+=d.t.on});var aux=all-on,jorn=D.reduce(function(s,d){return s+d.dias},0);
+    var all=0,on=0,base=0;D.forEach(function(d){all+=totAll(d.t);on+=d.t.on;base+=totBase(d.t)});var aux=all-on,jorn=D.reduce(function(s,d){return s+d.dias},0);
     var ex=excesos(R),nEx=ex.reduce(function(s,e){return s+e.n},0);
     /* titulos y etiquetas */
     var live=R.live;
@@ -16453,9 +16455,9 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
     var kp;
     if(R.kind==='day'&&live){var enL=AG.filter(function(a){return estOf(a)==='on'}).length,conect=AG.filter(function(a){return !!cur(a)}).length,sinE=AG.filter(function(a){return !a.segs.length&&!(a.ing&&a.ing>TODAY())}).length;
       var av=[];AG.forEach(function(a){alertas(a).forEach(function(x){av.push({a:a,x:x})})});var nBad=av.filter(function(v){return v.x.k==='bad'}).length;
-      kp=[['Disponibilidad del equipo',pctTxt(on,all),'En línea sobre el tiempo transcurrido'],['En línea ahora',enL+'<small> de '+conect+'</small>',conect+' conectados'+(sinE?' · '+sinE+' sin entrar':'')],
+      kp=[['Disponibilidad del equipo',pctTxt(on,base),'En línea, sin contar comida ni desayuno'],['En línea ahora',enL+'<small> de '+conect+'</small>',conect+' conectados'+(sinE?' · '+sinE+' sin entrar':'')],
         ['Tiempo en auxiliares',hm(aux),all?Math.round(aux/all*100)+' % del tiempo del equipo':'—'],['Avisos activos',String(av.length),av.length?(nBad?nBad+' requieren atención':'Solo de consulta'):'Todo en orden']]}
-    else{kp=[[R.kind==='month'?'Disponibilidad del mes':'Disponibilidad del día',pctTxt(on,all),'En línea sobre el tiempo registrado'],
+    else{kp=[[R.kind==='month'?'Disponibilidad del mes':'Disponibilidad del día',pctTxt(on,base),'En línea, sin contar comida ni desayuno'],
         [R.kind==='month'?'Jornadas registradas':'Agentes con jornada',R.kind==='month'?String(jorn):jorn+'<small> de '+AG.length+'</small>',R.kind==='month'?'Promedio de '+(R.isos.length?(jorn/R.isos.length).toFixed(1):'0')+' agentes por día':(AG.length-jorn)+' sin jornada'],
         ['Tiempo en auxiliares',hm(aux),all?Math.round(aux/all*100)+' % del tiempo registrado':'—'],
         [R.kind==='month'?'Excesos del mes':'Excesos del día',String(nEx),nEx?'Comida, personal o problemas técnicos':'Todo dentro de lo esperado']]}
@@ -16473,7 +16475,7 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
     }else{
       q('[data-r=t-pulse]').textContent='Disponibilidad por día';q('[data-r=s-pulse]').textContent='Porcentaje de tiempo en línea de todo el equipo, cada día laborable';
       var nd=R.isos.length,xx2=function(k){return nd>1?L+k/(nd-1)*(W-L-R2):(L+W-R2)/2},y2=function(v){return Tp+(1-v/100)*(H-Tp-B)};
-      R.isos.forEach(function(iso,k){var a2=0,o2=0,c2=0;AG.forEach(function(a,i){var sg=dayFor(i,iso);if(!sg.length)return;c2++;var x=totS(sg);a2+=totAll(x);o2+=x.on});if(a2)pts.push({t:k,v:Math.round(o2/a2*100),l:longDay(iso).replace(/ de \d+$/,''),sub:c2+' agentes con jornada',x:xx2(k)})});
+      R.isos.forEach(function(iso,k){var a2=0,o2=0,c2=0;AG.forEach(function(a,i){var sg=dayFor(i,iso);if(!sg.length)return;c2++;var x=totS(sg);a2+=totBase(x);o2+=x.on});if(a2)pts.push({t:k,v:Math.round(o2/a2*100),l:longDay(iso).replace(/ de \d+$/,''),sub:c2+' agentes con jornada',x:xx2(k)})});
       svg=chart(pts,y2,W,H,L,R2,Tp,B,function(){var s='';R.isos.forEach(function(iso,k){if(nd>16&&k%2)return;s+='<text x="'+xx2(k)+'" y="'+(H-6)+'" text-anchor="middle" class="ax">'+(+iso.slice(8))+'</text>'});return s});
     }
     PULSE={pts:pts,W:W,H:H,y:R.kind==='day'?y:y2};
@@ -16483,7 +16485,7 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
     var lst=ST.slice(1,NS).filter(function(s){return tm[s.id]>0}).sort(function(a,b){return tm[b.id]-tm[a.id]}),mx=lst.length?tm[lst[0].id]:1;
     setH(q('[data-r=split]'),lst.length?lst.map(function(s){var pc=all?Math.round(tm[s.id]/all*100):0;return '<div class="rw" data-tip="'+s.n+' · '+hm(tm[s.id])+' · '+pc+' % del tiempo registrado"><span class="rn"><i class="d" style="background:'+s.c+'"></i>'+s.n+'</span><span class="rb"><i style="width:'+(tm[s.id]/mx*100)+'%;background:'+s.c+'"></i></span><span class="rv">'+hm(tm[s.id])+'<em>'+pc+' %</em></span></div>'}).join(''):'<p class="muted">Aún no hay auxiliares.</p>');
     /* disponibilidad por agente */
-    var rk=D.map(function(d){var al=totAll(d.t);return {a:d.a,al:al,v:al>=PC_MIN?Math.round(d.t.on/al*100):null,t:d.t}}),ok=rk.filter(function(r){return r.v!=null}).sort(function(a,b){return b.v-a.v}),pend=rk.filter(function(r){return r.v==null}),tv=all>=PC_MIN?Math.round(on/all*100):null;
+    var rk=D.map(function(d){var al=totBase(d.t);return {a:d.a,al:al,v:al>=PC_MIN?Math.round(d.t.on/al*100):null,t:d.t}}),ok=rk.filter(function(r){return r.v!=null}).sort(function(a,b){return b.v-a.v}),pend=rk.filter(function(r){return r.v==null}),tv=base>=PC_MIN?Math.round(on/base*100):null;
     setH(q('[data-r=rank]'),ok.map(function(r){return '<div class="rw" data-tip="'+r.a.n+' · En línea '+hm(r.t.on)+' de '+hm(r.al)+'"><span class="rn"><span class="av sm">'+ini(r.a.n)+'</span>'+r.a.n.split(' ').slice(0,2).join(' ')+'</span><span class="rb"><i style="width:'+r.v+'%;background:var(--on)"></i>'+(tv!=null?'<u style="left:'+tv+'%"></u>':'')+'</span><span class="rv">'+r.v+' %</span></div>'}).join('')+
       (tv!=null?'<div class="rl"><u></u>Promedio del equipo '+tv+' %</div>':'')+(pend.length?'<p class="muted fnote">'+pend.map(function(r){return r.a.n.split(' ')[0]+(R.live&&!r.a.segs.length?' (aún no entra)':r.al?' (menos de 1 h de datos)':' (sin jornada)')}).join(', ')+'.</p>':''));
     /* atencion / excesos */
@@ -16503,10 +16505,10 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
     var th=q('[data-r=det]').parentNode.tHead;
     th.innerHTML='<tr><th>Agente</th><th data-r="th-ent">'+(R.kind==='month'?'Días':'Entrada')+'</th><th>En línea</th>'+AUXC.map(function(s){return '<th>'+s.n+'</th>'}).join('')+'<th>Total auxiliares</th><th style="text-align:right">% en línea</th></tr>';
     var T={on:0,aux:0};AUXC.forEach(function(s){T[s.id]=0});
-    var body=D.slice().sort(function(x,y){return turnoOrd(x.a,y.a)}).map(function(d){var t=d.t,al=totAll(t),ax=al-t.on;T.on+=t.on;T.aux+=ax;AUXC.forEach(function(s){T[s.id]+=t[s.id]});
+    var body=D.slice().sort(function(x,y){return turnoOrd(x.a,y.a)}).map(function(d){var t=d.t,al=totBase(t),ax=totAll(t)-t.on;T.on+=t.on;T.aux+=ax;AUXC.forEach(function(s){T[s.id]+=t[s.id]});
       var ent=R.kind==='month'?(d.dias?String(d.dias):'—'):(d.segs.length?clk(d.segs[0].a):'—');
-      return '<tr><td><div class="nmc"><span class="av">'+ini(d.a.n)+'</span><b>'+d.a.n+'</b></div></td><td class="tm">'+ent+'</td><td class="tm">'+(al?hm(t.on):'—')+'</td>'+AUXC.map(function(s){return '<td class="tm">'+(t[s.id]?hm(t[s.id]):'—')+'</td>'}).join('')+'<td class="tm"><b>'+(ax?hm(ax):'—')+'</b></td><td class="tm" style="text-align:right"><span'+pctColor(t.on,al)+'>'+pctTxt(t.on,al)+'</span></td></tr>'}).join('');
-    var A=T.on+T.aux;
+      return '<tr><td><div class="nmc"><span class="av">'+ini(d.a.n)+'</span><b>'+d.a.n+'</b></div></td><td class="tm">'+ent+'</td><td class="tm">'+(totAll(t)?hm(t.on):'—')+'</td>'+AUXC.map(function(s){return '<td class="tm">'+(t[s.id]?hm(t[s.id]):'—')+'</td>'}).join('')+'<td class="tm"><b>'+(ax?hm(ax):'—')+'</b></td><td class="tm" style="text-align:right"><span'+pctColor(t.on,al)+'>'+pctTxt(t.on,al)+'</span></td></tr>'}).join('');
+    var A=0;D.forEach(function(d){A+=totBase(d.t)});
     setH(q('[data-r=det]'),body+'<tr class="tot"><td>Equipo</td><td></td><td class="tm">'+hm(T.on)+'</td>'+AUXC.map(function(s){return '<td class="tm">'+hm(T[s.id])+'</td>'}).join('')+'<td class="tm">'+hm(T.aux)+'</td><td style="text-align:right"><span'+pctColor(T.on,A)+'>'+(A?Math.round(T.on/A*100):0)+' %</span></td></tr>');
   }
   function chart(pts,y,W,H,L,R2,Tp,B,xlabels){
