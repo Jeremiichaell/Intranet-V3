@@ -5548,8 +5548,8 @@
             </div>
             <div class="alv-card">
               <h3 style="margin-bottom:12px">Detalle por agente</h3>
-              <table><thead><tr><th>Agente</th><th data-r="th-ent">Entrada</th><th>En línea</th><th>Comida</th><th>Personal</th><th>Otros</th><th>Distribución</th><th style="text-align:right">% en línea</th></tr></thead><tbody data-r="det"></tbody></table>
-              <div class="help"><b>Cómo leerlo:</b> «En línea» es el tiempo disponible para atender. «Otros» suma retro supervisor, capacitación, reunión, RH y problemas técnicos. Las horas que se pagan siguen saliendo de la entrada y la salida (checador o registro); los auxiliares solo explican en qué se fue el tiempo.</div>
+              <table><thead><tr><th>Agente</th><th data-r="th-ent">Entrada</th><th>En línea</th><th>Total auxiliares</th><th style="text-align:right">% en línea</th></tr></thead><tbody data-r="det"></tbody></table>
+              <div class="help"><b>Cómo leerlo:</b> «En línea» es el tiempo disponible para atender. Cada auxiliar tiene su columna (solo aparecen los que se usaron en el periodo) y «Total auxiliares» suma todo el tiempo fuera de línea. Las horas que se pagan siguen saliendo de la entrada y la salida (checador o registro); los auxiliares solo explican en qué se fue el tiempo.</div>
             </div>
           </div>
         </div>
@@ -16496,13 +16496,16 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
         return '<div class="at"><span class="av sm">'+ini(e.a.n)+'</span><span class="an"><b>'+e.a.n+'</b><small>'+e.n+(e.n===1?' exceso':' excesos')+'</small></span><span class="alert">'+p.join(' · ')+'</span></div>'}).join(''):'<p class="muted">Sin excesos: todo dentro de lo esperado.</p>')}
     /* detalle */
     q('[data-r=th-ent]').textContent=R.kind==='month'?'Días':'Entrada';
-    var T={on:0,com:0,per:0,otr:0};
-    var body=D.slice().sort(function(x,y){return turnoOrd(x.a,y.a)}).map(function(d){var t=d.t,al=totAll(t),otr=t.ret+t.cap+t.reu+t.rh+t.tec;T.on+=t.on;T.com+=t.com;T.per+=t.per;T.otr+=otr;
-      var bar=al?ST.slice(0,NS).map(function(x){return t[x.id]?'<i style="width:'+(t[x.id]/al*100)+'%;background:'+x.c+'" data-tip="'+x.n+' · '+hm(t[x.id])+'"></i>':''}).join(''):'';
+    /* Detalle (3-dic-2026, Jeremy): sin barras; una columna por cada auxiliar que el equipo usó en el periodo y el total de tiempo en auxiliares */
+    var AUXC=ST.slice(1,NS).filter(function(s){return D.some(function(d){return d.t[s.id]>0})});
+    var th=q('[data-r=det]').parentNode.tHead;
+    th.innerHTML='<tr><th>Agente</th><th data-r="th-ent">'+(R.kind==='month'?'Días':'Entrada')+'</th><th>En línea</th>'+AUXC.map(function(s){return '<th>'+s.n+'</th>'}).join('')+'<th>Total auxiliares</th><th style="text-align:right">% en línea</th></tr>';
+    var T={on:0,aux:0};AUXC.forEach(function(s){T[s.id]=0});
+    var body=D.slice().sort(function(x,y){return turnoOrd(x.a,y.a)}).map(function(d){var t=d.t,al=totAll(t),ax=al-t.on;T.on+=t.on;T.aux+=ax;AUXC.forEach(function(s){T[s.id]+=t[s.id]});
       var ent=R.kind==='month'?(d.dias?String(d.dias):'—'):(d.segs.length?clk(d.segs[0].a):'—');
-      return '<tr><td><div class="nmc"><span class="av">'+ini(d.a.n)+'</span><b>'+d.a.n+'</b></div></td><td class="tm">'+ent+'</td><td class="tm">'+(al?hm(t.on):'—')+'</td><td class="tm">'+(t.com?hm(t.com):'—')+'</td><td class="tm">'+(t.per?hm(t.per):'—')+'</td><td class="tm">'+(otr?hm(otr):'—')+'</td><td><div class="mini" style="width:150px">'+bar+'</div></td><td class="tm" style="text-align:right">'+pctTxt(t.on,al)+'</td></tr>'}).join('');
-    var A=T.on+T.com+T.per+T.otr;
-    setH(q('[data-r=det]'),body+'<tr class="tot"><td>Equipo</td><td></td><td class="tm">'+hm(T.on)+'</td><td class="tm">'+hm(T.com)+'</td><td class="tm">'+hm(T.per)+'</td><td class="tm">'+hm(T.otr)+'</td><td></td><td style="text-align:right">'+(A?Math.round(T.on/A*100):0)+' %</td></tr>');
+      return '<tr><td><div class="nmc"><span class="av">'+ini(d.a.n)+'</span><b>'+d.a.n+'</b></div></td><td class="tm">'+ent+'</td><td class="tm">'+(al?hm(t.on):'—')+'</td>'+AUXC.map(function(s){return '<td class="tm">'+(t[s.id]?hm(t[s.id]):'—')+'</td>'}).join('')+'<td class="tm"><b>'+(ax?hm(ax):'—')+'</b></td><td class="tm" style="text-align:right">'+pctTxt(t.on,al)+'</td></tr>'}).join('');
+    var A=T.on+T.aux;
+    setH(q('[data-r=det]'),body+'<tr class="tot"><td>Equipo</td><td></td><td class="tm">'+hm(T.on)+'</td>'+AUXC.map(function(s){return '<td class="tm">'+hm(T[s.id])+'</td>'}).join('')+'<td class="tm">'+hm(T.aux)+'</td><td style="text-align:right">'+(A?Math.round(T.on/A*100):0)+' %</td></tr>');
   }
   function chart(pts,y,W,H,L,R2,Tp,B,xlabels){
     var svg='<svg viewBox="0 0 '+W+' '+H+'" class="pl" role="img" aria-label="Disponibilidad del equipo">';
