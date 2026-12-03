@@ -16437,6 +16437,8 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
   var PULSE={};
   function stateAt(segs,t){for(var i=0;i<segs.length;i++){var g=segs[i];if(g.a<=t&&(g.b==null?t<=NOW()+.01:t<g.b))return g.s}return null}
   function pctTxt(on,all){return all>=PC_MIN?Math.round(on/all*100)+' %':'—'}
+  /* Semáforo de «% en línea» (3-dic-2026, Jeremy): 90 % o más verde, de 85 a menos de 90 amarillo, menos de 85 rojo; se juzga el número que se ve (redondeado) */
+  function pctColor(on,all){if(all<PC_MIN)return '';var v=Math.round(on/all*100);return ' style="font-weight:700;color:'+(v>=90?'var(--status-good)':v>=85?'var(--status-warning-ink)':'var(--status-critical)')+'"'}
   function pintaResumen(){
     var R=range(),D=rangeData(R),n=NOW();
     var all=0,on=0;D.forEach(function(d){all+=totAll(d.t);on+=d.t.on});var aux=all-on,jorn=D.reduce(function(s,d){return s+d.dias},0);
@@ -16503,9 +16505,9 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
     var T={on:0,aux:0};AUXC.forEach(function(s){T[s.id]=0});
     var body=D.slice().sort(function(x,y){return turnoOrd(x.a,y.a)}).map(function(d){var t=d.t,al=totAll(t),ax=al-t.on;T.on+=t.on;T.aux+=ax;AUXC.forEach(function(s){T[s.id]+=t[s.id]});
       var ent=R.kind==='month'?(d.dias?String(d.dias):'—'):(d.segs.length?clk(d.segs[0].a):'—');
-      return '<tr><td><div class="nmc"><span class="av">'+ini(d.a.n)+'</span><b>'+d.a.n+'</b></div></td><td class="tm">'+ent+'</td><td class="tm">'+(al?hm(t.on):'—')+'</td>'+AUXC.map(function(s){return '<td class="tm">'+(t[s.id]?hm(t[s.id]):'—')+'</td>'}).join('')+'<td class="tm"><b>'+(ax?hm(ax):'—')+'</b></td><td class="tm" style="text-align:right">'+pctTxt(t.on,al)+'</td></tr>'}).join('');
+      return '<tr><td><div class="nmc"><span class="av">'+ini(d.a.n)+'</span><b>'+d.a.n+'</b></div></td><td class="tm">'+ent+'</td><td class="tm">'+(al?hm(t.on):'—')+'</td>'+AUXC.map(function(s){return '<td class="tm">'+(t[s.id]?hm(t[s.id]):'—')+'</td>'}).join('')+'<td class="tm"><b>'+(ax?hm(ax):'—')+'</b></td><td class="tm" style="text-align:right"><span'+pctColor(t.on,al)+'>'+pctTxt(t.on,al)+'</span></td></tr>'}).join('');
     var A=T.on+T.aux;
-    setH(q('[data-r=det]'),body+'<tr class="tot"><td>Equipo</td><td></td><td class="tm">'+hm(T.on)+'</td>'+AUXC.map(function(s){return '<td class="tm">'+hm(T[s.id])+'</td>'}).join('')+'<td class="tm">'+hm(T.aux)+'</td><td style="text-align:right">'+(A?Math.round(T.on/A*100):0)+' %</td></tr>');
+    setH(q('[data-r=det]'),body+'<tr class="tot"><td>Equipo</td><td></td><td class="tm">'+hm(T.on)+'</td>'+AUXC.map(function(s){return '<td class="tm">'+hm(T[s.id])+'</td>'}).join('')+'<td class="tm">'+hm(T.aux)+'</td><td style="text-align:right"><span'+pctColor(T.on,A)+'>'+(A?Math.round(T.on/A*100):0)+' %</span></td></tr>');
   }
   function chart(pts,y,W,H,L,R2,Tp,B,xlabels){
     var svg='<svg viewBox="0 0 '+W+' '+H+'" class="pl" role="img" aria-label="Disponibilidad del equipo">';
