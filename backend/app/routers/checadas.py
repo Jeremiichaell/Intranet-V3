@@ -16,7 +16,7 @@ import copy
 import datetime as dt
 import logging
 import re
-from typing import Any, Dict, List
+from typing import Optional, Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -115,12 +115,47 @@ def _con_guardias(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dic
             rec["gen"] = 1
         if r["corregida"]:
             rec["gcor"] = 1
+        if rec.get("gd"):                                           # parche 19.0.5: si ese día también hay checadas del biométrico, se conservan los dos bloques (presencial y remoto)
+            _mezcla_presencial_remoto(rec, _bio_del_dia(cache, num, r["fecha"]))
         days.setdefault(num, {})[r["fecha"]] = rec
     for (num, fecha), rec in gp.items():
         days.setdefault(num, {})[fecha] = rec                   # guardia presencial: sale del checador (la marca el supervisor con GP)
     for (num, fecha), rec in ck.items():
         days.setdefault(num, {})[fecha] = rec                   # fin de semana en Site: sale del checador, sin que nadie tenga que marcarlo
     return cache
+
+
+def _bio_del_dia(cache: Dict[str, Any], num: str, fecha: str) -> Optional[tuple]:
+    """(entrada, salida) en minutos de la parte PRESENCIAL de ese día según el biométrico, o None si no checó. La salida es None si solo hay una checada."""
+    try:
+        if dt.date.fromisoformat(fecha).weekday() >= 5:
+            p = (((cache.get("finde") or {}).get(fecha) or {}).get("p") or {}).get(num) or []
+            if not p:
+                return None
+            return p[0], (p[-1] if len(p) > 1 and p[-1] - p[0] >= 5 else None)
+    except ValueError:
+        return None
+    x = ((cache.get("days") or {}).get(num) or {}).get(fecha) or {}
+    if x.get("e") is None or x.get("g"):
+        return None
+    return x["e"], x.get("s")
+
+
+def _mezcla_presencial_remoto(rec: Dict[str, Any], bio: Optional[tuple]) -> None:
+    """Día con dos tramos: presencial (checador) y remoto (registro de Auxiliares). Guarda cada bloque en `pres` y `rem` ({e, s, m} en minutos); el día va de la
+    primera entrada a la última salida, y sus minutos son la suma de los dos bloques (el hueco entre uno y otro no cuenta)."""
+    if not bio or rec.get("e") is None:
+        return
+    be, bs = bio
+    if not ((bs is not None and bs <= rec["e"]) or (rec.get("s") is not None and rec["s"] <= be)):
+        return                                                      # los horarios se traslapan: es el mismo turno (el registro Home sustituye al checador, como siempre)
+    pm = (bs - be) if (bs is not None and bs > be) else 0
+    hm = (rec["s"] - rec["e"]) if (rec.get("s") is not None and rec["s"] > rec["e"]) else 0
+    rec["pres"] = {"e": be, "s": bs, "m": pm}
+    rec["rem"] = {"e": rec["e"], "s": rec.get("s"), "m": hm}
+    rec["e"] = min(be, rec["e"])
+    rec["s"] = None if (rec.get("s") is None or bs is None) else max(rec["s"], bs)          # la última checada sin salida: el día sigue abierto
+    rec["j"] = pm + hm
 
 
 def _dias_home_app(camp: str, desde: str) -> set:

@@ -90,3 +90,57 @@ def test_cargar_tickets_al_dash_se_rechaza_salvo_que_se_regrese_la_capa(monkeypa
     with pytest.raises(HTTPException) as e:
         rb._validar(c, None)
     assert e.value.status_code == 410
+
+
+# ---------------------------------------------------------------- día con tramo presencial y tramo remoto
+def test_mezcla_presencial_y_remoto_suma_los_dos_bloques():
+    from app.routers import checadas as ch
+    rec = {"e": 20 * 60, "s": 22 * 60, "j": 120, "gd": 1}                     # Home 20:00–22:00
+    cache = {"days": {"88514": {"2026-12-02": {"e": 9 * 60, "s": 18 * 60}}}}   # checador 09:00–18:00 (un miércoles)
+    ch._mezcla_presencial_remoto(rec, ch._bio_del_dia(cache, "88514", "2026-12-02"))
+    assert rec["pres"] == {"e": 540, "s": 1080, "m": 540} and rec["rem"] == {"e": 1200, "s": 1320, "m": 120}
+    assert rec["e"] == 540 and rec["s"] == 1320 and rec["j"] == 660            # 9 h + 2 h; las 2 h entre uno y otro no cuentan
+
+
+def test_sin_checador_el_dia_home_queda_como_siempre():
+    from app.routers import checadas as ch
+    rec = {"e": 540, "s": 1080, "j": 540, "gd": 1}
+    ch._mezcla_presencial_remoto(rec, ch._bio_del_dia({"days": {}}, "88514", "2026-12-02"))
+    assert "pres" not in rec and rec["j"] == 540
+
+
+def test_fin_de_semana_toma_el_bloque_presencial_de_las_checadas_crudas():
+    from app.routers import checadas as ch
+    cache = {"finde": {"2026-12-05": {"p": {"88514": [600, 605, 840]}}}}
+    assert ch._bio_del_dia(cache, "88514", "2026-12-05") == (600, 840)
+    assert ch._bio_del_dia({"finde": {"2026-12-05": {"p": {"88514": [600]}}}}, "88514", "2026-12-05") == (600, None)
+
+
+def test_el_agente_cambia_de_site_a_home_en_el_mismo_dia_y_no_al_reves_con_la_sesion_viva(reloj, monkeypatch):
+    import datetime as dt
+    import pytest
+    from app.auxiliares import store
+    monkeypatch.setenv("AUXILIARES_SITE_EXIGE_CHECADA", "0")
+    t0 = store.ahora()
+    store.iniciar("conekta", "70001", "Ana", "ofi", t0)
+    store.latido("70001", t0 + dt.timedelta(minutes=1))
+    t1 = t0 + dt.timedelta(minutes=2)
+    store.iniciar("conekta", "70001", "Ana", "home", t1)                         # sale de la oficina y se conecta en casa: se permite
+    d = store.dia_de("70001", store.hoy(t1), t1)
+    assert d["mod"] == "home" and d["estado"] == "on"
+    assert [x["s"] for x in d["segs"]] == ["on", "on"]                             # el tramo de Site quedó cerrado y empezó el de Home
+    with pytest.raises(store.Conflicto):                                           # con Home vivo no entra a Site sin finalizarlo
+        store.iniciar("conekta", "70001", "Ana", "ofi", t1 + dt.timedelta(seconds=30))
+    store.iniciar("conekta", "70002", "Luis", "home", t0)                          # Home que se corta (sin latidos) y después va a la oficina
+    store.iniciar("conekta", "70002", "Luis", "ofi", t0 + dt.timedelta(hours=3))
+    assert store.dia_de("70002", store.hoy(t0), t0 + dt.timedelta(hours=3))["mod"] == "ofi"
+
+
+def test_si_los_horarios_se_traslapan_el_home_sustituye_al_checador():
+    from app.routers import checadas as ch
+    rec = {"e": 540, "s": 1080, "j": 540, "gd": 1}
+    ch._mezcla_presencial_remoto(rec, (605, 1140))
+    assert "pres" not in rec and rec["j"] == 540
+    rec2 = {"e": 540, "s": 700, "j": 160, "gd": 1}                              # Home 09:00–11:40 y después checa en la oficina 13:00 (aún sin salida)
+    ch._mezcla_presencial_remoto(rec2, (780, None))
+    assert rec2["pres"] == {"e": 780, "s": None, "m": 0} and rec2["rem"]["m"] == 160 and rec2["s"] is None

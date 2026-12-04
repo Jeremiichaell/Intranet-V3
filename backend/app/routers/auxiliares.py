@@ -256,9 +256,6 @@ def iniciar(body: IniciarIn, request: Request):
         if body.modo == "ofi" and not ya and programado and store.checada(c["num"], hoy_s) is None:
             raise HTTPException(status_code=409, detail="Tu supervisor programó Home office para hoy. Entra como Home office: te pediremos tu foto y tu ubicación.")
     if body.modo == "home" and _evidencia_inicio(now):
-        previo = store.dia_de(c["num"], store.hoy(now), now)["mod"]
-        if previo and previo != "home":
-            raise HTTPException(status_code=409, detail="Hoy ya iniciaste en Site. Para cambiarlo avisa a tu supervisor.")
         r = _registro_hoy(c["num"])
         if r is None:
             f, mime, la, lo, pr = _evid(body, "iniciar en Home office")

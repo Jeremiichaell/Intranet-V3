@@ -14660,6 +14660,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     p.site = (p.ent != null && p.sal != null && p.sal > p.ent) ? p.sal - p.ent : null;
     p.meal = (p.sc != null && p.rc != null && p.rc > p.sc) ? p.rc - p.sc : null;
     p.bad = p.ent != null && p.sal != null && p.sal <= p.ent;
+    if (p.pres && p.rem && p.site != null) p.site = (p.pres.m || 0) + (p.rem.m || 0);      /* 19.0.5: día con tramo presencial y tramo remoto: cuentan los dos bloques, no el hueco entre ellos */
     return p;
   }
   function cleanNum(v) { if (v == null) return ''; var s = String(v).trim(); return s.replace(/\.0+$/, ''); }
@@ -15005,7 +15006,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       var rec = recs['n:' + ag.num] = { num: ag.num, name: ag.nombre, days: {} };
       Object.keys(ag.dias || {}).forEach(function (d) {
         var x = ag.dias[d];
-        rec.days[d] = finalizeDay({ ent: x.e, sal: x.s, off: true, x: x.x || 0, xs: x.xs || 'rh', r: x.r || 0, sa: x.sa || 0, inc: x.i || [], aut: x.aut || null, aut_old: !!x.aut_old, g: !!x.g, gj: !!x.gj, gd: !!x.gd, gp: !!x.gp, gret: x.gret || null, gpa: x.gpa || null, gev: x.gev || null, gdv: !!x.gdv, gsa: !!x.gsa, gest: !!x.gest, gen: !!x.gen, gcor: !!x.gcor });
+        rec.days[d] = finalizeDay({ ent: x.e, sal: x.s, off: true, x: x.x || 0, xs: x.xs || 'rh', r: x.r || 0, sa: x.sa || 0, inc: x.i || [], aut: x.aut || null, aut_old: !!x.aut_old, g: !!x.g, gj: !!x.gj, gd: !!x.gd, gp: !!x.gp, gret: x.gret || null, gpa: x.gpa || null, gev: x.gev || null, gdv: !!x.gdv, gsa: !!x.gsa, gest: !!x.gest, gen: !!x.gen, gcor: !!x.gcor, pres: x.pres || null, rem: x.rem || null });
         if (x.xs === 'dash') dashX = true;
       });
       var hp = hoy[ag.num];                                 // /asistencia no evalúa el día en curso: se usan las checadas de hoy
@@ -15435,7 +15436,10 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var sal = p.sal != null ? clk(p.sal) + (p.sa ? ' · anticipada ' + p.sa + ' min' : '') : (p.ent != null ? (d >= today ? (p.g ? 'en guardia' : 'en turno') : 'sin salida') : '—');
     var exTxt = o.ex ? '<span class="att-fi-st ' + (a === 'ok' ? 'o' : a === 'no' ? 'n' : 'p') + '">+' + hm(o.ex) + ' h · ' + (a === 'ok' ? 'autorizada' : a === 'no' ? 'rechazada' : 'por autorizar') + '</span>' : (p.gj ? 'parte de su jornada (no es extra)' : '');
     var cod = code ? (man === 'R' ? 'R' : man ? 'A' : code) : '';
-    var rows = row('Horario', sch ? esc(schedRange(sch)) + (sch.ci != null ? ' · comida ' + clk(sch.ci) + '–' + clk(sch.cf) : '') : '') + row('Entrada', esc(ent)) + row('Registrada por', p.ent != null ? (p.g && !p.gp ? 'Plataforma (Auxiliares)' : 'Checador (biométrico)') : '') +
+    function blk(b) { return b ? clk(b.e) + ' – ' + (b.s != null ? clk(b.s) : 'sin salida') + (b.m ? ' · <b>' + hm(b.m) + ' h</b>' : '') : ''; }
+    var rows = row('Horario', sch ? esc(schedRange(sch)) + (sch.ci != null ? ' · comida ' + clk(sch.ci) + '–' + clk(sch.cf) : '') : '') +
+      (p.pres && p.rem ? row('Presencial (checador)', blk(p.pres)) + row('Remoto (Home office)', blk(p.rem)) : '') +
+      row('Entrada', esc(ent)) + row('Registrada por', p.ent != null ? (p.pres && p.rem ? 'Checador (biométrico) y Plataforma (Auxiliares)' : p.g && !p.gp ? 'Plataforma (Auxiliares)' : 'Checador (biométrico)') : '') +
       row('Comida', p.sc != null && p.rc != null ? clk(p.sc) + '–' + clk(p.rc) + ' (' + (p.rc - p.sc) + ' min)' : '') + row('Salida', esc(sal)) + sdFichaRow(rec.name, d) +
       row('Horas laboradas', o.lab != null ? '<b>' + hm(o.lab) + ' h</b> <small>(' + hm(o.site) + ' en sitio − 1 h de comida)</small>' : '') +
       row('Extra', exTxt) + '@@ACT@@' + row('Faltan', o.short ? hm(o.short) + ' h' : '') +

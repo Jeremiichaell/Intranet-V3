@@ -218,15 +218,19 @@ def iniciar(campana: str, num: str, nombre: str, modo: str, now: Optional[dt.dat
     if modo == "ofi" and exige_checada(num) and checada(num, hoy(now)) is None:
         raise Conflicto("Todavía no vemos tu checada de hoy en el biométrico. Si ya checaste, espera un par de minutos y vuelve a intentar.")
     with contextlib.closing(sesion()) as s:
+        ab = _abierto(s, num)
+        if ab is not None and ab.fecha == hoy(now) and ab.modo != modo:
+            # parche 19.0.5: el mismo día puede haber dos tramos, uno presencial y otro remoto (salió de la oficina y se conecta en casa por la tarde, o al revés).
+            if ab.modo == "home" and (now - ab.latido).total_seconds() <= _tope_hueco(ab.estado):
+                raise Conflicto("Tu sesión de Home office sigue abierta: finalízala antes de entrar a Site.")
+            _cierra(ab, ab.latido, "corte")                                 # el tramo anterior termina en su último latido
+            s.flush()
         ev = _repara(s, num, now)
         if ev:
             if ev.modo != modo:
                 raise Conflicto("Hoy ya iniciaste en " + ("Home office" if ev.modo == "home" else "Site") + ". Para cambiarlo avisa a tu supervisor.")
             ev.latido = now
         else:
-            previo = s.execute(select(Evento.modo).where(Evento.num == num, Evento.fecha == hoy(now)).order_by(Evento.id.desc())).scalars().first()
-            if previo and previo != modo:
-                raise Conflicto("Hoy ya iniciaste en " + ("Home office" if previo == "home" else "Site") + ". Para cambiarlo avisa a tu supervisor.")
             s.add(Evento(campana=campana, num=num, nombre=nombre, fecha=hoy(now), estado="on", modo=modo, ini=now, latido=now))
         s.commit()
     return dia_de(num, hoy(now), now)

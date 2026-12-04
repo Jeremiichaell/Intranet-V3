@@ -10,14 +10,21 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
   - Para regresar todo como estaba (capa y botón de carga): `BITACORA_TICKETS_DE_LA_BITACORA=0` y reiniciar.
 - Después de instalar, Pendientes debe coincidir con «En Espera» de la bitácora que lee el servidor (con la de hoy: 199). Ojo: el servidor lee la copia de **SharePoint**; si esa es una versión vieja, la cifra será la de esa versión.
 
+## 4 · Un mismo día presencial y remoto (y al revés)
+- **Auxiliares:** quien trabajó en Site y se va (por ejemplo a las 18:00) puede conectarse después en **Home office** el mismo día (con foto y ubicación como siempre). El tramo de Site se cierra en su último latido. La inversa también: quien trabajó en Home y se corta (se fue la luz) puede entrar después a **Site** con su checada. Con una sesión de Home todavía abierta no se entra a Site: primero se finaliza.
+- **Tabla de Asistencia:** al abrir el día de esa persona aparecen dos renglones, **Presencial (checador)** y **Remoto (Home office)**, cada uno con hora de entrada, hora de salida y horas. El día va de la primera entrada a la última salida y las horas son la **suma de los dos bloques** (el hueco entre uno y otro no cuenta; la comida de 1 h se resta una vez, como siempre).
+- Si el horario del checador y el del registro Home se traslapan se trata como antes (el registro Home sustituye al checador), así no se duplican horas.
+- Un solo registro Home por día: si trabaja Home, luego Site y quiere volver a Home ese mismo día, esa tercera conexión no se registra.
+
 ## Cómo probar
 1. `pytest tests/`: debe pasar todo (en desarrollo: 665 pasan, 10 se omiten).
 2. Programar una guardia en casa (G) para un sábado a un agente que no tenga Home programado: ese día entra como Home office sin error.
 3. Pendientes de Conekta = «En Espera» de la bitácora.
-4. Entrar como supervisor, Liderazgo y administración, tocar un día pasado propio y pedir la corrección. Entrar como Dirección: aparece en avisos; aprobarla deja el día en Asistencia.
+4. Agente con checada de 09:00 a 18:00 que a las 20:00 se conecta en Home: en Auxiliares lo deja entrar; en la tabla de Asistencia su día muestra los dos bloques con sus horas.
+5. Entrar como supervisor, Liderazgo y administración, tocar un día pasado propio y pedir la corrección. Entrar como Dirección: aparece en avisos; aprobarla deja el día en Asistencia.
 
 ## Marcha atrás
-Reponer `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py` y `app/frontend/dashboard.html` del 19.0.4. Las solicitudes ya guardadas (`lider.correcciones.json`) las ignora el 19.0.4.
+Reponer `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py` y `app/frontend/dashboard.html` del 19.0.4. Las solicitudes ya guardadas (`lider.correcciones.json`) las ignora el 19.0.4.
 
 ## Archivos
-Modificados: `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/frontend/dashboard.html`. Nuevo: `tests/test_parche_19_0_5.py`; cambia `tests/conftest.py`.
+Modificados: `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/frontend/dashboard.html`. Nuevo: `tests/test_parche_19_0_5.py`; cambia `tests/conftest.py`.
