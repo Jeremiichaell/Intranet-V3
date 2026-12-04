@@ -68,3 +68,14 @@ def test_supervisor_pide_correccion_y_direccion_la_resuelve(base):
     assert ag["days"][d] == "AM"
     est = {x["id"]: x for x in daniel.get("/api/supervisor/correcciones").json()["items"]}
     assert est[cid]["estado"] == "aprobada"
+
+
+def test_los_tickets_son_los_de_la_bitacora_y_la_capa_se_puede_regresar(monkeypatch):
+    from app.bitacora import overlay, store
+    monkeypatch.setattr(overlay.db, "activo", lambda: True)
+    fila = {"clave": "1", "datos": {"folio": "1", "est": "Resuelto"}}
+    monkeypatch.setattr(store, "vigentes_por_clave", lambda m, *a, **k: {"1": fila} if m == "tickets" else {})
+    monkeypatch.delenv("BITACORA_TICKETS_DE_LA_BITACORA", raising=False)
+    assert overlay.capa()["tickets"] == {}                                  # por omisión: lo cargado al dash ya no pisa a la bitácora
+    monkeypatch.setenv("BITACORA_TICKETS_DE_LA_BITACORA", "0")
+    assert overlay.capa()["tickets"] == {"1": fila["datos"]}                # =0 regresa la capa tal como estaba

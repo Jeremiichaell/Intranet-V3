@@ -14,6 +14,7 @@ recalcula period_data con la copia de la bitácora que guarda el cron (ver cron/
 
 Todo es opcional: sin BITACORA_DB_URL no hay capa y el pipeline se comporta exactamente como antes.
 """
+import os
 import copy
 import datetime as dt
 import re
@@ -121,6 +122,8 @@ def capa() -> Dict[str, Dict[str, Dict[str, Any]]]:
     out = {}
     for m in ("kpis", "tickets", "calidad", "altas"):
         out[m] = {k: v["datos"] for k, v in store.vigentes_por_clave(m).items()}
+    if os.environ.get("BITACORA_TICKETS_DE_LA_BITACORA", "1") != "0":
+        out["tickets"] = {}                                                   # parche 19.0.5: los tickets (y por tanto los pendientes) son los de la bitácora; lo cargado al dash ya no los pisa. Nada se borra: =0 lo regresa
     try:                                                                      # las altas del dashboard con lo editado y las bajas de Equipo encima (parche 18.11)
         from app.campanas import conekta
         out["altas"] = conekta.aplicar_altas(out["altas"])
