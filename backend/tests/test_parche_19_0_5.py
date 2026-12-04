@@ -79,3 +79,14 @@ def test_los_tickets_son_los_de_la_bitacora_y_la_capa_se_puede_regresar(monkeypa
     assert overlay.capa()["tickets"] == {}                                  # por omisión: lo cargado al dash ya no pisa a la bitácora
     monkeypatch.setenv("BITACORA_TICKETS_DE_LA_BITACORA", "0")
     assert overlay.capa()["tickets"] == {"1": fila["datos"]}                # =0 regresa la capa tal como estaba
+
+
+def test_cargar_tickets_al_dash_se_rechaza_salvo_que_se_regrese_la_capa(monkeypatch):
+    from fastapi import HTTPException
+    from app.routers import bitacora as rb
+    import pytest
+    c = type("C", (), {"modulo": "tickets", "filas": []})()
+    monkeypatch.delenv("BITACORA_TICKETS_DE_LA_BITACORA", raising=False)
+    with pytest.raises(HTTPException) as e:
+        rb._validar(c, None)
+    assert e.value.status_code == 410

@@ -16924,7 +16924,7 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
       cols:[C('fecha','Fecha','fecha',{req:1,ej:'2026-11-03'}),C('emp','No. de Empleado','emp',{req:1,ej:'99917'}),C('nom','Nombre del Agente (auto)','nom',{ej:'Garcia Mendez Jorge Armando'}),C('tipo','Tipo de Agente (auto)','auto'),C('tk','ID de Ticket','int',{req:1,ej:'481500'}),
         SN('c1','Solución'),SN('c2','Proceso / Cumplimiento'),SN('c3','Personalización'),SN('c4','Ortografía y Redacción'),SN('c5','Tipificación del Ticket'),SN('c6','Cierre y Experiencia del Cliente'),C('punt','Puntaje Ponderado (%) (auto)','auto'),C('ev','No. de Empleado del Evaluador','ev',{req:1,ej:'88514'}),C('evn','Nombre del Evaluador (auto)','auto'),C('notas','Notas','texto',{ej:''})]},
     calidad:{n:'Calidad Interna',parts:['calex','caltc'],xlsx:'Calidad_Interna_Plantilla.xlsx'}};
-  var SECS={kpis:['kpis'],calidad:['calidad'],produccion:['tickets']};
+  var SECS={kpis:['kpis'],calidad:['calidad']};      /* 19.0.5: los tickets de Conekta salen solo de la bitácora; ya no se cargan al dash */
 
   function muestra(){return []}
   function muestraMulti(){return {}}

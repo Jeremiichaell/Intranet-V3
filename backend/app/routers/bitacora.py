@@ -275,6 +275,8 @@ def _validar(c: Carga, ctx: validar.Contexto):
     if c.modulo == "kpis":
         return validar.validar_kpis(c.filas, ctx)
     if c.modulo == "tickets":
+        if os.environ.get("BITACORA_TICKETS_DE_LA_BITACORA", "1") != "0":                    # parche 19.0.5
+            raise HTTPException(410, "Los tickets de Conekta salen de la bitácora (Tickets Diarios); ya no se cargan al dashboard.")
         return validar.validar_tickets(c.filas, ctx)
     if c.modulo in ("calex", "caltc"):
         return validar.validar_calidad(c.filas, c.modulo, ctx)
