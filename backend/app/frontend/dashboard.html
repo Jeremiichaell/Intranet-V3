@@ -15067,6 +15067,9 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
      esa alerta ya incluye lo del mes, así que cuando sale no se repite la del mes.
      Baja procedente (30-oct-2026): la 4.ª falta sin justificar dentro de una ventana de 30 días (primera y cuarta a 29 días o menos); se muestra mientras esa 4.ª falta esté en los últimos 30 días.
      Con 3, la alerta dice hasta qué día una falta más ya es baja (la más antigua + 29 días). */
+  /* Conteo desde noviembre 2026 (4-dic-2026, Jeremy): los meses anteriores tienen errores; solo noviembre en adelante es confiable. Ni el aviso de baja procedente, ni las faltas
+     o retardos del mes/semana, ni las retros cuentan nada anterior a esta fecha (tampoco como contexto de los 30 días). */
+  window.ATT_CONTEO_DESDE = window.ATT_CONTEO_DESDE || '2026-11-01';
   function difDias(a, b) { return Math.round((iso2d(a) - iso2d(b)) / 86400000); }
   /* Regla de baja (30-oct-2026, Jeremy; art. 47 fr. X LFT): más de 3 faltas sin justificar (F + FI) en 30 días. Ventana móvil: 4 faltas cuya primera y última
      distan 29 días o menos. Devuelve la fecha de la 4.ª falta de la última ventana así (o ''). FJ no cuenta. */
@@ -15079,7 +15082,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var wkEnd = days[6] < today ? days[6] : today, mo = wkEnd.slice(0, 7), w = { ret: 0, fal: 0 }, m = { ret: 0, fal: 0 }, d30 = 0, from30 = addDays(wkEnd, -29), fal = [];
     Object.keys(ag.days).forEach(function (d) {
       var s = ag.days[d], isRet = s === 'R', isFal = s === 'F' || s === 'FI';
-      if (!isRet && !isFal || d > wkEnd) return;
+      if (!isRet && !isFal || d > wkEnd || d < window.ATT_CONTEO_DESDE) return;
       if (isFal) { fal.push(d); if (d >= from30) d30++; }
       if (d.slice(0, 7) === mo) { if (isRet) m.ret++; else m.fal++; }
       if (days.indexOf(d) >= 0) { if (isRet) w.ret++; else w.fal++; }
@@ -18074,8 +18077,8 @@ window.__asRetFab = function (CAMP, CFG) {
     var Rr = [], F = [];
     Object.keys(ag.days).sort().forEach(function (d) {
       var c = ag.days[d];
-      if (c === 'R' && d <= today) Rr.push({ d: d, ent: A.entry(CAMP, ag, d), man: !!(ag.man && ag.man[d]) });
-      if ((c === 'FI' || c === 'F') && d < today) F.push({ d: d, rev: !!(ag.rev && ag.rev[d]) });      // el día de hoy aún se puede corregir: no genera retro
+      if (c === 'R' && d <= today && d >= (window.ATT_CONTEO_DESDE || '2026-11-01')) Rr.push({ d: d, ent: A.entry(CAMP, ag, d), man: !!(ag.man && ag.man[d]) });
+      if ((c === 'FI' || c === 'F') && d < today && d >= (window.ATT_CONTEO_DESDE || '2026-11-01')) F.push({ d: d, rev: !!(ag.rev && ag.rev[d]) });      // el día de hoy aún se puede corregir: no genera retro
     });
     return { R: Rr, F: F };
   }
