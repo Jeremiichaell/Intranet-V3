@@ -139,12 +139,12 @@ def avisos(request: Request):
     from app.notify import asistencia as nasis
     dir_ = _perfil(s) == Perfil.DIRECCION
     out = []
-    for camp in _campanas_visibles(s):
-        pend = [vacaciones._publico(x) for x in vacaciones.pendientes(camp)]
-        for x, y in zip(pend, vacaciones.pendientes(camp)):                  # 18.28: cuántos días le quedan a quien pide (el supervisor decide con eso a la vista)
+    for camp in _campanas_visibles(s) + (["lider"] if dir_ else []):                                      # 19.0.5: Dirección responde también las correcciones que piden los supervisores (Liderazgo)
+        pend = [vacaciones._publico(x) for x in vacaciones.pendientes(camp)] if camp != "lider" else []
+        for x, y in zip(pend, vacaciones.pendientes(camp) if camp != "lider" else []):                  # 18.28: cuántos días le quedan a quien pide (el supervisor decide con eso a la vista)
             sd = saldos.saldo(camp, y["num"], y["nombre"])
             x["saldo"] = {"disponibles": sd["disponibles"], "pide": saldos.habiles(y["desde"], y["hasta"]), "total": sd["total"]} if sd else None
-        rec = [vacaciones._publico(x) for x in vacaciones.recientes(camp)] if dir_ else []
+        rec = [vacaciones._publico(x) for x in vacaciones.recientes(camp)] if dir_ and camp != "lider" else []
         cpend = [correcciones._publico(x) for x in correcciones.pendientes(camp)]                         # 19.0.3: revisiones de incidencias que piden los agentes
         crec = [correcciones._publico(x) for x in correcciones.recientes(camp)] if dir_ else []
         if pend or rec or cpend or crec:
@@ -153,6 +153,8 @@ def avisos(request: Request):
 
 
 def _resolver(camp: str, session: dict) -> None:
+    if camp == "lider" and _perfil(session) == Perfil.DIRECCION:                                          # 19.0.5: las correcciones de los supervisores las resuelve Dirección
+        return
     if camp == "lider" or camp not in {c for c in _campanas_visibles(session)}:
         raise HTTPException(status_code=403, detail="Solo el supervisor de esta campaña (o Dirección) puede resolver sus solicitudes.")
 
@@ -269,6 +271,46 @@ async def pedir_correccion(body: CorreccionIn, request: Request, background: Bac
 @router.post("/api/agente/correcciones/{id_}/cancelar")
 async def cancelar_correccion(id_: str, request: Request):
     a = _agente(request)
+    try:
+        await asyncio.to_thread(correcciones.cancelar, a["camp"], id_, a["num"])
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    return _mias_cor(a)
+
+
+# 19.0.5: el supervisor pide la corrección de SUS incidencias (Liderazgo y administración); las resuelve Dirección
+def _sup_propio(request: Request) -> Dict[str, Any]:
+    s = _require_session(request)
+    if _perfil(s) != Perfil.SUPERVISOR:
+        raise HTTPException(status_code=403, detail="Solo el supervisor pide la corrección de sus propias incidencias.")
+    p = permisos.lider_propio(s)
+    if not p or not p.get("emp"):
+        raise HTTPException(status_code=403, detail="No te reconozco en Liderazgo y administración. Pide que revisen tu alta.")
+    return {"num": str(p["emp"]), "camp": "lider", "nombre": p.get("cn") or p.get("dn") or ""}
+
+
+@router.get("/api/supervisor/correcciones")
+def mis_correcciones_sup(request: Request):
+    return _mias_cor(_sup_propio(request))
+
+
+@router.post("/api/supervisor/correcciones")
+async def pedir_correccion_sup(body: CorreccionIn, request: Request, background: BackgroundTasks):
+    a = _sup_propio(request)
+    try:
+        it = await asyncio.to_thread(correcciones.solicitar, a["camp"], a["num"], a["nombre"], body.fecha, body.pedido, body.motivo)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    log.info("correcciones lider: solicitud %s de %s (%s)", it["id"], a["nombre"], it["fecha"])
+    background.add_task(ncor.notify, "solicitada", it, a["nombre"])
+    return _mias_cor(a)
+
+
+@router.post("/api/supervisor/correcciones/{id_}/cancelar")
+async def cancelar_correccion_sup(id_: str, request: Request):
+    a = _sup_propio(request)
     try:
         await asyncio.to_thread(correcciones.cancelar, a["camp"], id_, a["num"])
     except LookupError as e:

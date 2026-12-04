@@ -35,6 +35,8 @@ def _dashboard_url() -> str:
 
 def _camp_nombre(slug: str) -> str:
     """Nombre de la campaña como se ve en el dash (Conekta, Getnet Onboarding, Ingersoll Rand Leads…); si no se encuentra, el identificador con mayúscula."""
+    if slug == "lider":
+        return "Liderazgo y administración"
     try:
         from app.campanas import store as cstore
         n = (cstore.definidas().get(slug) or {}).get("nombre")

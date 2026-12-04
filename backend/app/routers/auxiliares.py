@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field
 
 from app.access.profiles import Perfil
 from app.asistencia import home as home_prog
+from app.asistencia import store as astore
 from app.auxiliares import limites, roster, store, tickets
 from app.campanas import store as campanas_store
 from app.checadas import store as cstore
@@ -135,7 +136,8 @@ def _home_prog(num: str, camp: str, hoy: str) -> Dict[str, Any]:
     """Home office programado por el supervisor (parche 18.28): si la regla está activa, si hoy lo tiene programado y los próximos días programados."""
     try:
         act = home_prog.activo()
-        return {"activa": act, "hoy": bool(act and home_prog.programado(camp, num, hoy)), "proximos": home_prog.proximos(camp, num, 7, dt.date.fromisoformat(hoy)) if act else []}
+        return {"activa": act, "hoy": bool(act and _programado_hoy(camp, num, hoy)),
+                "proximos": sorted(set(home_prog.proximos(camp, num, 7, dt.date.fromisoformat(hoy)) + _guardia_casa(camp, num, hoy, 7))) if act else []}
     except Exception:                                                         # noqa: BLE001  (la pantalla nunca debe caerse por esto)
         log.exception("auxiliares: Home office programado de %s", num)
         return {"activa": False, "hoy": False, "proximos": []}
@@ -218,6 +220,27 @@ def _acc(fn, *a, **k):
         raise HTTPException(status_code=409, detail=str(e))
 
 
+def _guardia_casa(camp: str, num: str, desde: str, dias: int = 0) -> list:
+    """Fechas (de `desde` a `desde`+`dias`) en que la cuadrícula de Asistencia le marca guardia en casa («G»). Una guardia programada cuenta como Home office
+    programado: quien tiene guardia en casa no necesita además que el supervisor le programe el Home office. «GP» (presencial) no cuenta: esa es de oficina."""
+    try:
+        from app.guardias.vigilancia import _num_de
+        fin = (dt.date.fromisoformat(desde) + dt.timedelta(days=dias)).isoformat()
+        out = []
+        for a in (astore.load(camp) or {}).get("agents", []):
+            fs = [f for f, cod in (a.get("days") or {}).items() if cod == "G" and desde <= f <= fin]
+            if fs and _num_de(a.get("name", ""), a.get("num", "")) == num:
+                out += fs
+        return sorted(set(out))
+    except Exception:                                                         # noqa: BLE001  (nunca debe tumbar el inicio ni la pantalla)
+        log.exception("auxiliares: guardia en casa de %s", num)
+        return []
+
+
+def _programado_hoy(camp: str, num: str, hoy: str) -> bool:
+    return home_prog.programado(camp, num, hoy) or bool(_guardia_casa(camp, num, hoy))
+
+
 @router.post("/api/auxiliares/iniciar")
 def iniciar(body: IniciarIn, request: Request):
     c = _agente_vigente(request)
@@ -227,7 +250,7 @@ def iniciar(body: IniciarIn, request: Request):
     if home_prog.activo() and body.modo in ("home", "ofi"):
         hoy_s = store.hoy(now)
         ya = store.dia_de(c["num"], hoy_s, now)["mod"]
-        programado = home_prog.programado(camp, c["num"], hoy_s)
+        programado = _programado_hoy(camp, c["num"], hoy_s)
         if body.modo == "home" and not ya and not programado and _registro_hoy(c["num"]) is None:
             raise HTTPException(status_code=409, detail="Hoy no tienes Home office programado. Tu supervisor debe programarlo; mientras tanto checa en el biométrico de la oficina y entra como Site.")
         if body.modo == "ofi" and not ya and programado and store.checada(c["num"], hoy_s) is None:

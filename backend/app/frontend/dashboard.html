@@ -15483,8 +15483,44 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     p.style.left = x + 'px'; p.style.top = y + 'px';
   }
   /* Solicitud de vacaciones del propio supervisor (Liderazgo y administración): sin elegir incidencia ni tocar a nadie más; 14 días de anticipación y el formato de RH para imprimir. */
+  /* 19.0.5: el supervisor pide que Dirección corrija una incidencia de SU récord (retardo → asistencia, falta → justificada…). No cambia nada por sí mismo. */
+  var COR_OPC = [['AM', 'Me corresponde asistencia'], ['FJ', 'Falta justificada'], ['INCG', 'Incapacidad'], ['D', 'Descanso'], ['REV', 'Solo que lo revisen']];
+  function openCorProp(el) {
+    var name = el.getAttribute('data-pop-n'), d = el.getAttribute('data-pop-d'), cur = el.getAttribute('data-ed-cur') || '';
+    var ahora = cur ? (ST[cur] || cur) : 'Sin registro';
+    var p = document.createElement('div'); p.className = 'att-ed liquid-glass liquid-glass-concepts'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Pedir corrección de una incidencia'); p._src = el;
+    p.innerHTML = '<div class="att-ed-h"><b>' + esc(name) + '</b><span>' + esc(dayFull(d)) + '</span></div><div class="att-ed-now">Ahora: ' + esc(ahora) + '</div>' +
+      '<div class="att-ed-hint" data-cr="est" style="margin-top:10px">Revisando si ya pediste la corrección de este día…</div>' +
+      '<div data-cr="form"><select class="att-ed-sel" aria-label="Lo que te corresponde">' + COR_OPC.filter(function (c) { return c[0] !== cur; }).map(function (c) { return '<option value="' + c[0] + '">' + c[1] + '</option>'; }).join('') + '</select>' +
+      '<input type="text" class="att-ed-mot" maxlength="300" placeholder="Cuenta qué pasó (obligatorio)" aria-label="Motivo de la corrección"></div>' +
+      '<div class="att-ed-act"><span class="sp"></span><button type="button" class="att-btn sm" data-cr="cancel">Cerrar</button><button type="button" class="att-btn primary sm" data-cr="send">Pedir corrección</button></div>' +
+      '<div class="att-ed-err" role="alert"></div><div class="att-ed-note">Dirección la revisa y la responde. Se avisa por correo a Ramsés y a Jeremy.</div>';
+    var est = p.querySelector('[data-cr="est"]'), form = p.querySelector('[data-cr="form"]'), send = p.querySelector('[data-cr="send"]'), err = p.querySelector('.att-ed-err');
+    function pinta(j) {
+      var it = ((j && j.items) || []).filter(function (x) { return x.fecha === d; }).sort(function (a, b) { return a.creada < b.creada ? 1 : -1; })[0];
+      if (it && it.estado === 'pendiente') { est.className = 'att-ed-hint ok'; est.textContent = 'Ya pediste la corrección de este día (' + it.pedido_texto + '). Dirección aún no responde.'; form.hidden = true; send.style.display = 'none'; }
+      else if (it && it.estado !== 'cancelada') { est.className = 'att-ed-hint ' + (it.estado === 'rechazada' ? 'bad' : 'ok'); est.textContent = it.estado === 'rechazada' ? 'Rechazada' + (it.nota ? ': ' + it.nota : '.') + ' Puedes pedirla otra vez.' : 'Aprobada: ya quedó como «' + (it.final_texto || it.pedido_texto) + '».'; form.hidden = it.estado !== 'rechazada'; send.style.display = it.estado !== 'rechazada' ? 'none' : ''; }
+      else { est.hidden = true; }
+    }
+    fetch('/api/supervisor/correcciones', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; }).then(pinta).catch(function () { est.hidden = true; });
+    p.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var b = ev.target.closest('[data-cr]'); if (!b) return;
+      var a = b.getAttribute('data-cr');
+      if (a === 'cancel') { closeEd(); return; }
+      if (a !== 'send') return;
+      var mo = p.querySelector('.att-ed-mot').value.trim(); if (mo.length < 5) { err.textContent = 'Cuenta qué pasó (unas palabras).'; return; }
+      send.disabled = true; err.textContent = '';
+      fetch('/api/supervisor/correcciones', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ fecha: d, pedido: p.querySelector('.att-ed-sel').value, motivo: mo }) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'No se pudo enviar.'); return j; }); })
+        .then(function (j) { est.hidden = false; pinta(j); mailToast('<b>Corrección solicitada</b><span>Dirección la revisará.</span>', 4000); })
+        .catch(function (e) { err.textContent = e.message || 'No se pudo enviar.'; send.disabled = false; });
+    });
+    document.body.appendChild(p); placeNear(p, el);
+  }
   function openVacProp(el) {
     var camp = el.closest('.att').getAttribute('data-camp'), name = el.getAttribute('data-pop-n'), d = el.getAttribute('data-pop-d'), cur = el.getAttribute('data-ed-cur') || '';
+    if (d <= todayIso() && cur !== 'V' && cur !== 'VU') { openCorProp(el); return; }
     var p = document.createElement('div'); p.className = 'att-ed liquid-glass liquid-glass-concepts'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Solicitar vacaciones'); p._src = el;
     p.addEventListener('click', function (ev) {
       ev.stopPropagation();
@@ -15869,7 +15905,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       var rkA = (ag.num && byN[String(ag.num)]) || byNm[normName(ag.name)] || null, recA = rkA ? pn0.recs[rkA] : null, hTot = 0, hxP = 0, hxO = 0;
       var cells = days.map(function (d) {
         var s = ag.days[d], inRange = data.dates.indexOf(d) >= 0, label, ttl;
-        var editable = (EDIT_OK || (SOLOVAC && window.__liderYo && normName(ag.name) === window.__liderYo && (!s || s === 'V' || s === 'VU'))) && (data.derived || data.example) && inRange && s !== '?', note = (ag.notes && ag.notes[d]) || '', ghd = ag.gh && ag.gh[d];
+        var editable = (EDIT_OK || (SOLOVAC && window.__liderYo && normName(ag.name) === window.__liderYo && (!s || s === 'V' || s === 'VU' || d <= today))) && (data.derived || data.example) && inRange && s !== '?', note = (ag.notes && ag.notes[d]) || '', ghd = ag.gh && ag.gh[d];
         if (s && cnts[s] != null) cnts[s]++;
         var pp = recA && d <= today ? recA.days[d] : null, oo = pp ? dayInfo(pp, d, today) : null, xmark = '';
         if (oo) {
