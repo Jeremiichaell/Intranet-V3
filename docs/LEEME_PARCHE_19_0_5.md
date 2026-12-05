@@ -16,6 +16,11 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 - Si el horario del checador y el del registro Home se traslapan se trata como antes (el registro Home sustituye al checador), así no se duplican horas.
 - Un solo registro Home por día: si trabaja Home, luego Site y quiere volver a Home ese mismo día, esa tercera conexión no se registra.
 
+## 5 · El motor de alertas de Asistencia vive desde noviembre 2026
+- Además de lo del 19.0.4 (Baja procedente, faltas y retardos de semana y mes, retros), ahora **también** cuentan solo desde el 1-nov-2026: las tarjetas de arriba de la tabla (Asistencia de la semana, Faltas injustificadas, Jornadas incompletas), la alerta «N días seguidos sin descanso» y las alertas críticas de la semana.
+- Una semana de octubre sigue mostrando sus códigos en la cuadrícula (nada se borra), pero sin alertas y con las tarjetas en cero. La fecha vive en `window.ATT_CONTEO_DESDE` (`dashboard.html`).
+- Horas extra y horas laboradas no cambian: ya están autorizadas o pagadas.
+
 ## Cómo probar
 1. `pytest tests/`: debe pasar todo (en desarrollo: 665 pasan, 10 se omiten).
 2. Programar una guardia en casa (G) para un sábado a un agente que no tenga Home programado: ese día entra como Home office sin error.

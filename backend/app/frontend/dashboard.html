@@ -14519,7 +14519,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var runs = [], cur = null, prev = null;
     dates.forEach(function (d) {
       var s = ag.days[d], contiguous = prev && addDays(prev, 1) === d;
-      if (s === 'A' || s === 'R' || s === 'F' || s === 'FI') {
+      if ((s === 'A' || s === 'R' || s === 'F' || s === 'FI') && d >= (window.ATT_CONTEO_DESDE || '2026-11-01')) {      /* 19.0.5: las rachas sin descanso también cuentan solo desde noviembre 2026 */
         if (cur && contiguous) { cur.end = d; cur.len++; } else { cur = { start: d, end: d, len: 1 }; runs.push(cur); }
       } else cur = null;
       prev = d;
@@ -15871,10 +15871,10 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       days.forEach(function (d) {
         var s = ag.days[d];
         if (s === 'V' || s === 'VU') v++;
-        if (d <= today && (s === 'A' || s === 'R' || s === 'F' || s === 'FJ' || s === 'FI')) { cnt[s === 'F' ? 'FI' : s]++; if (s === 'FI' && ag.rev && ag.rev[d]) nRev++; }
+        if (d <= today && d >= window.ATT_CONTEO_DESDE && (s === 'A' || s === 'R' || s === 'F' || s === 'FJ' || s === 'FI')) { cnt[s === 'F' ? 'FI' : s]++; if (s === 'FI' && ag.rev && ag.rev[d]) nRev++; }
       });
       if (v) { vacAg++; vacDays += v; }
-      ag._runs.forEach(function (r) { if (r.level === 'critical' && r.end >= days[0] && r.start <= days[6]) weekAlerts[ag.name + '|' + r.start] = 1; });
+      ag._runs.forEach(function (r) { if (r.level === 'critical' && r.end >= days[0] && r.start <= days[6] && r.end >= window.ATT_CONTEO_DESDE) weekAlerts[ag.name + '|' + r.start] = 1; });
     });
     var asis = cnt.A + cnt.R, den = asis + cnt.FJ + cnt.FI, pct = den ? asis / den * 100 : null;      // un retardo sigue siendo asistencia
     var futureWeek = days[0] > today;
@@ -15882,9 +15882,9 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     function tile(cls, v, label, sub) { return '<div class="pf-stat ' + cls + '"><div class="v">' + v + '</div><div class="l">' + label + '</div>' + (sub ? '<div class="pf-stat-sub">' + sub + '</div>' : '') + '</div>'; }
     var pnW = st.punch, xW = pnW ? extraList(camp, days) : [], xPm = 0, xOm = 0, xPn = 0, shortW = 0;
     xW.forEach(function (x) { if (x.state === 'pend') { xPm += x.ex; xPn++; } else if (x.state === 'ok') xOm += x.ex; });
-    if (pnW) Object.keys(pnW.recs).forEach(function (k) { days.forEach(function (d) { var p = pnW.recs[k].days[d]; if (p && d <= today && dayInfo(p, d, today).short) shortW++; }); });
+    if (pnW) Object.keys(pnW.recs).forEach(function (k) { days.forEach(function (d) { var p = pnW.recs[k].days[d]; if (p && d <= today && d >= window.ATT_CONTEO_DESDE && dayInfo(p, d, today).short) shortW++; }); });
     var tiles =
-      tile(pct == null ? 'neutral' : (pct >= 95 ? 'good' : (pct >= 90 ? 'warning' : 'critical')), pct == null ? '—' : pct.toFixed(0) + '%', 'Asistencia de la semana', pct == null ? (futureWeek ? 'semana futura: es un programa, aún no hay asistencia real' : 'sin días con asistencia o falta') : asis + ' de ' + den + ' días con corte a hoy' + (cnt.R ? ' · ' + cnt.R + (cnt.R === 1 ? ' retardo' : ' retardos') : '')) +
+      tile(pct == null ? 'neutral' : (pct >= 95 ? 'good' : (pct >= 90 ? 'warning' : 'critical')), pct == null ? '—' : pct.toFixed(0) + '%', 'Asistencia de la semana', pct == null ? (futureWeek ? 'semana futura: es un programa, aún no hay asistencia real' : (days[6] < window.ATT_CONTEO_DESDE ? 'antes de noviembre 2026 no se cuenta' : 'sin días con asistencia o falta')) : asis + ' de ' + den + ' días con corte a hoy' + (cnt.R ? ' · ' + cnt.R + (cnt.R === 1 ? ' retardo' : ' retardos') : '')) +
       '<div class="pf-stat ' + (xPm ? 'warning' : 'neutral') + '" title="' + esc(extraHint(pnW)) + '"><div class="v">' + (pnW ? hm(xPm + xOm) + ' h' : '—') + '</div><div class="l">Horas extra de la semana</div><div class="pf-stat-sub">' +
         (!pnW ? 'sin checadas' : (xPm ? hm(xPm) + ' h por autorizar (' + xPn + (xPn === 1 ? ' día' : ' días') + ')' + (xOm ? ' · ' + hm(xOm) + ' h autorizadas' : '') : (xOm ? hm(xOm) + ' h autorizadas' : 'sin horas extra'))) + '</div></div>' +
       tile(cnt.FI ? 'critical' : 'good', cnt.FI, 'Faltas injustificadas', cnt.FJ + ' justificada(s)' + (nRev ? ' · ' + nRev + ' por revisar' : '') + ' en la semana') +
