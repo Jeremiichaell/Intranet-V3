@@ -309,3 +309,11 @@ def test_el_reporte_de_auxiliares_toma_entrada_y_salida_del_checador_si_el_dia_n
     assert "punch: function (c, ag, d)" in html
     assert "Sin sesión en Auxiliares: entrada y salida tomadas del checador" in html
     assert "Última desconexión tomada del checador (Asistencia)" in html
+
+
+def test_auxiliares_navega_por_todos_los_dias_y_el_mes_incluye_fines_de_semana_con_sesiones():
+    import os
+    html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "d.setDate(d.getDate()+dir);var iso=isoOf(d)" in html            # las flechas ya no se saltan sábado y domingo
+    assert "function conSesiones(iso)" in html and "||conSesiones(iso))out.push(iso)" in html
+    assert "while(d.getDay()===0||d.getDay()===6);var iso=isoOf(d)" not in html

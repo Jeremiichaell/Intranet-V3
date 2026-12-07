@@ -50,6 +50,7 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 ## 11 · Reporte de Auxiliares: entrada y salida tal cual el checador
 - En un día pasado, si el agente no tiene sesión en Auxiliares (por ejemplo una guardia en sábado), el reporte ya no sale vacío: toma **entrada y salida de Asistencia** (las que se ven en el dash) y lo avisa en Observación.
 - Si el día sí tiene sesión, **«Última desconexión» es la salida del checador** cuando existe (en lugar de la última conexión de Auxiliares). El día en curso no cambia: sigue «Conectado al corte».
+- **Todos los días en Auxiliares:** las flechas del selector de día y el botón «Ayer» ya no se saltan sábado y domingo; el reporte del mes incluye los sábados y domingos en que alguien registró auxiliares (los que nadie usó no se cuentan como falta).
 - Solo cambia `app/frontend/dashboard.html`.
 
 ## Cómo probar

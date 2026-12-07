@@ -16434,7 +16434,9 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
   var VIEW='resumen',RMODE='day',RDATE=null,RMONTH=null,FILT='',FMOD='',ABIERTO=null,LOGOPEN=false,LOGMAX=3;
   RDATE=TODAY();RMONTH=RDATE.slice(0,7);
   function monthDays(ym){var p=ym.split('-'),y=+p[0],mo=+p[1],out=[],n=new Date(y,mo,0).getDate(),hoy=TODAY();
-    for(var d=1;d<=n;d++){var iso=ym+'-'+pad(d);if(iso>hoy)break;var wd=parseIso(iso).getDay();if(wd>0&&wd<6)out.push(iso)}return out}
+    for(var d=1;d<=n;d++){var iso=ym+'-'+pad(d);if(iso>hoy)break;var wd=parseIso(iso).getDay();if((wd>0&&wd<6)||conSesiones(iso))out.push(iso)}return out}
+  /* sábado o domingo solo cuentan si ese día alguien registró auxiliares (guardias, tiempo extra) */
+  function conSesiones(iso){if(iso===TODAY())return AG.some(function(a){return a.segs&&a.segs.length});var d=DAYS[iso];return !!d&&Object.keys(d).some(function(n){return d[n]&&d[n].segs&&d[n].segs.length})}
   function range(){return RMODE==='day'?{kind:'day',isos:[RDATE],live:RDATE===TODAY()}:{kind:'month',isos:monthDays(RMONTH),live:false}}
   /* por agente: totales del rango, dias con jornada, segmentos (solo dia) */
   function rangeData(R){
@@ -16587,7 +16589,7 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
   function rangeLabel(){if(RMODE==='month')return MESES[+RMONTH.slice(5)-1].replace(/^./,function(c){return c.toUpperCase()})+' '+RMONTH.slice(0,4);
     var d=parseIso(RDATE),dn=DIAS[d.getDay()].replace(/^./,function(c){return c.toUpperCase()});return RDATE===TODAY()?'Hoy · '+dn+' '+d.getDate()+' de '+MESES[d.getMonth()]:dn+' '+d.getDate()+' de '+MESES[d.getMonth()]+' de '+d.getFullYear()}
   function shift(dir){
-    if(RMODE==='day'){var d=parseIso(RDATE);do{d.setDate(d.getDate()+dir)}while(d.getDay()===0||d.getDay()===6);var iso=isoOf(d);if(iso>TODAY()||iso<MIN_ISO)return;RDATE=iso;RMONTH=iso.slice(0,7)}
+    if(RMODE==='day'){var d=parseIso(RDATE);d.setDate(d.getDate()+dir);var iso=isoOf(d);if(iso>TODAY()||iso<MIN_ISO)return;RDATE=iso;RMONTH=iso.slice(0,7)}
     else{var p=RMONTH.split('-'),d2=new Date(+p[0],+p[1]-1+dir,1,12);var ym=d2.getFullYear()+'-'+pad(d2.getMonth()+1);if(ym>TODAY().slice(0,7)||ym<MIN_ISO.slice(0,7))return;RMONTH=ym;RDATE=ym===TODAY().slice(0,7)?TODAY():ym+'-'+pad(Math.min(28,+RDATE.slice(8)))}
   }
   function pintaRango(){
@@ -16832,7 +16834,7 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
   /* ---------- botón y cuadro de descarga ---------- */
   (function(){
     var head=q('.alv-head'),box=document.createElement('div');box.className='alv-dl';box.hidden=true;
-    var prevWd=function(){var d=parseIso(TODAY());do{d.setDate(d.getDate()-1)}while(d.getDay()===0||d.getDay()===6);return isoOf(d)};
+    var prevWd=function(){var d=parseIso(TODAY());d.setDate(d.getDate()-1);return isoOf(d)};
     box.innerHTML='<h4>Descargar reporte de auxiliares</h4>'+
       '<label>Quién<select data-dl="scope"><option value="">Toda la plantilla</option>'+AG.map(function(a,i){return '<option value="'+i+'">'+a.n+'</option>'}).join('')+'</select></label>'+
       '<div class="row"><span class="lb">Periodo</span><div class="alv-seg" data-dl="mode" role="group" aria-label="Periodo del reporte"><button type="button" data-m="day" aria-pressed="true">Día</button><button type="button" data-m="month" aria-pressed="false">Mes</button></div></div>'+
