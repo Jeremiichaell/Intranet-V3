@@ -14222,6 +14222,12 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       var pn = state[c] && state[c].punch; if (!pn) return null; var hit = null;
       Object.keys(pn.recs).forEach(function (k) { var r = pn.recs[k]; if ((ag.num && r.num && String(r.num) === String(ag.num)) || normName(r.name) === normName(ag.name)) hit = r; });
       var p = hit && hit.days[d]; return p && p.ent != null ? p.ent : null;
+    },
+    punch: function (c, ag, d) {      // entrada y salida del checador (lo que se ve en Asistencia) de un agente en un día, en minutos; null si no hay
+      var pn = state[c] && state[c].punch; if (!pn) return null; var hit = null;
+      Object.keys(pn.recs).forEach(function (k) { var r = pn.recs[k]; if ((ag.num && r.num && String(r.num) === String(ag.num)) || normName(r.name) === normName(ag.name)) hit = r; });
+      var p = hit && hit.days[d]; if (!p || p.ent == null) return null;
+      return { ent: p.ent, sal: p.sal != null ? p.sal : null };
     }
   };
   /* Modo servidor (versión instalada por TI): si hay sesión iniciada, el Excel se sube al servidor, se guarda ahí y todos los
@@ -16697,7 +16703,11 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
     var a=AG[i],sg=dayFor(i,iso),tu=a.tu.split('–'),t0=m(tu[0]),t1=m(tu[1]),live=iso===TODAY(),now=NOW(),end=live?Math.min(now,t1):t1;
     var r={a:a,i:i,iso:iso,sg:sg,has:sg.length>0,tu:a.tu,mod:(function(x){return x==='home'?'Home office':(x==='ofi'?'Presencial (site)':'Por definir')})(modFor(i,iso)),prog:Math.max(0,end-t0),conect:0,on:0,aux:0,v:{},tm:{},max:{},exc:{com:0,per:0,tec:0},lleg:0,hue:0,sal:0,obs:'',gaps:[]};
     AUXS.forEach(function(s){r.v[s.id]=0;r.tm[s.id]=0;r.max[s.id]=0});
+    var pk=null;try{pk=!live&&window.__asistAPI&&window.__asistAPI.punch('conekta',{name:a.n,num:a.num},iso)}catch(e){}   /* entrada/salida del checador, tal cual en Asistencia */
+    if(pk&&pk.sal!=null&&pk.sal<pk.ent)pk.sal+=1440;
     if(!sg.length){
+      if(pk){r.has=true;r.dash=true;r.first=pk.ent;r.last=pk.sal;r.conect=0;r.prog=Math.max(0,(pk.sal==null?t1:pk.sal)-pk.ent);
+        r.obs='Sin sesión en Auxiliares: entrada y salida tomadas del checador (Asistencia)';return r}
       if(live&&now>t0){r.lleg=Math.max(0,end-t0);r.gaps.push({a:t0,b:end,t:'Llegada tarde / aún no entra'});r.obs='No ha entrado'}
       else if(live)r.obs='Aún no inicia su turno';
       else if(!live&&r.prog)r.obs='Sin conexión todo el día (falta, permiso o sin captura)';
@@ -16709,6 +16719,7 @@ window.__mkAux=function(root,CAMP0,NOMBRE){
     if(first>t0){r.lleg=Math.min(first,end)-t0;if(r.lleg>0)r.gaps.push({a:t0,b:Math.min(first,end),t:'Llegada tarde'})}else r.lleg=0;
     for(var k=1;k<sg.length;k++){var gp=sg[k].a-sg[k-1].b;if(gp>0.5){r.hue+=gp;r.gaps.push({a:sg[k-1].b,b:sg[k].a,t:'Desconexión durante la jornada'})}}
     if(end>lastB+0.5){r.sal=end-lastB;r.gaps.push({a:lastB,b:end,t:live?'Desconectado ahora':'Salida antes del fin de turno'})}
+    if(pk&&pk.sal!=null){r.last=pk.sal;r.liveNow=false;r.dash=true;r.obs='Última desconexión tomada del checador (Asistencia)'}
     if(live)r.obs='Día en curso: cifras al corte de las '+clk(now);
     return r}
   function repAgg(list){   /* suma de varios dias de un agente (o de varios agentes) */

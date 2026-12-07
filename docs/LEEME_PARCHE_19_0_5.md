@@ -47,6 +47,11 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 - **Qué resuelve:** en Intercos, los mismos 8 estatus de Facturas. En Complementos, «Enviado por correo» (cuenta como Factura enviada), «Correo y portal» y «Subido a portal» (Factura enviada Portal) y el «OK» de la Mesa de ayuda; el texto original queda en la nota. Lo demás queda pendiente.
 - **Producción:** la campaña pasa a llevar tres procesos (Facturas, Intercos, Complementos): en «Facturas por proceso» suma lo de cada uno y quién lo trabajó, incluida Janet con su nombre. Las tarjetas de zona cuentan solo Facturas. El reparto automático por zona no pisa a quien el layout marcó.
 
+## 11 · Reporte de Auxiliares: entrada y salida tal cual el checador
+- En un día pasado, si el agente no tiene sesión en Auxiliares (por ejemplo una guardia en sábado), el reporte ya no sale vacío: toma **entrada y salida de Asistencia** (las que se ven en el dash) y lo avisa en Observación.
+- Si el día sí tiene sesión, **«Última desconexión» es la salida del checador** cuando existe (en lugar de la última conexión de Auxiliares). El día en curso no cambia: sigue «Conectado al corte».
+- Solo cambia `app/frontend/dashboard.html`.
+
 ## Cómo probar
 1. `pytest tests/`: debe pasar todo (en desarrollo: 683 pasan, 10 se omiten).
 2. Programar una guardia en casa (G) para un sábado a un agente que no tenga Home programado: ese día entra como Home office sin error.

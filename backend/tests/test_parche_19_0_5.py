@@ -300,3 +300,12 @@ def test_la_plantilla_de_cada_proceso_trae_quien_lo_trabajo_al_final():
         assert enc[-1] == "Quién lo trabajó"
         assert [r[0].value for r in wb["Equipo"].iter_rows(min_row=2)][0] == "Janet Lara Cora"
     assert motor.proceso_valido("intercos") == "Intercos" and motor.proceso_valido("") == "Facturas"
+
+
+def test_el_reporte_de_auxiliares_toma_entrada_y_salida_del_checador_si_el_dia_no_tiene_sesion():
+    """Un día pasado sin sesión en Auxiliares (p. ej. guardia en sábado) sale con la entrada y salida del dash, y la salida del dash manda como «Última desconexión»."""
+    import os
+    html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "punch: function (c, ag, d)" in html
+    assert "Sin sesión en Auxiliares: entrada y salida tomadas del checador" in html
+    assert "Última desconexión tomada del checador (Asistencia)" in html
