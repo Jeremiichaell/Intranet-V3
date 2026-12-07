@@ -639,6 +639,22 @@
     html body .btn.ghost:hover, html body .modnav button:not([aria-selected=true]):hover, html body .top a.lk:hover, html body .top button:hover{ color:var(--brand); }
     html body .btn.primary:hover{ box-shadow:0 10px 22px rgba(193,80,46,.28); transform:translateY(-1px); }
   }
+  /* ===== Modo oscuro de la lista de tickets (7-dic-2026): las filas y los botones de «En espera de cliente», «Escalado» y «Cerrado» tenían fondo claro fijo con texto claro, y no se leían ===== */
+  @media(prefers-color-scheme:dark){
+    :root:not([data-theme=light]) .tki{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16)}
+    :root:not([data-theme=light]) .tki.open{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.3)}
+    :root:not([data-theme=light]) .tki-h,:root:not([data-theme=light]) .tki-t{color:#f1f2f6}
+    :root:not([data-theme=light]) .tki-st,:root:not([data-theme=light]) .tki .tkm,:root:not([data-theme=light]) .tklnk{color:#c4c8d6}
+    :root:not([data-theme=light]) .tklnk:hover{color:#ff9b73}
+    :root:not([data-theme=light]) .tkbar{background:rgba(255,255,255,.16)}
+    :root:not([data-theme=light]) .tkbar u{background:rgba(255,255,255,.55)}
+    :root:not([data-theme=light]) .tkacts .btn.ghost,:root:not([data-theme=light]) .btn.ghost{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.34);color:#f1f2f6;box-shadow:none}
+    :root:not([data-theme=light]) .tkacts .btn.ghost:hover,:root:not([data-theme=light]) .btn.ghost:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.6);color:#fff}
+    :root:not([data-theme=light]) .chk div,:root:not([data-theme=light]) .avs{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);color:#f1f2f6}
+    :root:not([data-theme=light]) .mi-det .mo.ok{background:rgba(255,255,255,.1);color:#f1f2f6}
+    :root:not([data-theme=light]) .mi-cor select,:root:not([data-theme=light]) .mi-cor textarea{background:rgba(255,255,255,.08);color:#f1f2f6;border-color:rgba(255,255,255,.22)}
+    :root:not([data-theme=light]) .fx-o{color:#f1f2f6}:root:not([data-theme=light]) .fx-o:hover{background:rgba(255,255,255,.12)}
+  }
 </style>
 </head>
 <body>

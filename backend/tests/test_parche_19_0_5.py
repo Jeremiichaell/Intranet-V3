@@ -199,3 +199,10 @@ def test_las_bajas_se_ocultan_al_empezar_el_mes_siguiente():
     import os
     html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert "function bajaPasada(ag)" in html and "!bajaPasada(ag) && (!ag.fuera" in html
+
+
+def test_la_lista_de_tickets_del_agente_se_lee_en_modo_oscuro():
+    import os
+    html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "auxiliares.html"), encoding="utf-8").read()
+    assert ":root:not([data-theme=light]) .tki.open{background:rgba(255,255,255,.11)" in html
+    assert ":root:not([data-theme=light]) .tkacts .btn.ghost" in html
