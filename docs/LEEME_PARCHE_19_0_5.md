@@ -34,8 +34,14 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 ## 8 · Modo oscuro en la vista del agente
 - En Auxiliares (vista del agente) con el equipo en modo oscuro, las filas de tickets y los botones «En espera de cliente», «Escalado» y «Cerrado» se veían con texto claro sobre fondo claro. Ahora tienen fondo oscuro translúcido, texto claro, borde visible y la barra de tiempo se distingue. Solo cambia `app/frontend/auxiliares.html`; el modo claro queda igual.
 
+## 9 · Mesa de Facturación: Producción desde los trackers, estatus que resuelven, sin KPIs y buscador
+- **Producción por ejecutivo:** sale de los trackers cargados (no de un layout de KPIs). Cada zona va con su ejecutivo: DF con Mario, MY con Edith y MI con Gabriela, salvo que el supervisor reparta otra cosa en la pestaña Facturas. Al sincronizar, las facturas ya cargadas sin ejecutivo (o con uno que no es de su zona y que nadie ha trabajado) pasan al de su zona; por eso antes solo aparecía Mario.
+- **Estatus que resuelven una factura (solo estos 8):** Factura enviada, Factura enviada Portal, Fac aceptada en proceso de pago, Fac aceptada en proceso de pago (portal), Pagado, OK, OK refacturado y Factura de venta. Todos los demás quedan como pendientes. Aplica a lo ya cargado.
+- **Sin pestaña de KPIs** en las campañas con trazabilidad de facturas (Ingersoll Rand): quedan Producción, Pendientes, Asistencia, Auxiliares, Equipo, Facturas e Historial de cargas.
+- **Buscar una factura:** el cuadro conserva lo escrito y el resultado aunque la ficha se refresque, deja pegar, y además de la factura completa encuentra por número suelto (por ejemplo «0020053») o por folio, si solo hay una coincidencia. Si algo falla ahora avisa en pantalla.
+
 ## Cómo probar
-1. `pytest tests/`: debe pasar todo (en desarrollo: 678 pasan, 10 se omiten).
+1. `pytest tests/`: debe pasar todo (en desarrollo: 682 pasan, 10 se omiten).
 2. Programar una guardia en casa (G) para un sábado a un agente que no tenga Home programado: ese día entra como Home office sin error.
 3. Pendientes de Conekta = «En Espera» de la bitácora.
 4. Agente con checada de 09:00 a 18:00 que a las 20:00 se conecta en Home: en Auxiliares lo deja entrar; en la tabla de Asistencia su día muestra los dos bloques con sus horas.
@@ -43,7 +49,7 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 6. Entrar como Janet a Mesa de Facturación → Historial de cargas: ver las zonas DF, MY, MI y COMPLEMENTOS con sus tres botones; Producción ya no muestra el tracker.
 
 ## Marcha atrás
-Reponer `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/frontend/dashboard.html` y `app/frontend/auxiliares.html` del 19.0.4. Las solicitudes ya guardadas (`lider.correcciones.json`) las ignora el 19.0.4.
+Reponer `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/campanas.py`, `app/frontend/dashboard.html` y `app/frontend/auxiliares.html` del 19.0.4. Las solicitudes ya guardadas (`lider.correcciones.json`) las ignora el 19.0.4.
 
 ## Archivos
-Modificados: `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/frontend/dashboard.html`, `app/frontend/auxiliares.html`. Nuevo: `tests/test_parche_19_0_5.py`; cambian `tests/conftest.py`, `tests/test_facturas_motor.py` y `tests/test_parche_18_26.py`.
+Modificados: `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/campanas.py`, `app/frontend/dashboard.html`, `app/frontend/auxiliares.html`. Nuevo: `tests/test_parche_19_0_5.py`; cambian `tests/conftest.py`, `tests/test_facturas_motor.py` y `tests/test_parche_18_26.py`.

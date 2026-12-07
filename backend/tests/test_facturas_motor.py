@@ -118,7 +118,7 @@ def test_reparto_por_zona_entre_ejecutivos_y_modulo_por_nombre():
     assert d["DF-1"]["ag"] == "400002" and d["DF-2"]["ag"] == "400003" and d["MY-1"]["ag"] == "400004"
     assert motor.zonas_de("ir", "400004") == ["MY"]
     assert motor.activo("x", "Ingersoll Rand Mesa de Facturación") and not motor.activo("x", "Conekta")
-    assert {c["nombre"] for c in motor.catalogo() if c["cierra"]} == {"Factura enviada", "Factura enviada Portal", "Pagado"}
+    assert {c["nombre"] for c in motor.catalogo() if c["cierra"]} == {"Factura enviada", "Factura enviada Portal", "Fac aceptada en proceso de pago", "Fac aceptada en proceso de pago (portal)", "Pagado", "OK", "OK refacturado", "Factura de venta"}
 
 
 def test_bitacora_excel_trae_concentrado_y_tiempo_por_fase():
@@ -153,7 +153,7 @@ def test_sin_accion_es_solo_de_nacimiento_y_el_catalogo_del_ejecutivo_va_en_orde
     with pytest.raises(ValueError):
         reg("ir", "DF-1", "Sin acción", "400002", "Mario", D + dt.timedelta(hours=1))
     nombres = [c["nombre"] for c in motor.catalogo(para_elegir=True)]
-    assert "Sin acción" not in nombres and nombres[:3] == ["Factura enviada", "Factura enviada Portal", "Pagado"] and nombres[3:] == sorted(nombres[3:], key=motor._sin_acentos) and nombres[3] == "Asociado"
+    assert "Sin acción" not in nombres and set(nombres[:8]) == {"Factura enviada", "Factura enviada Portal", "Fac aceptada en proceso de pago", "Fac aceptada en proceso de pago (portal)", "Pagado", "OK", "OK refacturado", "Factura de venta"} and nombres[:8] == sorted(nombres[:8], key=motor._sin_acentos) and nombres[8:] == sorted(nombres[8:], key=motor._sin_acentos) and nombres[8] == "Asociado"
     assert "Sin acción" in [c["nombre"] for c in motor.catalogo()]
 
 

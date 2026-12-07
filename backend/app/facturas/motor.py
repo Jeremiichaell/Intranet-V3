@@ -3,7 +3,7 @@
 Cada factura es rastreable en cada uno de sus movimientos:
   · El supervisor carga el lote del día (CSV o Excel bajado de EDX). Toda factura nueva «nace» en «Sin acción» a la hora de la carga: ese reloj es el tiempo real de respuesta.
   · El ejecutivo (agente) pega la factura, ve su historial y cuánto lleva en su última fase, y le da una nueva tipificación con comentarios.
-  · Solo «Factura enviada», «Factura enviada Portal» y «Pagado» cierran la factura; todo lo demás sigue pendiente hasta que alguien la cierre y puede volver a moverse
+  · Solo «Factura enviada», «Factura enviada Portal», «Fac aceptada en proceso de pago» (con y sin portal), «Pagado», «OK», «OK refacturado» y «Factura de venta» cierran la factura; todo lo demás sigue pendiente hasta que alguien la cierre y puede volver a moverse
     (una cerrada puede reabrirse: se queda en el historial y el reloj vuelve a correr).
   · El tiempo es corrido (viernes a lunes cuenta completo). La bitácora sale en el formato del Concentrado, con una columna de tiempo por fase.
 
@@ -35,8 +35,8 @@ CATALOGO: List[Tuple[str, bool, str]] = [
     ("Factura enviada", True, "Mesa de control"),
     ("Factura enviada Portal", True, "Mesa de control"),
     ("Pagado", True, "Mesa de control"),
-    ("Fac aceptada en proceso de pago", False, "Mesa de control"),
-    ("Fac aceptada en proceso de pago (portal)", False, "Mesa de control"),
+    ("Fac aceptada en proceso de pago", True, "Mesa de control"),
+    ("Fac aceptada en proceso de pago (portal)", True, "Mesa de control"),
     ("Enviadas sin aceptación", False, "Mesa de control"),
     ("Sin acuse de entrega (Logística)", False, "Mesa de control"),
     ("Sin entrada / por ingresar a portal", False, "Mesa de control"),
@@ -54,8 +54,8 @@ CATALOGO: List[Tuple[str, bool, str]] = [
     ("Soportes pendientes (evidencia fotográfica, formatos adic)", False, "Ejecutivo y Mesa de control"),
     ("Void", False, "Ejecutivo y Mesa de control"),
     ("Proceso devolución material", False, "Ejecutivo y Mesa de control"),
-    ("OK refacturado", False, "Ejecutivo y Mesa de control"),
-    ("Factura de venta", False, "Ejecutivo y Mesa de control"),
+    ("OK refacturado", True, "Ejecutivo y Mesa de control"),
+    ("Factura de venta", True, "Ejecutivo y Mesa de control"),
     ("Pago último día de mes (excepciones)", False, "Mesa de control"),
     ("No aplicado / no asociado al cierre de mes", False, "Mesa de control"),
     ("Ejecutivo crédito", False, "Ejecutivo de crédito"),
@@ -64,7 +64,7 @@ CATALOGO: List[Tuple[str, bool, str]] = [
     ("Legal", False, "Mesa de control"),
     ("Nota de crédito", False, "Mesa de control"),
     ("Asociado", False, "Mesa de control"),
-    ("OK", False, "Mesa de control"),
+    ("OK", True, "Mesa de control"),
     ("Inmerecidos", False, "Mesa de control"),
     ("Order Management", False, "Mesa de control"),
     ("Ventas", False, "Vendedor"),
@@ -170,6 +170,53 @@ def fijar_config(slug: str, activo_: Optional[bool], asignacion: Optional[Dict[s
             d["config"]["asignacion"] = {str(z).strip().upper(): [str(e).strip() for e in v if str(e).strip()] for z, v in asignacion.items() if str(z).strip()}
         _guardar(slug, d)
         return d["config"]
+
+
+ZONA_EJECUTIVO_DEFECTO = {"DF": "mario", "MY": "edith", "MI": "gabriela"}              # quien atiende cada zona mientras el supervisor no reparta otra cosa
+
+
+def _por_defecto(slug: str) -> Dict[str, List[str]]:
+    """{zona: [No. de empleado]} de los ejecutivos de siempre (Mario en DF, Edith en MY, Gabriela en MI) buscados por su primer nombre en el equipo de la campaña."""
+    try:
+        from app.campanas import store as cstore
+        gente = [(str(p.get("emp") or ""), _clave(p.get("nom") or p.get("dn") or "").split(" ")[:1]) for p in cstore.agentes_de(slug) if p.get("emp")]
+    except Exception:                                                                              # noqa: BLE001
+        return {}
+    out: Dict[str, List[str]] = {}
+    for z, pila in ZONA_EJECUTIVO_DEFECTO.items():
+        emp = [e for e, pn in gente if pn == [pila]]
+        if len(emp) == 1:
+            out[z] = emp
+    return out
+
+
+def asignacion_efectiva(slug: str, d: Dict[str, Any]) -> Dict[str, List[str]]:
+    """El reparto que fijó el supervisor y, en las zonas donde no fijó ninguno, el de siempre."""
+    asig = {z: list(v) for z, v in (d["config"].get("asignacion") or {}).items() if v}
+    for z, v in _por_defecto(slug).items():
+        asig.setdefault(z, v)
+    return asig
+
+
+def reasignar(slug: str) -> int:
+    """Facturas sin ejecutivo, o con uno que no atiende su zona y que nadie ha trabajado todavía, pasan al de su zona. Devuelve cuántas cambiaron."""
+    with _LOCK:
+        d = _cargar(slug)
+        asig = asignacion_efectiva(slug, d)
+        tocadas = {m["doc"] for m in d["movs"] if not m.get("auto")}
+        rr: Dict[str, int] = defaultdict(int)
+        n = 0
+        for doc in sorted(d["facturas"]):
+            f = d["facturas"][doc]
+            ags = asig.get(f["zona"]) or []
+            if not ags or f.get("ag") in ags or (f.get("ag") and doc in tocadas):
+                continue
+            f["ag"] = ags[rr[f["zona"]] % len(ags)]
+            rr[f["zona"]] += 1
+            n += 1
+        if n:
+            _guardar(slug, d)
+        return n
 
 
 ZONA_COMPLEMENTOS = "COMPLEMENTOS"
@@ -397,7 +444,7 @@ def cargar_lote(slug: str, filas: List[Dict[str, str]], archivo: str, autor: str
     with _LOCK:
         d = _cargar(slug)
         lid = (max([x["id"] for x in d["lotes"]]) if d["lotes"] else 0) + 1
-        asign = d["config"].get("asignacion") or {}
+        asign = asignacion_efectiva(slug, d)
         rr: Dict[str, int] = defaultdict(int)
         nuevas, repetidas, sin_zona, actualizadas = 0, 0, 0, 0
         equipo = equipo or {}
@@ -477,6 +524,10 @@ def estado(slug: str, doc: str, ahora: dt.datetime) -> Optional[Dict[str, Any]]:
         bajo = {k.lower(): k for k in d["facturas"]}
         k = bajo.get(doc.lower())
         f = d["facturas"].get(k) if k else None
+    if not f and len(doc) >= 4:                                                # solo el número («0020053») o el folio: si hay una sola factura que coincide, es esa
+        t = doc.lower()
+        c = [x for x in d["facturas"].values() if t in x["doc"].lower() or t == str(x.get("folio") or "").strip().lower()]
+        f = c[0] if len(c) == 1 else None
     if not f:
         return None
     return dict(f, **_historial(_movs_de(d, f["doc"]), ahora))
@@ -560,6 +611,7 @@ def sincronizar_produccion(slug: str) -> int:
     """Cada factura es una pieza de Producción: llega con la carga del lote; está Resuelta cuando se cierra (enviada, enviada portal o pagada), Pendiente si su siguiente acción
     es de Mesa de control y Escalada si está en otra área (ejecutivo de crédito, vendedor, ventas...). Reabrir una factura la regresa a Pendiente/Escalada."""
     from app.produccion import motor as P
+    reasignar(slug)
     d = _cargar(slug)
     cfg = P.config(slug)
     if cfg and cfg.get("zonas_modo") != "no" and ZONA_COMPLEMENTOS not in (cfg.get("zonas") or []):          # campañas ya configuradas: la zona nueva entra a su lista sin tocar lo demás

@@ -127,7 +127,7 @@ def _publica(d: Dict[str, Any]) -> Dict[str, Any]:
             "inicio": d.get("inicio"), "inicio_operacion": d.get("inicio_operacion") or d.get("inicio"), "plantilla_contratada": d.get("plantilla_contratada"), "lote": d.get("lote"),
             "contrato": d.get("contrato"), "indefinido": bool(d.get("indefinido")), "inicio_contrato": d.get("inicio_contrato"), "fin_contrato": d.get("fin_contrato"),
             "posiciones": d.get("posiciones") or [], "multi": bool(d.get("multi")),
-            "kpis": _tiene_kpis(d["slug"]), "pendientes": _tiene_pendientes(d["slug"]), "produccion": _tiene_produccion(d["slug"]), "facturas": _tiene_facturas(d),
+            "kpis": _tiene_kpis(d["slug"]) and not _tiene_facturas(d), "pendientes": _tiene_pendientes(d["slug"]), "produccion": _tiene_produccion(d["slug"]), "facturas": _tiene_facturas(d),
             "agentes": sum(1 for x in p if x["rol"] == "agente"), "team_leaders": sum(1 for x in p if x["rol"] == "team_leader"),
             "supervisores": sum(1 for x in p if x["rol"] == "supervisor")}
 

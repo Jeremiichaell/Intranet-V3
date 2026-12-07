@@ -22582,7 +22582,7 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
     var zonas = Object.keys(r.por_zona).filter(function (z) { return z !== '—'; }).sort(), puede = !!(window.__campanas && window.__campanas.puede_crear);
     var meses = (r.meses || []); if (!f.mes && meses.length) f.mes = meses[0];
     var h = '<div class="fxs-top"><div><h3>Facturas · ' + esc(st.nombre) + '</h3><div class="sub">Trazabilidad de cada factura y su bitácora. Producción y Pendientes se calculan de aquí; el detalle por ejecutivo vive en Pendientes y las cargas en Historial de cargas.</div></div></div>';
-    h += '<div class="fxs-sec">Buscar una factura</div><div class="fxs-flt"><input type="text" id="fxs-q" placeholder="Pega la factura (ej. DF-0020053)" style="height:40px;padding:0 14px;border-radius:12px;min-width:260px"><button type="button" class="eqp-btn" data-a="buscar">Buscar</button></div><div id="fxs-h" class="sub"></div>';
+    h += '<div class="fxs-sec">Buscar una factura</div><div class="fxs-flt"><input type="text" id="fxs-q" autocomplete="off" spellcheck="false" value="' + esc(f.q || '') + '" placeholder="Escribe o pega la factura (ej. DF-0020053) o su folio" style="height:40px;padding:0 14px;border-radius:12px;min-width:260px;color:#1c1e26;background:#fff;border:1px solid rgba(20,30,60,.25)"><button type="button" class="eqp-btn" data-a="buscar">Buscar</button></div><div id="fxs-h" class="sub">' + (f.qh || '') + '</div>';
     h += '<div class="fxs-sec">Bitácora</div><div class="sub" style="margin-bottom:8px">El Concentrado se reparte por la fecha de cada movimiento: si una factura de noviembre se cierra en diciembre, su cierre sale en la bitácora de diciembre.</div><div class="fxs-flt">' +
       '<label>Mes <select data-f="mes">' + (meses.length ? meses.map(function (m) { return '<option value="' + m + '"' + (f.mes === m ? ' selected' : '') + '>' + esc(mesTxt(m)) + '</option>'; }).join('') : '<option value="">Sin movimientos</option>') + '<option value="todos"' + (f.mes === 'todos' ? ' selected' : '') + '>Todo el historial</option></select></label>' +
       '<label>Zona <select data-f="zona"><option value="">Todas</option>' + zonas.map(function (z) { return '<option' + (f.zona === z ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '</select></label>' +
@@ -22643,9 +22643,13 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
     var slug = host.getAttribute('data-fx'); host.setAttribute('data-ok', '1'); host.innerHTML = '<p class="sub">Cargando…</p>';
     carga(host, slug).catch(function (e) { host.innerHTML = '<p class="sub">' + esc(e.msg || 'No se pudo cargar Facturas.') + '</p>'; });
     function busca() {
-      var q = host.querySelector('#fxs-q'), out = host.querySelector('#fxs-h'); if (!q || !q.value.trim()) { if (out) out.textContent = 'Escribe o pega la factura.'; return; }
-      out.textContent = 'Buscando…';
-      api('/api/facturas/' + slug + '/buscar?doc=' + encodeURIComponent(q.value.trim())).then(function (j) { NOMBRES = Object.assign(NOMBRES, j.nombres || {}); out.innerHTML = j.encontrada ? historia(j.factura) : 'Esa factura no está cargada en ningún lote ni la han marcado como nueva.'; }).catch(function (e) { out.textContent = e.msg; });
+      var q = host.querySelector('#fxs-q'), out = host.querySelector('#fxs-h'), f0 = ST[slug].f; if (!q || !q.value.trim()) { if (out) out.textContent = 'Escribe o pega la factura.'; return; }
+      out.textContent = 'Buscando…'; f0.q = q.value; f0.qh = '';
+      api('/api/facturas/' + slug + '/buscar?doc=' + encodeURIComponent(q.value.trim())).then(function (j) {
+        NOMBRES = Object.assign(NOMBRES, j.nombres || {});
+        var html = j.encontrada ? historia(j.factura) : 'Esa factura no está cargada en ningún lote ni la han marcado como nueva.';
+        f0.qh = html; out.innerHTML = html;
+      }).catch(function (e) { out.textContent = (e && (e.msg || e.message)) || 'No se pudo buscar la factura. Intenta de nuevo.'; });
     }
     host.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-a]'); if (!b) return; var a = b.getAttribute('data-a'), f = ST[slug].f;
@@ -22658,6 +22662,7 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
       }
     });
     host.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'fxs-q') busca(); });
+    host.addEventListener('input', function (e) { if (e.target.id === 'fxs-q') ST[slug].f.q = e.target.value; });
     host.addEventListener('change', function (e) {
       var k = e.target.getAttribute('data-f'); if (!k) return; ST[slug].f[k] = e.target.value;
       var zs = Object.keys((ST[slug].resumen || { por_zona: {} }).por_zona).filter(function (z) { return z !== '—'; }), b = host.querySelector('#fxs-bit'), n = host.querySelector('#fxs-bit-n');

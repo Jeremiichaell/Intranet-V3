@@ -206,3 +206,46 @@ def test_la_lista_de_tickets_del_agente_se_lee_en_modo_oscuro():
     html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "auxiliares.html"), encoding="utf-8").read()
     assert ":root:not([data-theme=light]) .tki.open{background:rgba(255,255,255,.11)" in html
     assert ":root:not([data-theme=light]) .tkacts .btn.ghost" in html
+
+
+# ---------------------------------------------------------------- Mesa de Facturación: reparto por zona, estatus que resuelven, sin KPIs, buscador
+def test_cada_zona_va_con_su_ejecutivo_aunque_el_supervisor_no_haya_repartido(tmp_path, monkeypatch):
+    from app.campanas import store as cstore
+    from app.facturas import motor
+    monkeypatch.setattr(motor.astore, "data_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(cstore, "agentes_de", lambda slug: [{"emp": "1", "nom": "Mario", "dn": "Pérez Mario"}, {"emp": "2", "nom": "Edith", "dn": "Sol Edith"}, {"emp": "3", "nom": "Gabriela", "dn": "Ruiz Gabriela"}])
+    motor.fijar_config("ir", None, {"DF": ["1"]})                                   # solo DF repartida; MY y MI sin ejecutivo
+    filas, _ = motor.leer_lote(b"Document,Cust_Name,Zona\nA-1,X,DF\nB-1,X,MY\nC-1,X,MI\n", "l.csv")
+    motor.cargar_lote("ir", filas, "l.csv", "j@x.com", "", dt.datetime(2026, 12, 1, 9), "2026-12-01", {}, "tracker")
+    f = motor._cargar("ir")["facturas"]
+    assert (f["A-1"]["ag"], f["B-1"]["ag"], f["C-1"]["ag"]) == ("1", "2", "3")
+    f["B-1"]["ag"] = ""                                                           # lo ya cargado sin ejecutivo se corrige al sincronizar
+    d = motor._cargar("ir"); d["facturas"]["B-1"]["ag"] = ""; motor._guardar("ir", d)
+    assert motor.reasignar("ir") == 1 and motor._cargar("ir")["facturas"]["B-1"]["ag"] == "2"
+
+
+def test_solo_ocho_estatus_resuelven_y_el_resto_queda_pendiente():
+    from app.facturas import motor
+    cierran = {c["nombre"] for c in motor.catalogo() if c["cierra"]}
+    assert cierran == {"Factura enviada", "Factura enviada Portal", "Fac aceptada en proceso de pago", "Fac aceptada en proceso de pago (portal)", "Pagado", "OK", "OK refacturado", "Factura de venta"}
+    assert not motor.cierra("Sin acción") and not motor.cierra("Enviadas sin aceptación")
+
+
+def test_busqueda_de_factura_por_numero_suelto_o_folio(tmp_path, monkeypatch):
+    from app.facturas import motor
+    monkeypatch.setattr(motor.astore, "data_dir", lambda: str(tmp_path))
+    filas, _ = motor.leer_lote(b"Document,Cust_Name,Folio Iscala,Zona\nDF-0020053,ACME,777,DF\nDF-0020054,GM,778,DF\n", "l.csv")
+    motor.cargar_lote("ir", filas, "l.csv", "j@x.com", "", dt.datetime(2026, 12, 1, 9), "2026-12-01", {}, "diaria")
+    ahora = dt.datetime(2026, 12, 2, 9)
+    assert motor.estado("ir", "df-0020053", ahora)["doc"] == "DF-0020053"
+    assert motor.estado("ir", "0020053", ahora)["doc"] == "DF-0020053"
+    assert motor.estado("ir", "778", ahora) is None and motor.estado("ir", "7777", ahora) is None      # folio corto o repetido no adivina
+    assert motor.estado("ir", "00200", ahora) is None                                                   # coincide con dos: no adivina
+
+
+def test_mesa_de_facturacion_va_sin_pestana_de_kpis(monkeypatch):
+    from app.routers import campanas as rc
+    monkeypatch.setattr(rc, "_tiene_kpis", lambda slug: True)
+    monkeypatch.setattr(rc, "_tiene_facturas", lambda d: True)
+    monkeypatch.setattr(rc.store, "personal", lambda slug: [])
+    assert rc._publica({"slug": "ir", "nombre": "Ingersoll Rand Mesa de Facturación"})["kpis"] is False
