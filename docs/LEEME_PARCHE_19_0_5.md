@@ -24,7 +24,7 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 ## 6 · Mesa de Facturación (Ingersoll Rand): los trackers viven en Historial de cargas, con zona Complementos
 - El tracker de Mesa de control ya **no** está en Producción. Cada tarjeta de zona de Historial de cargas trae ahora tres botones: **Cargar** (diaria, «Sin acción»), **Cargar tracker** (con estatus) y **Plantilla**.
 - Historial de cargas lo ve y lo usa cualquier supervisor (Janet incluida) o Dirección que tenga la campaña; el servidor ya aceptaba la carga del supervisor.
-- Zona nueva **COMPLEMENTOS** junto a DF, MY y MI. Si Producción de la campaña ya estaba configurada, la zona se agrega sola a su lista. Cuando llegue el layout de complementos se ajusta la lectura de sus columnas.
+- Complementos e Intercos ya no son zonas: son **procesos** (sección 10). Las zonas siguen siendo DF, MY y MI.
 
 ## 7 · Facturas: nombre completo, pendientes de meses anteriores y bajas
 - «Quién lo trabajó»: la plantilla (hoja Equipo) y las cargas usan nombre completo: **Janet Lara Cora** y el equipo como «Nombre Apellido Apellido». Si en un tracker viene «Janet», se guarda como Janet Lara Cora.
@@ -40,6 +40,13 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 - **Sin pestaña de KPIs** en las campañas con trazabilidad de facturas (Ingersoll Rand): quedan Producción, Pendientes, Asistencia, Auxiliares, Equipo, Facturas e Historial de cargas.
 - **Buscar una factura:** el cuadro conserva lo escrito y el resultado aunque la ficha se refresque, deja pegar, y además de la factura completa encuentra por número suelto (por ejemplo «0020053») o por folio, si solo hay una coincidencia. Si algo falla ahora avisa en pantalla.
 
+## 10 · Mesa de Facturación: procesos Intercos y Complementos con «Quién lo trabajó»
+- En Historial de cargas, debajo de las zonas, hay dos tarjetas de **proceso**: Intercos y Complementos, cada una con **Cargar** y **Plantilla**.
+- **Layout de Intercos:** el de su Excel (hoja «Intercos»); el estatus es «Status Resguardo / Contabilidad» y la zona sale del prefijo de la factura (DF-, MY-, MI-). **Layout de Complementos:** el de la hoja «Base» (Serie, Número, Nombre Receptor, Status, MESA DE AYUDA); el complemento se identifica como «RR-28847». Si subes tu libro completo se lee la hoja del proceso.
+- **Última columna «Quién lo trabajó»** (Gaby, Mario, Edith o Janet; «Gaby» se reconoce como Gabriela): la pieza entra a su nombre, viaja a Producción y a su perfil. Una pieza que ya estaba no se duplica: vale lo último que subes (estatus y responsable). Si falta la columna la carga avisa y las piezas entran sin responsable.
+- **Qué resuelve:** en Intercos, los mismos 8 estatus de Facturas. En Complementos, «Enviado por correo» (cuenta como Factura enviada), «Correo y portal» y «Subido a portal» (Factura enviada Portal) y el «OK» de la Mesa de ayuda; el texto original queda en la nota. Lo demás queda pendiente.
+- **Producción:** la campaña pasa a llevar tres procesos (Facturas, Intercos, Complementos): en «Facturas por proceso» suma lo de cada uno y quién lo trabajó, incluida Janet con su nombre. Las tarjetas de zona cuentan solo Facturas. El reparto automático por zona no pisa a quien el layout marcó.
+
 ## Cómo probar
 1. `pytest tests/`: debe pasar todo (en desarrollo: 683 pasan, 10 se omiten).
 2. Programar una guardia en casa (G) para un sábado a un agente que no tenga Home programado: ese día entra como Home office sin error.
@@ -49,7 +56,7 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 6. Entrar como Janet a Mesa de Facturación → Historial de cargas: ver las zonas DF, MY, MI y COMPLEMENTOS con sus tres botones; Producción ya no muestra el tracker.
 
 ## Marcha atrás
-Reponer `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/campanas.py`, `app/frontend/dashboard.html` y `app/frontend/auxiliares.html` del 19.0.4. Las solicitudes ya guardadas (`lider.correcciones.json`) las ignora el 19.0.4.
+Reponer `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/campanas.py`, `app/routers/produccion.py`, `app/frontend/dashboard.html` y `app/frontend/auxiliares.html` del 19.0.4. Las solicitudes ya guardadas (`lider.correcciones.json`) las ignora el 19.0.4.
 
 ## Archivos
-Modificados: `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/campanas.py`, `app/frontend/dashboard.html`, `app/frontend/auxiliares.html`. Nuevo: `tests/test_parche_19_0_5.py`; cambian `tests/conftest.py`, `tests/test_facturas_motor.py` y `tests/test_parche_18_26.py`.
+Modificados: `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/campanas.py`, `app/routers/produccion.py`, `app/frontend/dashboard.html`, `app/frontend/auxiliares.html`. Nuevo: `tests/test_parche_19_0_5.py`; cambian `tests/conftest.py`, `tests/test_facturas_motor.py` y `tests/test_parche_18_26.py`.

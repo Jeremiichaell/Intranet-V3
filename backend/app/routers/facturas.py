@@ -6,7 +6,7 @@ Supervisor y Dirección (por campaña):
     POST /api/facturas/{slug}/lote            carga el lote del día (CSV o Excel de EDX); lo nuevo nace «Sin acción»
     GET  /api/facturas/{slug}/buscar          historial completo de una factura (solo lectura)
     GET  /api/facturas/{slug}/pendientes      pendientes con su tiempo corrido (?mes=AAAA-MM&zona=&ag=)
-    GET  /api/facturas/{slug}/plantilla.xlsx  plantilla de carga con las columnas del tracker (?zona=)
+    GET  /api/facturas/{slug}/plantilla.xlsx  plantilla de carga con las columnas del tracker (?zona=) o la de Intercos / Complementos (?proceso=)
     GET  /api/facturas/{slug}/bitacora.xlsx   bitácora en formato Concentrado + tiempo por fase (sin zona ni ejecutivo y con varias zonas: un .zip con un Excel por zona) (?zona=&ag=)
 Ejecutivo (agente):
     GET  /api/mis-facturas/estado             si su campaña usa el módulo: catálogo, su zona y sus pendientes
@@ -56,6 +56,11 @@ def _equipo(slug: str) -> Dict[str, str]:
     return {str(p.get("emp") or ""): _completo(p) for p in store.agentes_de(slug) if p.get("emp")}
 
 
+def _equipo_quien(slug: str) -> Dict[str, str]:
+    """Quienes pueden ser «Quién lo trabajó» en Intercos y Complementos: los ejecutivos y también Janet (supervisora), con nombre completo."""
+    return {str(p.get("emp") or ""): _completo(p) for p in store.personal(slug) if p.get("emp") and p.get("rol") in ("agente", "supervisor")}
+
+
 def _activa(slug: str) -> Dict[str, Any]:
     c = _camp(slug)
     if not motor.activo(slug, c.get("nombre", "")):
@@ -97,9 +102,10 @@ def config_sup(slug: str, body: ConfigIn, request: Request):
 
 
 @router.post("/api/facturas/{slug}/lote")
-async def lote(slug: str, request: Request, archivo: UploadFile = File(...), zona: str = Form(""), fecha: str = Form(""), modo: str = Form("diaria")):
+async def lote(slug: str, request: Request, archivo: UploadFile = File(...), zona: str = Form(""), fecha: str = Form(""), modo: str = Form("diaria"), proceso: str = Form("")):
     s = _sesion(request)
     modo = "tracker" if modo == "tracker" else "diaria"
+    proceso = motor.proceso_valido(proceso)
     _activa(slug)
     hoy = _ahora().date()
     try:
@@ -114,14 +120,14 @@ async def lote(slug: str, request: Request, archivo: UploadFile = File(...), zon
     if len(contenido) > 15_000_000:
         raise HTTPException(413, "El archivo es demasiado pesado.")
     try:
-        filas, avisos = motor.leer_lote(contenido, archivo.filename or "")
+        filas, avisos = motor.leer_lote(contenido, archivo.filename or "", proceso)
     except ValueError as e:
         raise HTTPException(422, str(e))
     except Exception:                                                                              # noqa: BLE001
         raise HTTPException(422, "No pude leer el archivo. Guárdalo como Excel (.xlsx) o CSV.")
     if not filas:
         raise HTTPException(422, "El archivo no trae facturas.")
-    r = motor.cargar_lote(slug, filas, archivo.filename or "lote", str(s.get("correo", "")).lower(), zona, _ahora(), f_lote.isoformat(), _equipo(slug), modo)
+    r = motor.cargar_lote(slug, filas, archivo.filename or "lote", str(s.get("correo", "")).lower(), zona, _ahora(), f_lote.isoformat(), _equipo_quien(slug) if proceso != "Facturas" else _equipo(slug), modo, proceso)
     r["avisos"] = avisos
     if r["sin_zona"]:
         r["avisos"].append(f"{r['sin_zona']} facturas quedaron sin zona: el archivo no trae columna Zona y no elegiste una. No se reparten a ningún ejecutivo.")
@@ -132,7 +138,7 @@ async def lote(slug: str, request: Request, archivo: UploadFile = File(...), zon
 def pendientes_sup(slug: str, request: Request, zona: str = "", ag: str = ""):
     _sesion(request)
     _activa(slug)
-    return {"pendientes": motor.pendientes(slug, _ahora(), [zona.upper()] if zona else None, ag, todas=not ag)[:500], "nombres": _equipo(slug)}
+    return {"pendientes": motor.pendientes(slug, _ahora(), [zona.upper()] if zona else None, ag, todas=not ag)[:500], "nombres": _equipo_quien(slug)}
 
 
 @router.get("/api/facturas/{slug}/buscar")
@@ -143,14 +149,14 @@ def buscar_sup(slug: str, request: Request, doc: str = ""):
     if not doc.strip():
         raise HTTPException(422, "Escribe o pega la factura.")
     r = motor.estado(slug, doc, _ahora())
-    return {"encontrada": bool(r), "factura": r, "nombres": _equipo(slug)}
+    return {"encontrada": bool(r), "factura": r, "nombres": _equipo_quien(slug)}
 
 
 @router.get("/api/facturas/{slug}/plantilla.xlsx")
-def plantilla(slug: str, request: Request, zona: str = ""):
+def plantilla(slug: str, request: Request, zona: str = "", proceso: str = ""):
     _sesion(request)
     _activa(slug)
-    b, nombre = motor.plantilla_xlsx(re.sub(r"[^A-Za-z0-9_-]", "", zona)[:12], list(_equipo(slug).values()))
+    b, nombre = motor.plantilla_xlsx(re.sub(r"[^A-Za-z0-9_-]", "", zona)[:12], list(_equipo_quien(slug).values()), proceso)
     return Response(b, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
 
 

@@ -209,7 +209,7 @@ def reasignar(slug: str) -> int:
         for doc in sorted(d["facturas"]):
             f = d["facturas"][doc]
             ags = asig.get(f["zona"]) or []
-            if not ags or f.get("ag") in ags or (f.get("ag") and doc in tocadas):
+            if (f.get("proc") or "Facturas") != "Facturas" or not ags or f.get("ag") in ags or (f.get("ag") and doc in tocadas):
                 continue
             f["ag"] = ags[rr[f["zona"]] % len(ags)]
             rr[f["zona"]] += 1
@@ -219,8 +219,16 @@ def reasignar(slug: str) -> int:
         return n
 
 
-ZONA_COMPLEMENTOS = "COMPLEMENTOS"
-ZONAS_BASE = ("DF", "MY", "MI", ZONA_COMPLEMENTOS)                  # las zonas de siempre más complementos
+ZONAS_BASE = ("DF", "MY", "MI")                                     # las zonas de siempre
+PROCESOS = ("Facturas", "Intercos", "Complementos")                 # Facturas es lo de siempre; Intercos y Complementos llevan su propio layout y su «Quién lo trabajó»
+PROCESOS_CON_LAYOUT = ("Intercos", "Complementos")
+HOJA_DEL_PROCESO = {"Intercos": "intercos", "Complementos": "base"}      # hoja del Excel que se lee cuando el libro trae varias
+
+
+def proceso_valido(texto: str) -> str:
+    """El proceso del catálogo que corresponde a lo escrito («intercos» → «Intercos»); vacío o desconocido es «Facturas»."""
+    k = _clave(texto)
+    return next((p for p in PROCESOS if _clave(p) == k), "Facturas")
 
 
 SUPERVISORA = "Janet Lara Cora"                                     # la supervisora de Mesa de Facturación, con su nombre completo del layout de supervisores
@@ -275,6 +283,16 @@ def _clave(t: Any) -> str:
     return re.sub(r"[^a-z0-9]+", " ", _sin_acentos(t)).strip()
 
 
+_ALIAS_PROCESO = {
+    "Intercos": {"estatus": ["status resguardo contabilidad", "status resguardo", "estatus", "status"], "nota": ["comentarios mesa de control", "comentarios mc"]},
+    "Complementos": {"doc": ["numero", "no complemento", "complemento", "documento"], "cliente": ["nombre receptor", "nombre del receptor", "receptor", "cliente"],
+                     "estatus": ["status", "estatus"], "nota": ["comentarios"], "ayuda": ["mesa de ayuda"], "serie": ["serie"]},
+}
+_CORREO_PORTAL = {"enviado por correo": "Factura enviada", "correo": "Factura enviada", "enviado por correo ": "Factura enviada", "correo y portal": "Factura enviada Portal",
+                  "portal y correo": "Factura enviada Portal", "subido a portal": "Factura enviada Portal", "portal": "Factura enviada Portal"}      # lo que se anota en Complementos, llevado a los estatus del catálogo
+_APODOS = {"gaby": "gabriela", "jan": "janet"}
+
+
 def estatus_del_catalogo(texto: str) -> str:
     """Lleva lo que escribió Janet («Sin Acuse de entrega (Logistica)», «Inmereciedos») al nombre exacto del catálogo; vacío si no se reconoce."""
     k = _clave(texto)
@@ -287,18 +305,20 @@ def estatus_del_catalogo(texto: str) -> str:
     return claves[cerca[0]] if cerca else ""
 
 
-def _mapa(cabecera: List[Any]) -> Dict[str, int]:
-    h = [_sin_acentos(x) for x in cabecera]
+def _mapa(cabecera: List[Any], proceso: str = "Facturas") -> Dict[str, int]:
+    h = [_clave(x) for x in cabecera]
+    alias_todos = dict(_ALIAS)
+    alias_todos.update(_ALIAS_PROCESO.get(proceso, {}))
     out: Dict[str, int] = {}
-    for campo, alias in _ALIAS.items():
+    for campo, alias in alias_todos.items():
         for a in alias:
-            if a in h:
-                out[campo] = h.index(a)
+            if _clave(a) in h:
+                out[campo] = h.index(_clave(a))
                 break
     return out
 
 
-def leer_lote(contenido: bytes, nombre: str) -> Tuple[List[Dict[str, str]], List[str]]:
+def leer_lote(contenido: bytes, nombre: str, proceso: str = "Facturas") -> Tuple[List[Dict[str, str]], List[str]]:
     """Devuelve (filas, avisos). Acepta .csv y .xlsx/.xlsm; busca la fila de encabezados en las primeras 15."""
     filas_brutas: List[List[Any]] = []
     n = (nombre or "").lower()
@@ -306,9 +326,13 @@ def leer_lote(contenido: bytes, nombre: str) -> Tuple[List[Dict[str, str]], List
         import openpyxl
         wb = openpyxl.load_workbook(io.BytesIO(contenido), read_only=True, data_only=True)
         mejor: List[List[Any]] = []
-        for ws in wb.worksheets:                                                                        # el tracker trae varias hojas: se toma la que tiene la columna de la factura y más filas
+        propia = HOJA_DEL_PROCESO.get(proceso)
+        for ws in wb.worksheets:                                                                        # el tracker trae varias hojas: la del proceso por su nombre y, si no, la que tiene la columna de la factura y más filas
             hoja = [list(r) for r in ws.iter_rows(values_only=True)]
-            if any("doc" in _mapa(r) for r in hoja[:15]) and len(hoja) > len(mejor):
+            if propia and _clave(ws.title) == propia and any("doc" in _mapa(r, proceso) for r in hoja[:15]):
+                mejor = hoja
+                break
+            if any("doc" in _mapa(r, proceso) for r in hoja[:15]) and len(hoja) > len(mejor):
                 mejor = hoja
         filas_brutas = mejor or [list(r) for r in wb.worksheets[0].iter_rows(values_only=True)]
     else:
@@ -321,14 +345,14 @@ def leer_lote(contenido: bytes, nombre: str) -> Tuple[List[Dict[str, str]], List
     avisos: List[str] = []
     cab_i, mapa = None, {}
     for i, r in enumerate(filas_brutas[:15]):
-        m = _mapa(r)
+        m = _mapa(r, proceso)
         if "doc" in m:
             cab_i, mapa = i, m
             break
     if cab_i is None:
         raise ValueError("No encontré la columna de la factura. El archivo necesita una columna llamada Document, Documento o Factura.")
     faltan = [c for c in ("cliente", "folio", "moneda", "po", "categoria", "vendedor") if c not in mapa]
-    if faltan:
+    if faltan and proceso != "Complementos":
         avisos.append("No venían estas columnas y quedan vacías: " + ", ".join(faltan) + ".")
     filas: List[Dict[str, str]] = []
     sin_reconocer: Dict[str, int] = defaultdict(int)
@@ -342,12 +366,30 @@ def leer_lote(contenido: bytes, nombre: str) -> Tuple[List[Dict[str, str]], List
         doc = g("doc")
         if not doc:
             continue
+        if proceso == "Complementos" and g("serie") and not doc.upper().startswith(g("serie").upper()):
+            doc = f"{g('serie').upper()}-{doc}"                                                     # el complemento se identifica por serie y número («RR-28847»)
         crudo = g("estatus")
-        est = estatus_del_catalogo(crudo)
-        if crudo and not est:
-            sin_reconocer[crudo] += 1
+        nota = g("nota")
+        if proceso == "Complementos":
+            est = _CORREO_PORTAL.get(_clave(crudo), "") or (estatus_del_catalogo(crudo) if crudo else "")
+            if not est and _clave(g("ayuda")) == "ok":
+                est = "OK"                                                                          # «OK» de la Mesa de ayuda sin otro estatus: cuenta como resuelto
+            if est and crudo and _clave(crudo) != _clave(est):
+                nota = (f"Complemento: {crudo}." + (f" {nota}" if nota else "")).strip()
+            if crudo and not est and _clave(crudo) not in ("pendiente",):
+                sin_reconocer[crudo] += 1
+        else:
+            est = estatus_del_catalogo(crudo)
+            if crudo and not est:
+                sin_reconocer[crudo] += 1
+        zona = g("zona").upper()
+        if not zona and proceso == "Intercos":
+            pre = re.match(r"([A-Za-z]{2})[-\s]?\d", doc)
+            zona = pre.group(1).upper() if pre and pre.group(1).upper() in ZONAS_BASE else ""      # en Intercos la zona sale del prefijo de la factura (DF-, MY-, MI-)
         filas.append({"doc": doc, "cliente": g("cliente"), "folio": g("folio"), "moneda": g("moneda"), "po": g("po"), "categoria": g("categoria"),
-                      "vendedor": g("vendedor"), "zona": g("zona").upper(), "estatus": est, "nota": g("nota"), "quien": g("quien")})
+                      "vendedor": g("vendedor"), "zona": zona, "estatus": est, "nota": nota, "quien": g("quien")})
+    if proceso in PROCESOS_CON_LAYOUT and "quien" not in mapa:
+        avisos.append("El archivo no trae la columna «Quién lo trabajó»: las piezas entran sin responsable y no suman a nadie en Producción. Agrégala al final con Gaby, Mario, Edith o Janet.")
     if "estatus" in mapa:
         n_est = sum(1 for f in filas if f["estatus"])
         avisos.append(f"Estatus de la columna «{filas_brutas[cab_i][mapa['estatus']]}»: {n_est} de {len(filas)} facturas traen un estatus reconocido; las demás entran en «Sin acción».")
@@ -360,8 +402,85 @@ PLANTILLA_COLUMNAS = ["Customer", "Custumer", "Document", "Doc_Date", "Due_Date"
                       "Comentarios", "Quién lo trabajó", "VENDEDOR", "Fecha Acuse", "COMENTARIOS MESA DE CONTROL", "Fecha Solicitud Revision Fisica", "Fecha de ingreso", "Comment Invoice"]
 
 
-def plantilla_xlsx(zona: str = "", equipo: Optional[List[str]] = None) -> Tuple[bytes, str]:
+COLUMNAS_PROCESO = {
+    "Intercos": ["Customer", "Cust_Name", "Document", "Doc_Date", "Due_Date", "Folio Iscala ", "currency", "doctype", "Orig_Balance", "USD", "PO", "Office", "Categoria",
+                 "Status Resguardo / Contabilidad", "VENDEDOR", "Fecha Acuse", "COMENTARIOS MESA DE CONTROL", "Fecha de servicio realizado", "Fecha de ingreso", "fecha refact", "Quién lo trabajó"],
+    "Complementos": ["IdDocument", "Tipo Documento", "UUID", "Serie", "Número", "Fecha", "RFC Receptor", "Nombre Receptor", "Moneda", "Valor Total", "Status ", "Comentarios",
+                     "MESA DE AYUDA", "Quién lo trabajó"],
+}
+HOJA_PLANTILLA = {"Intercos": "Intercos", "Complementos": "Base"}
+ESTATUS_COMPLEMENTOS = ["Enviado por correo", "Correo y portal", "Subido a portal"]
+
+
+def plantilla_proceso(proceso: str, equipo: Optional[List[str]] = None) -> Tuple[bytes, str]:
+    """Plantilla de Intercos o de Complementos: las columnas de su Excel de trabajo y, al final, «Quién lo trabajó» (Gaby, Mario, Edith o Janet) con lista desplegable."""
+    import openpyxl
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.worksheet.datavalidation import DataValidation
+    cols = COLUMNAS_PROCESO[proceso]
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = HOJA_PLANTILLA[proceso]
+    ws.append(cols)
+    obligatorias = ("Document", "Número", "Quién lo trabajó")
+    for c in ws[1]:
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="E8590C" if c.value in obligatorias else "44546A")
+        c.alignment = Alignment(wrap_text=True, vertical="center")
+    for i, c in enumerate(cols, 1):
+        ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = 38 if "COMENTARIOS" in str(c).upper() else 20
+    ws.freeze_panes = "A2"
+    nombres = nombres_trabajan(equipo)
+    eq = wb.create_sheet("Equipo")
+    eq.append(["Quién lo trabajó"])
+    eq["A1"].font = Font(bold=True)
+    for n in nombres:
+        eq.append([n])
+    eq.column_dimensions["A"].width = 36
+    colq = openpyxl.utils.get_column_letter(cols.index("Quién lo trabajó") + 1)
+    dq = DataValidation(type="list", formula1=f"=Equipo!$A$2:$A${len(nombres) + 1}", allow_blank=True, showErrorMessage=False)
+    ws.add_data_validation(dq)
+    dq.add(f"{colq}2:{colq}8000")
+    cat = wb.create_sheet("Estatus")
+    cat.append(["Estatus", "Resuelve"])
+    cat["A1"].font = Font(bold=True)
+    cat["B1"].font = Font(bold=True)
+    if proceso == "Complementos":
+        lista = [(n, "Sí") for n in ESTATUS_COMPLEMENTOS]
+        colst = "Status "
+    else:
+        lista = [(n, "Sí" if c else "No") for n, c, _d in CATALOGO if n != INICIAL]
+        colst = "Status Resguardo / Contabilidad"
+    for n, r in lista:
+        cat.append([n, r])
+    cat.column_dimensions["A"].width = 56
+    colS = openpyxl.utils.get_column_letter(cols.index(colst) + 1)
+    ds = DataValidation(type="list", formula1=f"=Estatus!$A$2:$A${len(lista) + 1}", allow_blank=True, showErrorMessage=False)
+    ws.add_data_validation(ds)
+    ds.add(f"{colS}2:{colS}8000")
+    ayuda = wb.create_sheet("Cómo llenarla", 0)
+    pasos = [f"Plantilla de carga · proceso {proceso}", "",
+             f"1. Pega tu Excel de {proceso} en la hoja «{HOJA_PLANTILLA[proceso]}», debajo de los encabezados y en ese mismo orden. Si subes tu libro completo se lee la hoja «{HOJA_PLANTILLA[proceso]}».",
+             "2. La última columna, «Quién lo trabajó» (naranja), dice quién lo hace: Gaby, Mario, Edith o Janet. Con eso cada pieza viaja al perfil de esa persona y a Producción.",
+             (f"3. «{colst.strip()}» es el estatus. Lo que no traiga estatus de los que resuelven queda pendiente. Resuelven: Enviado por correo, Correo y portal y Subido a portal; también cuenta el «OK» de la Mesa de ayuda."
+              if proceso == "Complementos" else
+              f"3. «{colst}» es el estatus (lista desplegable). Resuelven solo: Factura enviada, Factura enviada Portal, Fac aceptada en proceso de pago (con y sin portal), Pagado, OK, OK refacturado y Factura de venta. El resto queda pendiente."),
+             "4. Una pieza que ya estaba no se duplica: si cambió su estatus o quién la trabaja, vale lo último que subes.",
+             "5. Sube el archivo desde Historial de cargas, en la tarjeta del proceso."]
+    for linea in pasos:
+        ayuda.append([linea])
+    ayuda["A1"].font = Font(bold=True, size=14)
+    ayuda.column_dimensions["A"].width = 150
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue(), f"Plantilla_{proceso}.xlsx"
+
+
+def plantilla_xlsx(zona: str = "", equipo: Optional[List[str]] = None, proceso: str = "Facturas") -> Tuple[bytes, str]:
     """Plantilla de carga: las mismas columnas del tracker de Mesa de control. «Comentarios» es el estatus y trae lista desplegable con el catálogo."""
+    proceso = proceso_valido(proceso)
+    if proceso in PROCESOS_CON_LAYOUT:
+        return plantilla_proceso(proceso, equipo)
     import openpyxl
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.worksheet.datavalidation import DataValidation
@@ -421,24 +540,29 @@ def plantilla_xlsx(zona: str = "", equipo: Optional[List[str]] = None) -> Tuple[
 
 # ------------------------------------------------------------------ lote
 def _quien(texto: str, equipo: Dict[str, str]) -> Tuple[str, str]:
-    """(número de empleado, nombre) de quien trabajó la factura. «Mario» o «Mario Pérez» → el ejecutivo; Janet, vacío o desconocido → ("", lo escrito o el tracker)."""
+    """(número de empleado, nombre) de quien trabajó la factura. «Mario» o «Mario Pérez» → el ejecutivo; «Gaby» → Gabriela; Janet sin número en el equipo o desconocido → ("", lo escrito o el tracker)."""
     k = _clave(texto)
-    if k in _ES_SUPERVISORA:
-        return "", SUPERVISORA
     if k:
+        t = k.split(" ")
+        k = " ".join([_APODOS.get(t[0], t[0])] + t[1:])
         for emp, nom in equipo.items():
             kn = _clave(nom)
             if kn and (k == kn or kn.startswith(k + " ") or k.startswith(kn + " ")):
                 return emp, nom
+        if k in _ES_SUPERVISORA:
+            return "", SUPERVISORA
     return "", (texto or "").strip() or "Tracker de Mesa de control"
 
 
 def cargar_lote(slug: str, filas: List[Dict[str, str]], archivo: str, autor: str, zona_defecto: str, ahora: dt.datetime, fecha_lote: str = "",
-                equipo: Optional[Dict[str, str]] = None, modo: str = "diaria") -> Dict[str, Any]:
+                equipo: Optional[Dict[str, str]] = None, modo: str = "diaria", proceso: str = "Facturas") -> Dict[str, Any]:
     """modo «diaria» (Historial de cargas): toda factura nueva nace «Sin acción», venga el estatus que venga. modo «tracker» (Historial de cargas): la nueva entra con el estatus del tracker
     y lo que no esté enviado o pagado queda pendiente. En los dos, una factura que ya estaba y trae un estatus distinto toma el último.
     Lo último que sube la supervisora es la verdad: una factura que ya estaba y trae un estatus distinto recibe un movimiento nuevo con ese estatus, a nombre de quien lo trabajó.
     fecha_lote (AAAA-MM-DD, por defecto hoy) es el día al que pertenece el lote: de ahí sale el mes en Producción. El reloj de respuesta cuenta desde la hora real de la carga."""
+    proceso = proceso_valido(proceso)
+    if proceso != "Facturas":
+        modo, zona_defecto = "tracker", ""                                       # Intercos y Complementos traen su estatus y quién los trabajó en el propio layout
     zona_defecto = (zona_defecto or "").strip().upper()
     fecha_lote = (fecha_lote or ahora.date().isoformat())[:10]
     with _LOCK:
@@ -458,20 +582,28 @@ def cargar_lote(slug: str, filas: List[Dict[str, str]], archivo: str, autor: str
                 ant = previos[-1] if previos else None
                 if est_f and est_f != INICIAL and ant and ant["est"] != est_f:
                     emp, nom = _quien(f.get("quien", ""), equipo)
+                    if proceso != "Facturas" and emp:
+                        d["facturas"][doc]["ag"] = emp
                     d["movs"].append({"doc": doc, "est": est_f, "cuando": iso, "ag": emp, "nombre": nom, "auto": not emp, "lote": lid, "fuente": "tracker",
                                       "com": (f.get("nota") or "Estatus actualizado desde el tracker de Mesa de control.")[:1000], "medio": "",
                                       "inicio": ant["cuando"], "previo": ant["est"], "reabre": bool(cierra(ant["est"]) and not cierra(est_f))})
                     actualizadas += 1
                 else:
                     repetidas += 1
+                    if proceso != "Facturas" and f.get("quien"):
+                        emp_q = _quien(f["quien"], equipo)[0]
+                        if emp_q:
+                            d["facturas"][doc]["ag"] = emp_q                      # el layout dice quién la trabaja: él la lleva en Producción
                 continue
             z = zona_defecto or f.get("zona") or ""
-            if not z:
+            if not z and proceso == "Facturas":
                 sin_zona += 1
             ags = asign.get(z) or []
             ag = ags[rr[z] % len(ags)] if ags else ""
             rr[z] += 1
-            d["facturas"][doc] = {"doc": doc, "zona": z, "ag": ag, "cliente": f["cliente"], "folio": f["folio"], "moneda": f["moneda"], "po": f["po"],
+            if proceso != "Facturas":
+                ag = _quien(f.get("quien", ""), equipo)[0]                               # en estos procesos la producción es de quien el layout marca, no del reparto por zona
+            d["facturas"][doc] = {"doc": doc, "zona": z, "proc": proceso, "ag": ag, "cliente": f["cliente"], "folio": f["folio"], "moneda": f["moneda"], "po": f["po"],
                                   "categoria": f["categoria"], "vendedor": f["vendedor"], "lote": lid, "carga": iso, "fecha_lote": fecha_lote, "fuera_de_lote": False}
             est0 = (f.get("estatus") or INICIAL) if modo == "tracker" else INICIAL                                                          # lo que Janet ya tenía en el tracker; no cuenta como producción de un ejecutivo
             mov0 = {"doc": doc, "est": est0, "cuando": iso, "ag": "", "nombre": "Carga del lote" if est0 == INICIAL else "Estatus del tracker", "auto": True, "lote": lid}
@@ -482,10 +614,10 @@ def cargar_lote(slug: str, filas: List[Dict[str, str]], archivo: str, autor: str
             d["movs"].append(mov0)
             nuevas += 1
             por_zona[z or "—"] += 1
-        d["lotes"].append({"id": lid, "archivo": archivo, "autor": autor, "cuando": iso, "fecha": fecha_lote, "filas": len(filas), "nuevas": nuevas, "repetidas": repetidas, "actualizadas": actualizadas, "modo": modo, "por_zona": dict(por_zona)})
+        d["lotes"].append({"id": lid, "archivo": archivo, "autor": autor, "cuando": iso, "fecha": fecha_lote, "filas": len(filas), "nuevas": nuevas, "repetidas": repetidas, "actualizadas": actualizadas, "modo": modo, "proceso": proceso, "por_zona": dict(por_zona)})
         _guardar(slug, d)
     _sync(slug)
-    return {"lote": lid, "filas": len(filas), "nuevas": nuevas, "repetidas": repetidas, "actualizadas": actualizadas, "modo": modo, "sin_zona": sin_zona, "por_zona": dict(por_zona)}
+    return {"lote": lid, "filas": len(filas), "nuevas": nuevas, "repetidas": repetidas, "actualizadas": actualizadas, "modo": modo, "proceso": proceso, "sin_zona": sin_zona, "por_zona": dict(por_zona)}
 
 
 # ------------------------------------------------------------------ historial
@@ -614,11 +746,11 @@ def sincronizar_produccion(slug: str) -> int:
     reasignar(slug)
     d = _cargar(slug)
     cfg = P.config(slug)
-    if cfg and cfg.get("zonas_modo") != "no" and ZONA_COMPLEMENTOS not in (cfg.get("zonas") or []):          # campañas ya configuradas: la zona nueva entra a su lista sin tocar lo demás
-        P._escribir(P._ruta(slug, "config"), dict(cfg, zonas=list(cfg.get("zonas") or []) + [ZONA_COMPLEMENTOS]))
+    if cfg and cfg.get("procesos_modo") != "si":                                      # campañas ya configuradas: Producción pasa a llevar los procesos sin tocar lo demás
+        P._escribir(P._ruta(slug, "config"), dict(cfg, procesos_modo="si", procesos=list(PROCESOS), sla_procesos=cfg.get("sla_procesos") or {}))
     if not cfg:
         zonas = sorted({f["zona"] for f in d["facturas"].values() if f["zona"]} | set((d["config"].get("asignacion") or {}).keys()) | set(ZONAS_BASE))
-        er, datos = P.validar_config({"unidad": "facturas", "pendientes": True, "horas": True, "zonas_modo": "varias", "zonas": ", ".join(zonas), "procesos_modo": "no"})
+        er, datos = P.validar_config({"unidad": "facturas", "pendientes": True, "horas": True, "zonas_modo": "varias", "zonas": ", ".join(zonas), "procesos_modo": "si", "procesos": ", ".join(PROCESOS)})
         if er or not datos:
             return 0
         P.guardar_config(slug, datos, "facturas")
@@ -635,7 +767,7 @@ def sincronizar_produccion(slug: str) -> int:
         est = "Resuelto" if cerrada else ("Pendiente" if dueno(ult["est"]) == "Mesa de control" else "Escalado")
         fl = f.get("fecha_lote") or f["carga"][:10]
         ll = f["carga"] if fl == f["carga"][:10] else f"{fl}T23:59:00"                               # un lote de otro día pertenece al mes de esa fecha
-        piezas.append({"id": doc, "ll": ll, "ci": ult["cuando"] if cerrada else None, "est": est, "zona": f["zona"], "ag": f.get("ag") or "", "proc": "", "lote": 1})
+        piezas.append({"id": doc, "ll": ll, "ci": ult["cuando"] if cerrada else None, "est": est, "zona": f["zona"], "ag": f.get("ag") or "", "proc": f.get("proc") or "Facturas", "lote": 1})
     with P._LOCK:
         st = P._estado_datos(slug)
         st["piezas"], st["dias"] = piezas, []
@@ -667,7 +799,7 @@ def pendientes(slug: str, ahora: dt.datetime, zonas: Optional[List[str]] = None,
         seg = (ahora - _t(ult["cuando"])).total_seconds()
         orig = (ahora - _t(movs[0]["cuando"])).total_seconds()
         origen = (f.get("fecha_lote") or f["carga"][:10])[:10]
-        out.append({"doc": doc, "zona": f["zona"], "ag": f.get("ag") or "", "cliente": f["cliente"], "est": ult["est"], "origen": origen, "mes_origen": origen[:7], "dueno": dueno(ult["est"]), "desde": ult["cuando"],
+        out.append({"doc": doc, "zona": f["zona"], "ag": f.get("ag") or "", "cliente": f["cliente"], "est": ult["est"], "origen": origen, "mes_origen": origen[:7], "proc": f.get("proc") or "Facturas", "dueno": dueno(ult["est"]), "desde": ult["cuando"],
                     "lleva_s": seg, "lleva": texto_duracion(seg), "total_s": orig, "total": texto_duracion(orig), "movs": len([m for m in movs if not m.get("auto")]),
                     "sin_tocar": all(m.get("auto") for m in movs)})
     out.sort(key=lambda x: -x["lleva_s"])
@@ -690,14 +822,23 @@ def resumen(slug: str, ahora: dt.datetime) -> Dict[str, Any]:
     embudo = sorted(({"est": e["est"], "dueno": e["dueno"], "n": e["n"], "prom": texto_duracion(e["suma"] / e["n"]), "prom_s": e["suma"] / e["n"], "max": texto_duracion(e["max"])} for e in emb.values()),
                     key=lambda x: (-x["n"], x["est"]))
     por_zona: Dict[str, Dict[str, int]] = defaultdict(lambda: {"total": 0, "abiertas": 0, "cerradas": 0, "sin_tocar": 0})
+    por_proceso: Dict[str, Dict[str, int]] = {pr: {"total": 0, "abiertas": 0, "cerradas": 0} for pr in PROCESOS}
     for doc, f in d["facturas"].items():
-        por_zona[f["zona"] or "—"]["total"] += 1
+        pr = f.get("proc") or "Facturas"
+        por_proceso.setdefault(pr, {"total": 0, "abiertas": 0, "cerradas": 0})["total"] += 1
+        if pr == "Facturas":
+            por_zona[f["zona"] or "—"]["total"] += 1
     for p in pend:
-        z = por_zona[p["zona"] or "—"]
-        z["abiertas"] += 1
-        z["sin_tocar"] += 1 if p["sin_tocar"] else 0
+        pr = p.get("proc") or "Facturas"
+        por_proceso.setdefault(pr, {"total": 0, "abiertas": 0, "cerradas": 0})["abiertas"] += 1
+        if pr == "Facturas":                                                            # las tarjetas de zona son de Facturas; Intercos y Complementos tienen las suyas por proceso
+            z = por_zona[p["zona"] or "—"]
+            z["abiertas"] += 1
+            z["sin_tocar"] += 1 if p["sin_tocar"] else 0
     for z in por_zona.values():
         z["cerradas"] = z["total"] - z["abiertas"]
+    for x in por_proceso.values():
+        x["cerradas"] = x["total"] - x["abiertas"]
     por_est: Dict[str, int] = defaultdict(int)
     for p in pend:
         por_est[p["est"]] += 1
@@ -706,7 +847,7 @@ def resumen(slug: str, ahora: dt.datetime) -> Dict[str, Any]:
     for p in pend:
         if p["mes_origen"] < mes_hoy:
             arr[p["mes_origen"]] += 1
-    return {"arrastre": {"total": sum(arr.values()), "por_mes": sorted(([k, v] for k, v in arr.items()), reverse=True)}, "total": len(d["facturas"]), "abiertas": len(pend), "cerradas": len(d["facturas"]) - len(pend), "por_zona": dict(por_zona),
+    return {"arrastre": {"total": sum(arr.values()), "por_mes": sorted(([k, v] for k, v in arr.items()), reverse=True)}, "por_proceso": por_proceso, "total": len(d["facturas"]), "abiertas": len(pend), "cerradas": len(d["facturas"]) - len(pend), "por_zona": dict(por_zona),
             "por_estatus": sorted(([k, v] for k, v in por_est.items()), key=lambda kv: -kv[1]), "embudo": embudo, "meses": meses_con_movimientos(slug),
             "lotes": list(reversed(d["lotes"]))[:10]}
 

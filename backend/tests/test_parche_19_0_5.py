@@ -147,27 +147,11 @@ def test_si_los_horarios_se_traslapan_el_home_sustituye_al_checador():
 
 
 # ---------------------------------------------------------------- Mesa de Facturación: zona Complementos y trackers en Historial de cargas
-def test_la_zona_complementos_carga_y_entra_a_la_config_de_produccion(tmp_path, monkeypatch):
-    from app.facturas import motor
-    from app.produccion import motor as P
-    monkeypatch.setattr(motor.astore, "data_dir", lambda: str(tmp_path))
-    ahora = dt.datetime(2026, 12, 1, 9, 0)
-    csv = "Document,Cust_Name,Folio Iscala,Zona\nC-1,ACME,10,COMPLEMENTOS\nDF-1,GM,11,DF\n"
-    filas, _ = motor.leer_lote(csv.encode(), "l.csv")
-    motor.cargar_lote("ir", filas, "l.csv", "janet@x.com", "", ahora, "2026-12-01", {}, "tracker")
-    monkeypatch.setattr(P, "config", lambda slug: {"zonas_modo": "varias", "zonas": ["DF", "MY", "MI"], "unidad": "facturas"})
-    escrito = {}
-    monkeypatch.setattr(P, "_escribir", lambda ruta, d: escrito.update(d) if isinstance(d, dict) and "zonas" in d else None)
-    motor.sincronizar_produccion("ir")
-    assert escrito["zonas"] == ["DF", "MY", "MI", "COMPLEMENTOS"]
-    assert "COMPLEMENTOS" in motor.zonas_con_facturas("ir") and motor.ZONAS_BASE[-1] == "COMPLEMENTOS"
-
-
 def test_el_tracker_ya_no_vive_en_produccion_sino_en_historial_de_cargas():
     import os
     html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert "data-fxt" not in html and "pintarTrk" not in html                      # fuera de Producción
-    assert "data-t=\"' + esc(z) + '\">Cargar tracker" in html and "'COMPLEMENTOS'" in html   # en las tarjetas de zona, con Complementos
+    assert "data-t=\"' + esc(z) + '\">Cargar tracker" in html
 
 
 # ---------------------------------------------------------------- facturas: nombre completo, arrastre de meses anteriores y bajas
@@ -255,3 +239,64 @@ def test_la_captura_de_facturas_se_lee_en_modo_oscuro():
     import os
     html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "auxiliares.html"), encoding="utf-8").read()
     assert ":root:not([data-theme=light]) .fx-f select" in html and ":root:not([data-theme=light]) .fx-f textarea" in html
+
+
+# ---------------------------------------------------------------- Mesa de Facturación: procesos Intercos y Complementos con «Quién lo trabajó»
+def _libro(hoja, filas):
+    import io
+    import openpyxl
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Otra"; ws.append(["Document"]); ws.append(["X-1"])
+    w2 = wb.create_sheet(hoja)
+    for f in filas:
+        w2.append(f)
+    b = io.BytesIO(); wb.save(b)
+    return b.getvalue()
+
+
+def test_intercos_y_complementos_leen_su_hoja_y_suman_a_quien_los_trabajo(tmp_path, monkeypatch):
+    from app.campanas import store as cstore
+    from app.facturas import motor
+    from app.produccion import motor as P
+    monkeypatch.setattr(motor.astore, "data_dir", lambda: str(tmp_path))
+    P_DIR = tmp_path / "prod"; P_DIR.mkdir()
+    gente = [{"emp": "1", "nom": "Mario", "dn": "Pérez Mario", "rol": "agente"}, {"emp": "3", "nom": "Gabriela", "dn": "Ruiz Gabriela", "rol": "agente"},
+             {"emp": "9", "nom": "Janet", "pat": "Lara", "mat": "Cora", "dn": "Lara Cora Janet", "rol": "supervisor"}]
+    monkeypatch.setattr(cstore, "agentes_de", lambda slug: [p for p in gente if p["rol"] == "agente"])
+    eq = {p["emp"]: "Janet Lara Cora" if p["emp"] == "9" else p["nom"] + " X" for p in gente}
+    intercos = _libro("Intercos", [["Customer", "Cust_Name", "Document", "Status Resguardo / Contabilidad", "COMENTARIOS MESA DE CONTROL", "Quién lo trabajó"],
+                                   ["1", "IR", "DF-0016542", "Factura enviada", "se envió", "Gaby"], ["1", "IR", "MY-0024314", "", "", "Mario"], ["1", "IR", "HA-0001511", "", "", ""]])
+    filas, av = motor.leer_lote(intercos, "i.xlsx", "Intercos")
+    assert [f["doc"] for f in filas] == ["DF-0016542", "MY-0024314", "HA-0001511"] and [f["zona"] for f in filas] == ["DF", "MY", ""]
+    assert filas[0]["estatus"] == "Factura enviada" and filas[0]["quien"] == "Gaby"
+    r = motor.cargar_lote("ir", filas, "i.xlsx", "j@x.com", "DF", dt.datetime(2026, 12, 7, 9), "2026-12-07", eq, "diaria", "Intercos")
+    assert r["proceso"] == "Intercos" and r["nuevas"] == 3 and r["sin_zona"] == 0
+    f = motor._cargar("ir")["facturas"]
+    assert (f["DF-0016542"]["ag"], f["MY-0024314"]["ag"], f["HA-0001511"]["ag"]) == ("3", "1", "") and f["DF-0016542"]["proc"] == "Intercos"
+    assert motor.cierra(motor.estado("ir", "DF-0016542", dt.datetime(2026, 12, 8))["actual"]) and not motor.cierra(motor.estado("ir", "MY-0024314", dt.datetime(2026, 12, 8))["actual"])
+    compl = _libro("Base", [["IdDocument", "Serie", "Número", "Nombre Receptor", "Status ", "Comentarios", "MESA DE AYUDA", "Quién lo trabajó"],
+                            ["1", "RR", 28847, "GA ENERGY", "Enviado por correo", None, None, "Janet"], ["2", "RR", 28556, "PRAXAIR", "Subido a portal", None, None, "Gaby"],
+                            ["3", "MM", 13467, "ELECTRO", None, None, "ok", "Mario"], ["4", "MM", 13468, "OTRO", None, None, None, "Edith"]])
+    filas, _ = motor.leer_lote(compl, "c.xlsx", "Complementos")
+    assert [f["doc"] for f in filas] == ["RR-28847", "RR-28556", "MM-13467", "MM-13468"]
+    assert [f["estatus"] for f in filas] == ["Factura enviada", "Factura enviada Portal", "OK", ""]
+    motor.cargar_lote("ir", filas, "c.xlsx", "j@x.com", "", dt.datetime(2026, 12, 7, 9), "2026-12-07", eq, "diaria", "Complementos")
+    f = motor._cargar("ir")["facturas"]
+    assert f["RR-28847"]["ag"] == "9" and f["RR-28556"]["ag"] == "3" and f["MM-13468"]["ag"] == "" and f["RR-28847"]["proc"] == "Complementos"
+    res = motor.resumen("ir", dt.datetime(2026, 12, 8))
+    assert res["por_proceso"]["Intercos"] == {"total": 3, "abiertas": 2, "cerradas": 1} and res["por_proceso"]["Complementos"]["total"] == 4
+    assert sum(z["total"] for z in res["por_zona"].values()) == 0                      # las zonas son de Facturas: lo de procesos no las infla
+    assert motor.reasignar("ir") == 0                                                  # el reparto por zona no pisa a quien el layout marcó
+
+
+def test_la_plantilla_de_cada_proceso_trae_quien_lo_trabajo_al_final():
+    import io
+    import openpyxl
+    from app.facturas import motor
+    for proc, hoja in (("Intercos", "Intercos"), ("Complementos", "Base")):
+        b, nombre = motor.plantilla_xlsx("", ["Mario Pérez", "Gabriela Ruiz"], proc)
+        wb = openpyxl.load_workbook(io.BytesIO(b))
+        assert nombre == f"Plantilla_{proc}.xlsx" and hoja in wb.sheetnames
+        enc = [c.value for c in wb[hoja][1]]
+        assert enc[-1] == "Quién lo trabajó"
+        assert [r[0].value for r in wb["Equipo"].iter_rows(min_row=2)][0] == "Janet Lara Cora"
+    assert motor.proceso_valido("intercos") == "Intercos" and motor.proceso_valido("") == "Facturas"

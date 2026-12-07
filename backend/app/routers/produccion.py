@@ -47,6 +47,13 @@ def _equipo(slug: str) -> Dict[str, str]:
     return {str(p.get("emp") or ""): str(p.get("dn") or "").strip() for p in store.agentes_de(slug) if p.get("emp")}
 
 
+def _equipo_con_supervisores(slug: str) -> Dict[str, str]:
+    """Igual que _equipo, más los supervisores: en Mesa de Facturación Janet también trabaja piezas (Intercos y Complementos) y su producción debe llevar su nombre."""
+    out = {str(p.get("emp") or ""): str(p.get("dn") or "").strip() for p in store.personal(slug) if p.get("emp") and p.get("rol") == "supervisor"}
+    out.update(_equipo(slug))
+    return out
+
+
 def _hoy() -> dt.date:
     return dt.datetime.now(ZoneInfo(cfg_app.timezone)).date()
 
@@ -177,7 +184,7 @@ def periodo(slug: str, request: Request, zona: Optional[str] = None, mes: Option
     c = motor.config(slug)
     if not c:
         return {"configurada": False}
-    out = motor.periodo(slug, c, zona or None, _hoy(), _equipo(slug), mes, dia, proceso or None)
+    out = motor.periodo(slug, c, zona or None, _hoy(), _equipo_con_supervisores(slug), mes, dia, proceso or None)
     return {"configurada": True, "hay": bool(out), **(out or {})}
 
 
