@@ -53,7 +53,7 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 3. Pendientes de Conekta = «En Espera» de la bitácora.
 4. Agente con checada de 09:00 a 18:00 que a las 20:00 se conecta en Home: en Auxiliares lo deja entrar; en la tabla de Asistencia su día muestra los dos bloques con sus horas.
 5. Entrar como supervisor, Liderazgo y administración, tocar un día pasado propio y pedir la corrección. Entrar como Dirección: aparece en avisos; aprobarla deja el día en Asistencia.
-6. Entrar como Janet a Mesa de Facturación → Historial de cargas: ver las zonas DF, MY, MI y COMPLEMENTOS con sus tres botones; Producción ya no muestra el tracker.
+6. Entrar como Janet a Mesa de Facturación → Historial de cargas: ver las zonas DF, MY y MI con sus tres botones y las tarjetas de proceso Intercos y Complementos; Producción ya no muestra el tracker.
 
 ## Marcha atrás
 Reponer `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/campanas.py`, `app/routers/produccion.py`, `app/frontend/dashboard.html` y `app/frontend/auxiliares.html` del 19.0.4. Las solicitudes ya guardadas (`lider.correcciones.json`) las ignora el 19.0.4.
