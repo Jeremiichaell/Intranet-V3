@@ -89,7 +89,7 @@ def test_el_supervisor_de_la_ficha_sale_de_la_lista_y_ya_no_aparece_si_la_hoja_l
 def test_asistencia_no_deja_a_quien_ya_salio_en_las_semanas_sin_registros_suyos():
     h = _leer("dashboard.html")
     assert "if (roster.length) t.fuera = 1;" in h                                                           # el que solo viene de lo guardado y ya no está en la plantilla
-    assert "var AGS = data.agents.filter(function (ag) { return !ag.fuera || days.some(function (d) { return ag.days[d]; }); });" in h
+    assert "var AGS = data.agents.filter(function (ag) { return !bajaPasada(ag) && (!ag.fuera || days.some(function (d) { return ag.days[d]; })); });" in h
     assert "var body = byTurno(AGS).map(" in h and "if (ag.fuera) return;" in h                             # ni en la cuadrícula de la semana ni en las retros nuevas
 
 

@@ -176,6 +176,15 @@ ZONA_COMPLEMENTOS = "COMPLEMENTOS"
 ZONAS_BASE = ("DF", "MY", "MI", ZONA_COMPLEMENTOS)                  # las zonas de siempre más complementos
 
 
+SUPERVISORA = "Janet Lara Cora"                                     # la supervisora de Mesa de Facturación, con su nombre completo del layout de supervisores
+_ES_SUPERVISORA = ("janet", "janet lara", "janet lara cora", "lara cora janet", "lara janet")
+
+
+def nombres_trabajan(equipo: Optional[List[str]] = None) -> List[str]:
+    """Lista de «Quién lo trabajó» de la plantilla: la supervisora y el equipo, todos con nombre completo."""
+    return [SUPERVISORA] + [n for n in (equipo or []) if n and _clave(n) not in _ES_SUPERVISORA]
+
+
 def zonas_de(slug: str, emp: str) -> List[str]:
     a = _cargar(slug)["config"].get("asignacion") or {}
     return sorted(z for z, v in a.items() if str(emp) in v)
@@ -334,7 +343,7 @@ def plantilla_xlsx(zona: str = "", equipo: Optional[List[str]] = None) -> Tuple[
     dv = DataValidation(type="list", formula1=f"='Catálogo de estatus'!$A$2:$A${len(CATALOGO) + 1}", allow_blank=True, showErrorMessage=False)
     ws.add_data_validation(dv)
     dv.add(f"{col}2:{col}5000")
-    nombres = ["Janet"] + [n for n in (equipo or []) if n and n.lower() != "janet"]
+    nombres = nombres_trabajan(equipo)
     eq = wb.create_sheet("Equipo")
     eq.append(["Quién lo trabajó"])
     eq["A1"].font = Font(bold=True)
@@ -352,7 +361,7 @@ def plantilla_xlsx(zona: str = "", equipo: Optional[List[str]] = None) -> Tuple[
                   "2. Solo es obligatoria «Document» (naranja). «Comentarios» es el estatus actual de la factura: elígelo de la lista o pégalo tal como lo traías.",
                   "3. Lo que no esté en «Factura enviada», «Factura enviada Portal» o «Pagado» queda como pendiente con ese estatus.",
                   "4. Una factura sin estatus entra como «Sin acción». Un estatus que no esté en el catálogo también, y la carga te avisa cuál fue.",
-                  "5. «Quién lo trabajó»: el ejecutivo que la gestionó (Mario, Edith, Gaby…) o Janet. Va junto al estatus.",
+                  "5. «Quién lo trabajó»: el ejecutivo que la gestionó (Mario, Edith, Gaby…) o Janet Lara Cora. Escríbelo con nombre completo. Va junto al estatus.",
                   "6. El rastreo empieza el día de la carga: lo anterior no se reconstruye. Una factura que ya estaba no se duplica; si su estatus cambió en tu tracker, lo último que subes es lo que vale y se agrega como movimiento nuevo.",
                   "7. Sube el archivo desde Historial de cargas, en la tarjeta de la zona que corresponde. Cada zona lleva su propio tracker."]:
         ayuda.append([linea])
@@ -367,6 +376,8 @@ def plantilla_xlsx(zona: str = "", equipo: Optional[List[str]] = None) -> Tuple[
 def _quien(texto: str, equipo: Dict[str, str]) -> Tuple[str, str]:
     """(número de empleado, nombre) de quien trabajó la factura. «Mario» o «Mario Pérez» → el ejecutivo; Janet, vacío o desconocido → ("", lo escrito o el tracker)."""
     k = _clave(texto)
+    if k in _ES_SUPERVISORA:
+        return "", SUPERVISORA
     if k:
         for emp, nom in equipo.items():
             kn = _clave(nom)
@@ -603,7 +614,8 @@ def pendientes(slug: str, ahora: dt.datetime, zonas: Optional[List[str]] = None,
             continue
         seg = (ahora - _t(ult["cuando"])).total_seconds()
         orig = (ahora - _t(movs[0]["cuando"])).total_seconds()
-        out.append({"doc": doc, "zona": f["zona"], "ag": f.get("ag") or "", "cliente": f["cliente"], "est": ult["est"], "dueno": dueno(ult["est"]), "desde": ult["cuando"],
+        origen = (f.get("fecha_lote") or f["carga"][:10])[:10]
+        out.append({"doc": doc, "zona": f["zona"], "ag": f.get("ag") or "", "cliente": f["cliente"], "est": ult["est"], "origen": origen, "mes_origen": origen[:7], "dueno": dueno(ult["est"]), "desde": ult["cuando"],
                     "lleva_s": seg, "lleva": texto_duracion(seg), "total_s": orig, "total": texto_duracion(orig), "movs": len([m for m in movs if not m.get("auto")]),
                     "sin_tocar": all(m.get("auto") for m in movs)})
     out.sort(key=lambda x: -x["lleva_s"])
@@ -637,7 +649,12 @@ def resumen(slug: str, ahora: dt.datetime) -> Dict[str, Any]:
     por_est: Dict[str, int] = defaultdict(int)
     for p in pend:
         por_est[p["est"]] += 1
-    return {"total": len(d["facturas"]), "abiertas": len(pend), "cerradas": len(d["facturas"]) - len(pend), "por_zona": dict(por_zona),
+    mes_hoy = ahora.date().isoformat()[:7]
+    arr: Dict[str, int] = defaultdict(int)
+    for p in pend:
+        if p["mes_origen"] < mes_hoy:
+            arr[p["mes_origen"]] += 1
+    return {"arrastre": {"total": sum(arr.values()), "por_mes": sorted(([k, v] for k, v in arr.items()), reverse=True)}, "total": len(d["facturas"]), "abiertas": len(pend), "cerradas": len(d["facturas"]) - len(pend), "por_zona": dict(por_zona),
             "por_estatus": sorted(([k, v] for k, v in por_est.items()), key=lambda kv: -kv[1]), "embudo": embudo, "meses": meses_con_movimientos(slug),
             "lotes": list(reversed(d["lotes"]))[:10]}
 

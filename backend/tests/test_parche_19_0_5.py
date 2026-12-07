@@ -168,3 +168,34 @@ def test_el_tracker_ya_no_vive_en_produccion_sino_en_historial_de_cargas():
     html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert "data-fxt" not in html and "pintarTrk" not in html                      # fuera de Producción
     assert "data-t=\"' + esc(z) + '\">Cargar tracker" in html and "'COMPLEMENTOS'" in html   # en las tarjetas de zona, con Complementos
+
+
+# ---------------------------------------------------------------- facturas: nombre completo, arrastre de meses anteriores y bajas
+def test_la_plantilla_y_las_cargas_usan_el_nombre_completo(tmp_path, monkeypatch):
+    import io
+    import openpyxl
+    from app.facturas import motor
+    monkeypatch.setattr(motor.astore, "data_dir", lambda: str(tmp_path))
+    b, _ = motor.plantilla_xlsx("DF", ["Mario Pérez Díaz", "Janet"])
+    ws = openpyxl.load_workbook(io.BytesIO(b))["Equipo"]
+    assert [r[0].value for r in ws.iter_rows(min_row=2)] == ["Janet Lara Cora", "Mario Pérez Díaz"]
+    assert motor._quien("Janet", {"1": "Mario Pérez Díaz"}) == ("", "Janet Lara Cora")
+    assert motor._quien("Mario", {"1": "Mario Pérez Díaz"}) == ("1", "Mario Pérez Díaz")
+
+
+def test_facturas_pendientes_de_meses_anteriores_se_cargan_y_se_marcan_como_arrastre(tmp_path, monkeypatch):
+    from app.facturas import motor
+    monkeypatch.setattr(motor.astore, "data_dir", lambda: str(tmp_path))
+    filas, _ = motor.leer_lote(b"Document,Cust_Name,Zona\nF-1,ACME,DF\nF-2,GM,DF\n", "l.csv")
+    motor.cargar_lote("ir", filas, "l.csv", "janet@x.com", "", dt.datetime(2026, 12, 10, 9, 0), "2026-12-10", {}, "tracker")
+    enero = dt.datetime(2027, 1, 12, 9, 0)
+    p = {x["doc"]: x for x in motor.pendientes("ir", enero)}
+    assert p["F-1"]["mes_origen"] == "2026-12"
+    assert motor.resumen("ir", enero)["arrastre"] == {"total": 2, "por_mes": [["2026-12", 2]]}
+    assert motor.resumen("ir", dt.datetime(2026, 12, 20, 9, 0))["arrastre"]["total"] == 0
+
+
+def test_las_bajas_se_ocultan_al_empezar_el_mes_siguiente():
+    import os
+    html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "function bajaPasada(ag)" in html and "!bajaPasada(ag) && (!ag.fuera" in html

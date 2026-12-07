@@ -285,7 +285,7 @@ def test_lo_ultimo_que_sube_janet_manda_y_se_atribuye_a_quien_lo_trabajo():
     assert (r["nuevas"], r["actualizadas"], r["repetidas"]) == (0, 1, 0)
     e = motor.estado("ir", "DF-1", d2)
     assert e["actual"] == "Factura enviada" and e["cerrada"]
-    assert e["movs"][-1]["nombre"] == "Janet" and e["movs"][-1]["auto"] is True
+    assert e["movs"][-1]["nombre"] == "Janet Lara Cora" and e["movs"][-1]["auto"] is True
     # Edith la reabre en el tracker siguiente: queda a su nombre, como movimiento suyo
     d3 = d2 + dt.timedelta(days=1)
     motor.cargar_lote("ir", h1("Dispute", "Edith"), "t3.xlsx", "s", "DF", d3, equipo=equipo)

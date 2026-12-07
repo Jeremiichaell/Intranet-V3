@@ -46,8 +46,14 @@ def _camp(slug: str) -> Dict[str, Any]:
     return d
 
 
+def _completo(p: Dict[str, Any]) -> str:
+    """Nombre completo, nombre primero («Mario Pérez Díaz»); si el registro no trae las partes, el nombre visible."""
+    partes = [str(p.get(k) or "").strip() for k in ("nom", "pat", "mat")]
+    return " ".join(x for x in partes if x) or str(p.get("dn") or "").strip()
+
+
 def _equipo(slug: str) -> Dict[str, str]:
-    return {str(p.get("emp") or ""): str(p.get("dn") or "").strip() for p in store.agentes_de(slug) if p.get("emp")}
+    return {str(p.get("emp") or ""): _completo(p) for p in store.agentes_de(slug) if p.get("emp")}
 
 
 def _activa(slug: str) -> Dict[str, Any]:
@@ -102,8 +108,8 @@ async def lote(slug: str, request: Request, archivo: UploadFile = File(...), zon
         raise HTTPException(422, "La fecha del lote no es válida.")
     if f_lote > hoy:
         raise HTTPException(422, "La fecha del lote no puede ser futura.")
-    if (hoy - f_lote).days > 62:
-        raise HTTPException(422, "La fecha del lote es demasiado antigua (máximo 62 días).")
+    if (hoy - f_lote).days > 400:                                                                   # facturas de meses atrás que siguen pendientes sí se pueden cargar
+        raise HTTPException(422, "La fecha del lote es demasiado antigua (máximo 400 días).")
     contenido = await archivo.read()
     if len(contenido) > 15_000_000:
         raise HTTPException(413, "El archivo es demasiado pesado.")

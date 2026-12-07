@@ -26,8 +26,13 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 - Historial de cargas lo ve y lo usa cualquier supervisor (Janet incluida) o Dirección que tenga la campaña; el servidor ya aceptaba la carga del supervisor.
 - Zona nueva **COMPLEMENTOS** junto a DF, MY y MI. Si Producción de la campaña ya estaba configurada, la zona se agrega sola a su lista. Cuando llegue el layout de complementos se ajusta la lectura de sus columnas.
 
+## 7 · Facturas: nombre completo, pendientes de meses anteriores y bajas
+- «Quién lo trabajó»: la plantilla (hoja Equipo) y las cargas usan nombre completo: **Janet Lara Cora** y el equipo como «Nombre Apellido Apellido». Si en un tracker viene «Janet», se guarda como Janet Lara Cora.
+- Facturas pendientes de meses atrás: la fecha del lote ahora puede ser hasta 400 días atrás (antes 62). Una factura de diciembre que se envía en enero conserva su origen (diciembre) y su envío cuenta en enero. Si el tracker de enero trae una factura que ya estaba, no se duplica. En la ficha de facturas aparece el renglón «N son arrastre de meses anteriores (…)».
+- Asistencia: una persona con baja deja de aparecer desde las semanas del mes siguiente a su baja (David Santa Rosa y Gael desaparecen de diciembre). Las semanas de noviembre y anteriores siguen mostrándola con su BAJA.
+
 ## Cómo probar
-1. `pytest tests/`: debe pasar todo (en desarrollo: 674 pasan, 10 se omiten).
+1. `pytest tests/`: debe pasar todo (en desarrollo: 677 pasan, 10 se omiten).
 2. Programar una guardia en casa (G) para un sábado a un agente que no tenga Home programado: ese día entra como Home office sin error.
 3. Pendientes de Conekta = «En Espera» de la bitácora.
 4. Agente con checada de 09:00 a 18:00 que a las 20:00 se conecta en Home: en Auxiliares lo deja entrar; en la tabla de Asistencia su día muestra los dos bloques con sus horas.
@@ -35,7 +40,7 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 6. Entrar como Janet a Mesa de Facturación → Historial de cargas: ver las zonas DF, MY, MI y COMPLEMENTOS con sus tres botones; Producción ya no muestra el tracker.
 
 ## Marcha atrás
-Reponer `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py` y `app/frontend/dashboard.html` del 19.0.4. Las solicitudes ya guardadas (`lider.correcciones.json`) las ignora el 19.0.4.
+Reponer `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/routers/facturas.py` y `app/frontend/dashboard.html` del 19.0.4. Las solicitudes ya guardadas (`lider.correcciones.json`) las ignora el 19.0.4.
 
 ## Archivos
-Modificados: `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/frontend/dashboard.html`. Nuevo: `tests/test_parche_19_0_5.py`; cambia `tests/conftest.py`.
+Modificados: `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/frontend/dashboard.html`. Nuevo: `tests/test_parche_19_0_5.py`; cambian `tests/conftest.py`, `tests/test_facturas_motor.py` y `tests/test_parche_18_26.py`.
