@@ -32,7 +32,7 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 - Asistencia: una persona con baja deja de aparecer desde las semanas del mes siguiente a su baja (David Santa Rosa y Gael desaparecen de diciembre). Las semanas de noviembre y anteriores siguen mostrándola con su BAJA.
 
 ## 8 · Modo oscuro en la vista del agente
-- En Auxiliares (vista del agente) con el equipo en modo oscuro, las filas de tickets y los botones «En espera de cliente», «Escalado» y «Cerrado» se veían con texto claro sobre fondo claro. Ahora tienen fondo oscuro translúcido, texto claro, borde visible y la barra de tiempo se distingue. Solo cambia `app/frontend/auxiliares.html`; el modo claro queda igual.
+- En Auxiliares (vista del agente) con el equipo en modo oscuro, las filas de tickets y los botones «En espera de cliente», «Escalado» y «Cerrado» se veían con texto claro sobre fondo claro. Ahora tienen fondo oscuro translúcido, texto claro, borde visible y la barra de tiempo se distingue. También en modo oscuro se leen la captura de facturas (estatus, tipo de contacto, comentarios y el buscador) y los campos de captura de trabajo: antes llevaban letra clara sobre fondo blanco. Solo cambia `app/frontend/auxiliares.html`; el modo claro queda igual.
 
 ## 9 · Mesa de Facturación: Producción desde los trackers, estatus que resuelven, sin KPIs y buscador
 - **Producción por ejecutivo:** sale de los trackers cargados (no de un layout de KPIs). Cada zona va con su ejecutivo: DF con Mario, MY con Edith y MI con Gabriela, salvo que el supervisor reparta otra cosa en la pestaña Facturas. Al sincronizar, las facturas ya cargadas sin ejecutivo (o con uno que no es de su zona y que nadie ha trabajado) pasan al de su zona; por eso antes solo aparecía Mario.
@@ -41,7 +41,7 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 - **Buscar una factura:** el cuadro conserva lo escrito y el resultado aunque la ficha se refresque, deja pegar, y además de la factura completa encuentra por número suelto (por ejemplo «0020053») o por folio, si solo hay una coincidencia. Si algo falla ahora avisa en pantalla.
 
 ## Cómo probar
-1. `pytest tests/`: debe pasar todo (en desarrollo: 682 pasan, 10 se omiten).
+1. `pytest tests/`: debe pasar todo (en desarrollo: 683 pasan, 10 se omiten).
 2. Programar una guardia en casa (G) para un sábado a un agente que no tenga Home programado: ese día entra como Home office sin error.
 3. Pendientes de Conekta = «En Espera» de la bitácora.
 4. Agente con checada de 09:00 a 18:00 que a las 20:00 se conecta en Home: en Auxiliares lo deja entrar; en la tabla de Asistencia su día muestra los dos bloques con sus horas.

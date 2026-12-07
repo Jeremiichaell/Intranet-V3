@@ -249,3 +249,9 @@ def test_mesa_de_facturacion_va_sin_pestana_de_kpis(monkeypatch):
     monkeypatch.setattr(rc, "_tiene_facturas", lambda d: True)
     monkeypatch.setattr(rc.store, "personal", lambda slug: [])
     assert rc._publica({"slug": "ir", "nombre": "Ingersoll Rand Mesa de Facturación"})["kpis"] is False
+
+
+def test_la_captura_de_facturas_se_lee_en_modo_oscuro():
+    import os
+    html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "auxiliares.html"), encoding="utf-8").read()
+    assert ":root:not([data-theme=light]) .fx-f select" in html and ":root:not([data-theme=light]) .fx-f textarea" in html
