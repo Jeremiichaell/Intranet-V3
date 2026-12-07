@@ -144,3 +144,27 @@ def test_si_los_horarios_se_traslapan_el_home_sustituye_al_checador():
     rec2 = {"e": 540, "s": 700, "j": 160, "gd": 1}                              # Home 09:00–11:40 y después checa en la oficina 13:00 (aún sin salida)
     ch._mezcla_presencial_remoto(rec2, (780, None))
     assert rec2["pres"] == {"e": 780, "s": None, "m": 0} and rec2["rem"]["m"] == 160 and rec2["s"] is None
+
+
+# ---------------------------------------------------------------- Mesa de Facturación: zona Complementos y trackers en Historial de cargas
+def test_la_zona_complementos_carga_y_entra_a_la_config_de_produccion(tmp_path, monkeypatch):
+    from app.facturas import motor
+    from app.produccion import motor as P
+    monkeypatch.setattr(motor.astore, "data_dir", lambda: str(tmp_path))
+    ahora = dt.datetime(2026, 12, 1, 9, 0)
+    csv = "Document,Cust_Name,Folio Iscala,Zona\nC-1,ACME,10,COMPLEMENTOS\nDF-1,GM,11,DF\n"
+    filas, _ = motor.leer_lote(csv.encode(), "l.csv")
+    motor.cargar_lote("ir", filas, "l.csv", "janet@x.com", "", ahora, "2026-12-01", {}, "tracker")
+    monkeypatch.setattr(P, "config", lambda slug: {"zonas_modo": "varias", "zonas": ["DF", "MY", "MI"], "unidad": "facturas"})
+    escrito = {}
+    monkeypatch.setattr(P, "_escribir", lambda ruta, d: escrito.update(d) if isinstance(d, dict) and "zonas" in d else None)
+    motor.sincronizar_produccion("ir")
+    assert escrito["zonas"] == ["DF", "MY", "MI", "COMPLEMENTOS"]
+    assert "COMPLEMENTOS" in motor.zonas_con_facturas("ir") and motor.ZONAS_BASE[-1] == "COMPLEMENTOS"
+
+
+def test_el_tracker_ya_no_vive_en_produccion_sino_en_historial_de_cargas():
+    import os
+    html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "data-fxt" not in html and "pintarTrk" not in html                      # fuera de Producción
+    assert "data-t=\"' + esc(z) + '\">Cargar tracker" in html and "'COMPLEMENTOS'" in html   # en las tarjetas de zona, con Complementos

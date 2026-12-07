@@ -172,6 +172,10 @@ def fijar_config(slug: str, activo_: Optional[bool], asignacion: Optional[Dict[s
         return d["config"]
 
 
+ZONA_COMPLEMENTOS = "COMPLEMENTOS"
+ZONAS_BASE = ("DF", "MY", "MI", ZONA_COMPLEMENTOS)                  # las zonas de siempre más complementos
+
+
 def zonas_de(slug: str, emp: str) -> List[str]:
     a = _cargar(slug)["config"].get("asignacion") or {}
     return sorted(z for z, v in a.items() if str(emp) in v)
@@ -373,7 +377,7 @@ def _quien(texto: str, equipo: Dict[str, str]) -> Tuple[str, str]:
 
 def cargar_lote(slug: str, filas: List[Dict[str, str]], archivo: str, autor: str, zona_defecto: str, ahora: dt.datetime, fecha_lote: str = "",
                 equipo: Optional[Dict[str, str]] = None, modo: str = "diaria") -> Dict[str, Any]:
-    """modo «diaria» (Historial de cargas): toda factura nueva nace «Sin acción», venga el estatus que venga. modo «tracker» (Producción): la nueva entra con el estatus del tracker
+    """modo «diaria» (Historial de cargas): toda factura nueva nace «Sin acción», venga el estatus que venga. modo «tracker» (Historial de cargas): la nueva entra con el estatus del tracker
     y lo que no esté enviado o pagado queda pendiente. En los dos, una factura que ya estaba y trae un estatus distinto toma el último.
     Lo último que sube la supervisora es la verdad: una factura que ya estaba y trae un estatus distinto recibe un movimiento nuevo con ese estatus, a nombre de quien lo trabajó.
     fecha_lote (AAAA-MM-DD, por defecto hoy) es el día al que pertenece el lote: de ahí sale el mes en Producción. El reloj de respuesta cuenta desde la hora real de la carga."""
@@ -546,8 +550,11 @@ def sincronizar_produccion(slug: str) -> int:
     es de Mesa de control y Escalada si está en otra área (ejecutivo de crédito, vendedor, ventas...). Reabrir una factura la regresa a Pendiente/Escalada."""
     from app.produccion import motor as P
     d = _cargar(slug)
-    if not P.config(slug):
-        zonas = sorted({f["zona"] for f in d["facturas"].values() if f["zona"]} | set((d["config"].get("asignacion") or {}).keys()) | {"DF", "MY", "MI"})
+    cfg = P.config(slug)
+    if cfg and cfg.get("zonas_modo") != "no" and ZONA_COMPLEMENTOS not in (cfg.get("zonas") or []):          # campañas ya configuradas: la zona nueva entra a su lista sin tocar lo demás
+        P._escribir(P._ruta(slug, "config"), dict(cfg, zonas=list(cfg.get("zonas") or []) + [ZONA_COMPLEMENTOS]))
+    if not cfg:
+        zonas = sorted({f["zona"] for f in d["facturas"].values() if f["zona"]} | set((d["config"].get("asignacion") or {}).keys()) | set(ZONAS_BASE))
         er, datos = P.validar_config({"unidad": "facturas", "pendientes": True, "horas": True, "zonas_modo": "varias", "zonas": ", ".join(zonas), "procesos_modo": "no"})
         if er or not datos:
             return 0

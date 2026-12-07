@@ -9218,7 +9218,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
         ['kpis', 'produccion', 'pendientes'].forEach(function (sec) {
           if (sec === 'kpis' && document.querySelector('.campaign-section[data-campaign="' + slug + '"][data-section="kpis"]')) return;       // las campañas que ya traen su ficha de KPIs la conservan; el SLA se agrega arriba
           var pr = document.createElement('section'); pr.className = 'campaign-section'; pr.setAttribute('data-campaign', slug); pr.setAttribute('data-section', sec); pr.style.display = 'none';
-          pr.innerHTML = sec === 'kpis' ? '<div class="card-block kpi-overview-card"><div class="kpi-grid kpi-grid-fixed"><div class="alv pdm" data-pdm="' + slug + '" data-sec="kpis" style="display:contents"></div></div></div>' : (sec === 'produccion' && FX[slug] ? '<div class="fxt" data-fxt="' + slug + '"></div>' : '') + '<div class="alv pdm" data-pdm="' + slug + '" data-sec="' + sec + '"></div>';
+          pr.innerHTML = sec === 'kpis' ? '<div class="card-block kpi-overview-card"><div class="kpi-grid kpi-grid-fixed"><div class="alv pdm" data-pdm="' + slug + '" data-sec="kpis" style="display:contents"></div></div></div>' : '<div class="alv pdm" data-pdm="' + slug + '" data-sec="' + sec + '"></div>';
           aux.parentNode.insertBefore(pr, aux);
         });
         if (FX[slug]) { var fxs = document.createElement('section'); fxs.className = 'campaign-section'; fxs.setAttribute('data-campaign', slug); fxs.setAttribute('data-section', 'facturas'); fxs.style.display = 'none'; fxs.innerHTML = '<div class="card-block"><div class="fxs" data-fx="' + slug + '"></div></div>'; aux.parentNode.insertBefore(fxs, aux); }
@@ -22619,38 +22619,20 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
     });
   }
   function pintarHist(host, slug) {
-    var st = ST[slug], r = st.resumen || { lotes: [], por_zona: {} }, asig = (st.config && st.config.asignacion) || {}, zs = ['DF', 'MY', 'MI'];
+    var st = ST[slug], r = st.resumen || { lotes: [], por_zona: {} }, asig = (st.config && st.config.asignacion) || {}, zs = ['DF', 'MY', 'MI', 'COMPLEMENTOS'];
     Object.keys(asig).concat(Object.keys(r.por_zona)).forEach(function (z) { if (z && z !== '—' && zs.indexOf(z) < 0) zs.push(z); });
     var ult = {}; r.lotes.slice().reverse().forEach(function (l) { Object.keys(l.por_zona).forEach(function (z) { ult[z] = l; }); });
-    var h = '<div class="fxs"><div class="fxs-top"><div><h3>Cargas de facturas</h3><div class="sub">Una carga por zona, con el archivo que baja la supervisora de EDX. Cada factura nueva nace «Sin acción»; las que ya estaban conservan su historial y, si traen otro estatus, vale el último. El tracker con estatus se carga en Producción.</div></div></div><div class="fxs-tiles">' +
+    var h = '<div class="fxs"><div class="fxs-top"><div><h3>Cargas de facturas</h3><div class="sub">Una carga por zona, con el archivo que baja la supervisora de EDX. Cada factura nueva nace «Sin acción»; las que ya estaban conservan su historial y, si traen otro estatus, vale el último. Aquí también se carga el tracker de Mesa de control con estatus (uno por zona): lo que no esté enviado o pagado queda pendiente y, si el estatus cambió, vale el del tracker, a nombre de quien lo trabajó. Complementos lleva su propia carga.</div></div></div><div class="fxs-tiles">' +
       zs.map(function (z) { var x = r.por_zona[z] || { total: 0, abiertas: 0, cerradas: 0 }, l = ult[z], quien = (asig[z] || []).map(function (e) { return NOMBRES[e] || e; }).join(', ');
-        return '<div class="fxs-t"><span>Zona ' + esc(z) + (quien ? ' · ' + esc(quien) : ' · sin ejecutivo') + '</span><b>' + x.total + '</b><small>' + x.abiertas + ' pendientes · ' + x.cerradas + ' cerradas</small><small>' + (l ? 'Última carga: ' + fecha(l.cuando) : 'Sin cargas todavía') + '</small><div style="margin-top:10px"><button type="button" class="eqp-btn" data-z="' + esc(z) + '">Cargar ' + esc(z) + '</button> <button type="button" class="eqp-btn" data-pl="' + esc(z) + '">Plantilla</button></div></div>'; }).join('') + '</div>';
+        return '<div class="fxs-t"><span>Zona ' + esc(z) + (quien ? ' · ' + esc(quien) : ' · sin ejecutivo') + '</span><b>' + x.total + '</b><small>' + x.abiertas + ' pendientes · ' + x.cerradas + ' cerradas</small><small>' + (l ? 'Última carga: ' + fecha(l.cuando) : 'Sin cargas todavía') + '</small><div style="margin-top:10px"><button type="button" class="eqp-btn" data-z="' + esc(z) + '">Cargar ' + esc(z) + '</button> <button type="button" class="eqp-btn" data-t="' + esc(z) + '">Cargar tracker</button> <button type="button" class="eqp-btn" data-pl="' + esc(z) + '">Plantilla</button></div></div>'; }).join('') + '</div>';
     h += '<div class="fxs-sec">Historial de cargas</div>' + (r.lotes.length ? '<table><tr><th>Cargado</th><th>Del día</th><th>Zona</th><th>Tipo</th><th>Archivo</th><th>Nuevas</th><th>Actualizadas</th><th>Sin cambios</th><th>Por quién</th></tr>' + r.lotes.map(function (l) { return '<tr><td>' + fecha(l.cuando) + '</td><td>' + esc((l.fecha || l.cuando.slice(0, 10)).split('-').reverse().join('/')) + '</td><td>' + Object.keys(l.por_zona).map(esc).join(', ') + '</td><td>' + (l.modo === 'tracker' ? 'Tracker' : 'Diaria') + '</td><td>' + esc(l.archivo) + '</td><td>' + l.nuevas + '</td><td>' + (l.actualizadas || 0) + '</td><td>' + l.repetidas + '</td><td>' + esc(l.autor || '') + '</td></tr>'; }).join('') + '</table>' : '<p class="sub">Todavía no hay cargas.</p>') + '</div>';
     host.innerHTML = h;
-  }
-  function pintarTrk(host, slug) {
-    var st = ST[slug], r = st.resumen || { lotes: [], por_zona: {} }, asig = (st.config && st.config.asignacion) || {}, zs = ['DF', 'MY', 'MI'];
-    Object.keys(asig).concat(Object.keys(r.por_zona)).forEach(function (z) { if (z && z !== '—' && zs.indexOf(z) < 0) zs.push(z); });
-    var ult = {}; r.lotes.slice().reverse().forEach(function (l) { if (l.modo === 'tracker') Object.keys(l.por_zona).forEach(function (z) { ult[z] = l; }); });
-    host.innerHTML = '<div class="fxs"><div class="fxs-top"><div><h3>Tracker de Mesa de control</h3><div class="sub">Aquí se carga el tracker con estatus (uno por zona). Lo que no esté enviado o pagado queda pendiente. Si una factura ya estaba y el estatus cambió, vale el último que subes, a nombre de quien lo trabajó. La carga diaria de «Sin acción» vive en Historial de cargas.</div></div></div><div class="fxs-tiles">' +
-      zs.map(function (z) { var x = r.por_zona[z] || { total: 0, abiertas: 0, cerradas: 0 }, l = ult[z];
-        return '<div class="fxs-t"><span>Zona ' + esc(z) + '</span><b>' + x.abiertas + '</b><small>pendientes · ' + x.cerradas + ' cerradas · ' + x.total + ' en total</small><small>' + (l ? 'Último tracker: ' + fecha(l.cuando) : 'Sin tracker todavía') + '</small><div style="margin-top:10px"><button type="button" class="eqp-btn" data-t="' + esc(z) + '">Cargar tracker ' + esc(z) + '</button> <button type="button" class="eqp-btn" data-pl="' + esc(z) + '">Plantilla</button></div></div>'; }).join('') + '</div></div>';
-  }
-  function initTrk(host) {
-    var slug = host.getAttribute('data-fxt'); host.setAttribute('data-ok', '1');
-    function refresca() { return cargaEstado(slug).then(function () { pintarTrk(host, slug); }); }
-    refresca().catch(function (e) { host.innerHTML = '<p class="sub">' + esc(e.msg || 'No se pudo cargar.') + '</p>'; });
-    host.addEventListener('click', function (e) {
-      var p = e.target.closest('button[data-pl]'); if (p) { location.href = '/api/facturas/' + slug + '/plantilla.xlsx?zona=' + encodeURIComponent(p.getAttribute('data-pl')); return; }
-      var b = e.target.closest('button[data-t]'); if (b) dialogo(host, slug, b.getAttribute('data-t'), refresca, 'tracker');
-    });
-    host._refresca = refresca;
   }
   function initHist(host) {
     var slug = host.getAttribute('data-fxh'); host.setAttribute('data-ok', '1'); host.innerHTML = '<p class="sub">Cargando…</p>';
     function refresca() { return cargaEstado(slug).then(function () { pintarHist(host, slug); }); }
     refresca().catch(function (e) { host.innerHTML = '<p class="sub">' + esc(e.msg || 'No se pudo cargar.') + '</p>'; });
-    host.addEventListener('click', function (e) { var p = e.target.closest('button[data-pl]'); if (p) { location.href = '/api/facturas/' + slug + '/plantilla.xlsx?zona=' + encodeURIComponent(p.getAttribute('data-pl')); return; } var b = e.target.closest('button[data-z]'); if (b) dialogo(host, slug, b.getAttribute('data-z'), refresca); });
+    host.addEventListener('click', function (e) { var p = e.target.closest('button[data-pl]'); if (p) { location.href = '/api/facturas/' + slug + '/plantilla.xlsx?zona=' + encodeURIComponent(p.getAttribute('data-pl')); return; } var b = e.target.closest('button[data-z]'); if (b) { dialogo(host, slug, b.getAttribute('data-z'), refresca); return; } var t = e.target.closest('button[data-t]'); if (t) dialogo(host, slug, t.getAttribute('data-t'), refresca, 'tracker'); });
     host._refresca = refresca;
   }
   function init(host) {
@@ -22684,7 +22666,6 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
       if (!h.getAttribute('data-ok')) init(h);
       else if (Date.now() - (h._t || (h._t = Date.now())) > 60000 && !document.querySelector('.fxs-dlg') && !(document.activeElement && h.contains(document.activeElement))) { h._t = Date.now(); var q = h.querySelector('#fxs-q'), keep = q ? q.value : '', out = h.querySelector('#fxs-h'), oh = out ? out.innerHTML : ''; carga(h, h.getAttribute('data-fx')).then(function () { var q2 = h.querySelector('#fxs-q'), o2 = h.querySelector('#fxs-h'); if (q2) q2.value = keep; if (o2) o2.innerHTML = oh; }).catch(function () {}); }
     });
-    document.querySelectorAll('.fxt[data-fxt]').forEach(function (h) { if (!h.offsetParent) return; if (!h.getAttribute('data-ok')) initTrk(h); else if (Date.now() - (h._t || (h._t = Date.now())) > 60000 && !document.querySelector('.fxs-dlg') && h._refresca) { h._t = Date.now(); h._refresca().catch(function () {}); } });
     document.querySelectorAll('.fxh[data-fxh]').forEach(function (h) { if (!h.offsetParent) return; if (!h.getAttribute('data-ok')) initHist(h); else if (Date.now() - (h._t || (h._t = Date.now())) > 60000 && !document.querySelector('.fxs-dlg') && h._refresca) { h._t = Date.now(); h._refresca().catch(function () {}); } });
   }, 700);
 })();

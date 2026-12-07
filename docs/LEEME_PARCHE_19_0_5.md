@@ -21,15 +21,21 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 - Una semana de octubre sigue mostrando sus códigos en la cuadrícula (nada se borra), pero sin alertas y con las tarjetas en cero. La fecha vive en `window.ATT_CONTEO_DESDE` (`dashboard.html`).
 - Horas extra y horas laboradas no cambian: ya están autorizadas o pagadas.
 
+## 6 · Mesa de Facturación (Ingersoll Rand): los trackers viven en Historial de cargas, con zona Complementos
+- El tracker de Mesa de control ya **no** está en Producción. Cada tarjeta de zona de Historial de cargas trae ahora tres botones: **Cargar** (diaria, «Sin acción»), **Cargar tracker** (con estatus) y **Plantilla**.
+- Historial de cargas lo ve y lo usa cualquier supervisor (Janet incluida) o Dirección que tenga la campaña; el servidor ya aceptaba la carga del supervisor.
+- Zona nueva **COMPLEMENTOS** junto a DF, MY y MI. Si Producción de la campaña ya estaba configurada, la zona se agrega sola a su lista. Cuando llegue el layout de complementos se ajusta la lectura de sus columnas.
+
 ## Cómo probar
-1. `pytest tests/`: debe pasar todo (en desarrollo: 665 pasan, 10 se omiten).
+1. `pytest tests/`: debe pasar todo (en desarrollo: 674 pasan, 10 se omiten).
 2. Programar una guardia en casa (G) para un sábado a un agente que no tenga Home programado: ese día entra como Home office sin error.
 3. Pendientes de Conekta = «En Espera» de la bitácora.
 4. Agente con checada de 09:00 a 18:00 que a las 20:00 se conecta en Home: en Auxiliares lo deja entrar; en la tabla de Asistencia su día muestra los dos bloques con sus horas.
 5. Entrar como supervisor, Liderazgo y administración, tocar un día pasado propio y pedir la corrección. Entrar como Dirección: aparece en avisos; aprobarla deja el día en Asistencia.
+6. Entrar como Janet a Mesa de Facturación → Historial de cargas: ver las zonas DF, MY, MI y COMPLEMENTOS con sus tres botones; Producción ya no muestra el tracker.
 
 ## Marcha atrás
-Reponer `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py` y `app/frontend/dashboard.html` del 19.0.4. Las solicitudes ya guardadas (`lider.correcciones.json`) las ignora el 19.0.4.
+Reponer `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py` y `app/frontend/dashboard.html` del 19.0.4. Las solicitudes ya guardadas (`lider.correcciones.json`) las ignora el 19.0.4.
 
 ## Archivos
-Modificados: `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/frontend/dashboard.html`. Nuevo: `tests/test_parche_19_0_5.py`; cambia `tests/conftest.py`.
+Modificados: `app/bitacora/overlay.py`, `app/routers/bitacora.py`, `app/auxiliares/store.py`, `app/routers/checadas.py`, `app/routers/auxiliares.py`, `app/routers/vacaciones.py`, `app/notify/asistencia.py`, `app/facturas/motor.py`, `app/frontend/dashboard.html`. Nuevo: `tests/test_parche_19_0_5.py`; cambia `tests/conftest.py`.
