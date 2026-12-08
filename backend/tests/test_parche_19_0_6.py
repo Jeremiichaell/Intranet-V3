@@ -245,3 +245,20 @@ def test_conectar_y_salir_piden_foto_y_ubicacion_y_direccion_las_ve(monkeypatch,
     assert r.status_code == 200 and r.headers["content-type"].startswith("image/jpeg")
     assert cl().get("/api/operativo/foto", params={"ruta": s["ev_a"]["foto"]}).status_code == 403    # el supervisor no ve fotos
     assert d.get("/api/operativo/foto", params={"ruta": "../../etc/passwd"}).status_code in (400, 404)
+
+
+def test_si_ya_paso_por_el_checador_biometrico_no_pide_foto_ni_ubicacion(monkeypatch, reloj):
+    monkeypatch.setenv("OPERATIVO_EVIDENCIA", "1")
+    import app.routers.checadas as ch
+    monkeypatch.setattr(ch, "biometrico_del_dia", lambda correo, fecha: False)
+    c = cl()
+    j = c.get("/api/operativo/estado").json()
+    assert j["evidencia"] is True and j["biometrico"] is False
+    assert c.post("/api/operativo/conectar").status_code == 400                   # home sin checador: foto y ubicación
+    monkeypatch.setattr(ch, "biometrico_del_dia", lambda correo, fecha: True)
+    j = c.get("/api/operativo/estado").json()
+    assert j["evidencia"] is False and j["biometrico"] is True
+    assert c.post("/api/operativo/conectar").json()["conectado"] is True           # presencial: sin foto
+    reloj["v"] = dt.datetime(2026, 12, 8, 17, 0)
+    s = c.post("/api/operativo/salir").json()["sesiones"][0]
+    assert s["b"] and "ev_a" not in s and "ev_b" not in s

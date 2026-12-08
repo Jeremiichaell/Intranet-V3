@@ -56,7 +56,7 @@ def _estado(s: Dict[str, Any]) -> Dict[str, Any]:
     return {"nombre": s.get("nombre") or s["correo"], "correo": s["correo"], "fecha": fecha, "hora": hora, "conectado": abierta,
             "desde": d["ses"][-1]["a"] if abierta else None, "sesiones": d["ses"], "actividades": acts, "tipos": store.TIPOS, "sugerencias": store.SUGERENCIAS_ADMIN,
             "min_conectado": store.minutos_en(d["ses"], hora), "min_actividades": sum(max(0, store.a_min(a["fin"]) - store.a_min(a["ini"])) for a in acts),
-            "programado": store.prog_de(s["correo"], fecha), "regla": _exige(s), "evidencia": store.evidencia_activa(), "puede_conectar": (not _exige(s)) or bool(store.prog_de(s["correo"], fecha)), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value,
+            "programado": store.prog_de(s["correo"], fecha), "regla": _exige(s), "evidencia": _pide_evidencia(s, fecha), "biometrico": store.evidencia_activa() and not _pide_evidencia(s, fecha), "puede_conectar": (not _exige(s)) or bool(store.prog_de(s["correo"], fecha)), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value,
             "resultado": store.resultado(store.prog_de(s["correo"], fecha), d["ses"], fecha, fecha, hora)}
 
 
@@ -83,9 +83,17 @@ class Evidencia(BaseModel):
     precision: Optional[float] = None
 
 
+def _pide_evidencia(s: Dict[str, Any], fecha: str) -> bool:
+    """Foto y ubicación solo si es home de verdad: si ya pasó por el checador biométrico ese día, se conecta y sale sin foto."""
+    if not store.evidencia_activa():
+        return False
+    from app.routers.checadas import biometrico_del_dia
+    return not biometrico_del_dia(s["correo"], fecha)
+
+
 def _ev(body: Optional[Evidencia], s: Dict[str, Any], fecha: str, hora: str, cual: str, para: str) -> Optional[Dict[str, Any]]:
     """Foto y ubicación validadas y guardadas; None si la regla está apagada. Si faltan o no sirven: 400 con un mensaje para la persona."""
-    if not store.evidencia_activa():
+    if not _pide_evidencia(s, fecha):
         return None
     if body is None or not body.foto or body.lat is None or body.lon is None:
         raise HTTPException(400, "Para %s toma tu foto y comparte tu ubicación." % para)

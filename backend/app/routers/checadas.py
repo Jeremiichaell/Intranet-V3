@@ -179,6 +179,19 @@ def _bio_del_dia(cache: Dict[str, Any], num: str, fecha: str) -> Optional[tuple]
     return x["e"], x.get("s")
 
 
+def biometrico_del_dia(correo: str, fecha: str) -> bool:
+    """True si el supervisor (por su correo) ya checó en el biométrico ese día: en ese caso el modo operativo no le pide foto ni ubicación."""
+    try:
+        from app.campanas import store as cstore
+        num = mapping.clean_num(cstore.correos().get((correo or "").lower()))
+        if not num or num not in mapping.nums_de("lider"):
+            return False
+        return _bio_del_dia(store.load_cache("lider"), num, fecha) is not None
+    except Exception:                                           # noqa: BLE001
+        log.exception("checadas: no se pudo consultar el biométrico del supervisor")
+        return False
+
+
 def _mezcla_presencial_remoto(rec: Dict[str, Any], bio: Optional[tuple]) -> None:
     """Día con dos tramos: presencial (checador) y remoto (registro de Auxiliares). Guarda cada bloque en `pres` y `rem` ({e, s, m} en minutos); el día va de la
     primera entrada a la última salida, y sus minutos son la suma de los dos bloques (el hueco entre uno y otro no cuenta)."""
