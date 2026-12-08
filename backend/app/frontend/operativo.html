@@ -84,9 +84,9 @@
   function toM(t){var p=t.split(':');return +p[0]*60+ +p[1]}
   function hm(m){m=Math.max(0,Math.round(m));return Math.floor(m/60)+':'+('0'+m%60).slice(-2)}
   function api(m,u,b){return fetch(u,{method:m,credentials:'same-origin',headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:'No se pudo completar.');return j})})}
-  function vista(n){if(SOLO){$('pc').style.display='';$('ra').style.display='none';$('rc').style.display='none';return}$('pc').style.display=n===2?'none':'';$('ra').style.display=n===2?'none':'';$('rc').style.display=n===1?'none':'';$('pv1').setAttribute('aria-selected',String(n===1));$('pv2').setAttribute('aria-selected',String(n===2))}
+  function vista(n){VN=n;if($('fx'))$('fx').style.display=(n===2||$('fx').hidden)?'none':'';if(SOLO){$('pc').style.display='';$('ra').style.display='none';$('rc').style.display='none';return}$('pc').style.display=n===2?'none':'';$('ra').style.display=n===2?'none':'';$('rc').style.display=n===1?'none':'';$('pv1').setAttribute('aria-selected',String(n===1));$('pv2').setAttribute('aria-selected',String(n===2))}
   $('pv1').onclick=function(){vista(1)};$('pv2').onclick=function(){vista(2)};$('sw-op').onclick=function(){};
-  var SOLO=false;
+  var SOLO=false,VN=1;
   function pinta(j){E=j;SOLO=j.registra_actividades===false;document.querySelector('.vbar').style.display=SOLO?'none':'';if(SOLO)vista(1);var fn=document.querySelector('#pc .fine:not([id])');if(fn&&SOLO)fn.textContent='Solo marcas tu conexión: se guarda tu hora de entrada y de salida. No registras actividades.';$('nom').textContent=j.nombre;
     var on=j.conectado;$('ring').className='ring'+(on?' live':'');$('ring').style.setProperty('--c',on?'var(--s-on)':'#9aa0b4');
     $('nm').textContent=on?'Conectado':'Sin conexión';$('chip-f').textContent=j.fecha;
@@ -145,7 +145,7 @@
   var TIPO='Operativa';
   var FX={doc:'',t0:0,nueva:false};
   function fm(t,bad){var e=$('fx-m');e.hidden=!t;e.textContent=t||'';e.className='msg'+(bad?' e':'')}
-  function fxPinta(j){var f=j.facturas,on=!!f&&j.registra_actividades!==false;$('fx').hidden=!on;
+  function fxPinta(j){var f=j.facturas,on=!!f&&j.registra_actividades!==false;$('fx').hidden=!on;$('fx').style.display=(!on||VN===2)?'none':'';
     $('t-op').hidden=on;$('t-op').parentNode.querySelector('#t-ad').style.width=on?'100%':'';if(on&&TIPO==='Operativa')tipo('Administrativa');
     if(!on)return;
     if(!$('fx-est').options.length){$('fx-est').innerHTML='<option value="" disabled selected>Elige el estatus…</option>'+f.catalogo.map(function(c){return '<option>'+esc(c.nombre)+'</option>'}).join('');$('fx-med').innerHTML='<option value="">—</option>'+f.medios.map(function(m){return '<option>'+esc(m)+'</option>'}).join('')}
