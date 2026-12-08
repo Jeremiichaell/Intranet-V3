@@ -27,9 +27,14 @@ Se instala **encima del 19.0.6**. Copiar `app/` y `tests/` sobre `backend/` y re
 - Los demás supervisores no cambian.
 - **Todos ven todo (solo en la Mesa de IR):** la lista de pendientes de cada ejecutivo de IR ya no se filtra por zona ni por ejecutivo; ven las pendientes de cualquiera (y la búsqueda ya era libre). Cambia `app/routers/facturas.py`.
 
+## 5 · Alta de personal con turno de madrugada
+- Al dar de alta (o editar el horario de) una persona de una campaña nueva, ya se acepta un turno como **22:00 a 06:00**: si la salida es menor que la entrada, se entiende que es **al día siguiente**. La jornada se calcula bien (8 h) y la comida puede caer después de la medianoche.
+- Solo se acepta si el turno dura 12 h o menos; algo como 18:00 a 09:00 sigue marcando error por posible captura equivocada. Misma hora de entrada y salida sigue siendo error.
+- Cambia `app/campanas/validar.py`.
+
 ## Marcha atrás
-Reponer `app/routers/asistencia.py` y `app/routers/facturas.py` (del 19.0.6), borrar `app/asistencia/extemporaneo.py` y `app/operativo/facturas.py`, reponer `app/facturas/motor.py` y `app/operativo/store.py` y reponer `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html` y `tests/test_parche_19_0_6.py` del 19.0.6.
+Reponer `app/campanas/validar.py`, `app/routers/asistencia.py` y `app/routers/facturas.py` (del 19.0.6), borrar `app/asistencia/extemporaneo.py` y `app/operativo/facturas.py`, reponer `app/facturas/motor.py` y `app/operativo/store.py` y reponer `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html` y `tests/test_parche_19_0_6.py` del 19.0.6.
 
 ## Archivos
 `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html`, `tests/test_parche_19_0_6.py`.
-Nuevos: `app/asistencia/extemporaneo.py`, `app/operativo/facturas.py`, `tests/test_parche_19_0_7.py`. Además cambian `app/routers/asistencia.py`, `app/routers/facturas.py`, `app/facturas/motor.py` y `app/operativo/store.py`.
+Nuevos: `app/asistencia/extemporaneo.py`, `app/operativo/facturas.py`, `tests/test_parche_19_0_7.py`. Además cambian `app/campanas/validar.py`, `app/routers/asistencia.py`, `app/routers/facturas.py`, `app/facturas/motor.py` y `app/operativo/store.py`.

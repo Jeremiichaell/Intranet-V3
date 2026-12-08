@@ -308,10 +308,10 @@ def validar_personal(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[st
         elif sal is None:
             er.append("Falta la hora de salida")
         if ent not in (None, False) and sal not in (None, False):
-            if sal <= ent:
+            if sal <= ent and (sal == ent or sal + 1440 - ent > 720):       # solo se acepta como turno de madrugada si dura 12 h o menos (22:00–06:00); si no, es un error de captura
                 er.append("La salida debe ser después de la entrada")
             else:
-                j = sal - ent
+                j = sal - ent if sal > ent else sal + 1440 - ent                 # turno de madrugada (ej. 22:00–06:00): la salida es al día siguiente
                 if j < 360 or j > 720:
                     av.append(f"Jornada de {j // 60}:{j % 60:02d} horas: revisa el horario")
         if rol == "agente":
@@ -322,9 +322,11 @@ def validar_personal(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[st
             if (ci is None) != (cf is None) and ci is not False and cf is not False:
                 er.append("La comida lleva inicio y fin (o ninguno de los dos)")
             elif ci not in (None, False) and cf not in (None, False):
-                if cf <= ci:
+                noche = ent not in (None, False) and sal not in (None, False) and sal < ent
+                ci2, cf2 = (ci + 1440 if noche and ci < ent else ci), (cf + 1440 if noche and cf < ent else cf)       # en turno de madrugada lo que cae después de la medianoche es del día siguiente
+                if cf2 <= ci2:
                     er.append("El fin de comida debe ser después del inicio")
-                elif ent not in (None, False) and sal not in (None, False) and (ci < ent or cf > sal):
+                elif ent not in (None, False) and sal not in (None, False) and (ci2 < ent or cf2 > (sal + 1440 if noche else sal)):
                     er.append("La comida debe caer dentro del turno")
         elif rol in ("team_leader", "supervisor", "administrativo"):
             if v["ci"] or v["cf"]:

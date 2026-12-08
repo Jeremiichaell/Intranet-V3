@@ -83,3 +83,18 @@ def test_solo_la_mesa_de_ir_cambia_las_demas_campanas_con_facturas_siguen_igual(
     motor.fijar_config("getnetonboarding", True, None)
     assert cl().get("/api/operativo/estado").json()["facturas"] is None            # su supervisor ve el modo operativo general
     assert motor.es_mesa_ir("Ingersoll Rand Mesa de Facturación") and motor.es_mesa_ir("Mesa de Control IR") and not motor.es_mesa_ir("Getnet Onboarding")
+
+
+def test_alta_de_personal_acepta_turno_de_madrugada_10pm_a_6am():
+    import datetime as dt
+    from app.campanas import validar as VC
+    def val(**k):
+        f = {"_fila": 2, "emp": "5010008", "pat": "Luna", "mat": "", "nom": "Marta", "rol": "Agente", "ing": "2026-12-09", "ent": "22:00", "sal": "06:00", **k}
+        return VC.validar_personal([f], VC.Contexto(dt.date(2026, 12, 8), {}, {}, campana={"posiciones": [], "multi": False}))[0]
+    r = val()
+    assert not r["er"], r["er"]                                                 # antes: «La salida debe ser después de la entrada»
+    assert not val(ci="01:00", cf="02:00")["er"]                                     # comida después de la medianoche
+    assert not val(ci="23:30", cf="00:30")["er"]
+    assert val(ci="07:00", cf="08:00")["er"]                                         # fuera del turno
+    assert val(sal="22:00")["er"]                                                    # misma hora: sigue mal
+    assert not val(ent="09:00", sal="18:00")["er"]                                   # el turno de día no cambia
