@@ -15811,7 +15811,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var h = hoSt(camp);
     if (h.busy || (!fuerza && Date.now() - h.t < 60000)) return;
     h.busy = true; h.t = Date.now();
-    fetch('/api/asistencia/' + encodeURIComponent(camp) + '/home', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    fetch(camp === 'lider' ? '/api/operativo/programados' : '/api/asistencia/' + encodeURIComponent(camp) + '/home', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         h.busy = false; if (!j) return;
@@ -15835,12 +15835,34 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       (h.activo ? '' : ' <b>La regla está apagada en el servidor: hoy el Home office sigue siendo libre.</b>') + '</div>' +
       '<div class="ho-ag" role="group" aria-label="Agentes"><label><input type="checkbox" data-ho-all="1"' + (todos ? ' checked' : '') + '> <b>Todos</b></label>' +
       ags.map(function (a) { return '<label><input type="checkbox" data-ho-ag="' + esc(a.name) + '"' + (h.sel[a.name] ? ' checked' : '') + '> ' + esc(a.name) + '</label>'; }).join('') + '</div>' +
+      (camp === 'lider' ? '<div class="ho-row"><label><input type="radio" name="ho-t" data-ho-t="dia"' + (h.tipo === 'horas' ? '' : ' checked') + '> Todo el día (horario abierto)</label><label><input type="radio" name="ho-t" data-ho-t="horas"' + (h.tipo === 'horas' ? ' checked' : '') + '> Horas en home (antes o después de la jornada presencial)</label><label>Inicio<input type="time" data-ho-h="ini" value="' + esc(h.ini || '20:00') + '"></label><label>Fin<input type="time" data-ho-h="fin" value="' + esc(h.fin || '22:00') + '"></label></div>' : '') +
       '<div class="ho-row"><label>Desde<input type="date" data-ho-d="desde" value="' + esc(h.desde) + '" min="' + todayIso() + '"></label><label>Hasta<input type="date" data-ho-d="hasta" value="' + esc(h.hasta) + '" min="' + todayIso() + '"></label>' +
       '<button class="att-btn" type="button" data-ho-act="programar" data-camp="' + camp + '"' + (h.busy ? ' disabled' : '') + '>Programar</button><button class="att-btn" type="button" data-ho-act="quitar" data-camp="' + camp + '"' + (h.busy ? ' disabled' : '') + '>Quitar</button><button class="att-btn" type="button" data-ho-act="toggle" data-camp="' + camp + '">Cerrar</button></div>' +
       (h.msg ? '<p class="ho-msg' + (h.err ? ' err' : '') + '" role="status">' + esc(h.msg) + '</p>' : '');
     var fs = Object.keys(h.dias).sort();
-    box += fs.length ? '<ul class="ho-prox">' + fs.map(function (f) { return '<li><b>' + esc(fmtDay(f)) + '</b> · ' + h.dias[f].map(function (x) { return esc(x.nombre); }).join(', ') + '</li>'; }).join('') + '</ul>' : '<p class="ho-msg">Todavía no hay Home office programado.</p>';
+    box += fs.length ? '<ul class="ho-prox">' + fs.map(function (f) { return '<li><b>' + esc(fmtDay(f)) + '</b> · ' + h.dias[f].map(function (x) { return esc(x.nombre) + (x.tipo === 'horas' ? ' (' + esc(x.ini) + '–' + esc(x.fin) + ')' : ''); }).join(', ') + '</li>'; }).join('') + '</ul>' : '<p class="ho-msg">Todavía no hay Home office programado.</p>';
     return { btn: bt, box: box + '</div>' };
+  }
+  /* 19.0.6 · Liderazgo y administración: el home del supervisor se programa aquí mismo (todo el día o por horas) y vale para entrar al modo operativo */
+  function hoLider(camp, h, nombres, a) {
+    h.busy = true; h.msg = ''; render(camp);
+    var pide = h.sups ? Promise.resolve(h.sups) : fetch('/api/operativo/supervisores', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'Solo Dirección programa el home.'); return (h.sups = j.supervisores || []); }); });
+    pide.then(function (sups) {
+      var correos = [], faltan = [];
+      nombres.forEach(function (n) { var k = normName(n), m = sups.filter(function (x) { return normName(x.nombre) === k; })[0]; if (m) correos.push(m.correo); else faltan.push(n); });
+      if (faltan.length) throw new Error('No encontré el correo de ' + faltan.slice(0, 3).join(', ') + '. Debe tener acceso como Supervisor.');
+      var tipo = h.tipo === 'horas' ? 'horas' : 'dia', f = h.desde, g = h.hasta || h.desde;
+      if (a === 'quitar') {
+        var ds = []; for (var d = f; d <= g; d = addDays(d, 1)) ds.push(d);
+        return Promise.all(correos.reduce(function (acc, c) { return acc.concat(ds.map(function (d) { return fetch('/api/operativo/programar?correo=' + encodeURIComponent(c) + '&fecha=' + d, { method: 'DELETE', credentials: 'same-origin' }); })); }, []))
+          .then(function () { return { quitado: true }; });
+      }
+      return fetch('/api/operativo/programar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ correos: correos, desde: f, hasta: g, tipo: tipo, ini: h.ini || '20:00', fin: h.fin || '22:00' }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'No se pudo guardar.'); return j; }); });
+    }).then(function (j) { h.msg = j.quitado ? 'Listo: quitaste el home programado.' : (j.cambios ? 'Listo: home programado. El supervisor lo verá al abrir el modo operativo.' : 'Ya estaba así: no hubo cambios.'); h.err = false; h.t = 0; })
+      .catch(function (er) { h.msg = er.message; h.err = true; })
+      .then(function () { h.busy = false; h.t = 0; render(camp); hoCarga(camp, true); });
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-ho-act]'); if (!b) return;
@@ -15849,6 +15871,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var nombres = Object.keys(h.sel).filter(function (k) { return h.sel[k]; });
     if (!nombres.length) { h.msg = 'Elige al menos un agente.'; h.err = true; render(camp); return; }
     if (!h.desde) { h.msg = 'Elige la fecha.'; h.err = true; render(camp); return; }
+    if (camp === 'lider') { hoLider(camp, h, nombres, a); return; }
     h.busy = true; h.msg = ''; render(camp);
     fetch('/api/asistencia/' + encodeURIComponent(camp) + '/home', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ agentes: nombres, desde: h.desde, hasta: h.hasta || h.desde, quitar: a === 'quitar' }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'No se pudo guardar.'); return j; }); })
@@ -15862,6 +15885,8 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var camp = box.getAttribute('data-ho-box'), h = hoSt(camp);
     if (t.hasAttribute('data-ho-all')) { var on = t.checked; Array.prototype.forEach.call(box.querySelectorAll('[data-ho-ag]'), function (c) { h.sel[c.getAttribute('data-ho-ag')] = on; c.checked = on; }); return; }
     if (t.hasAttribute('data-ho-ag')) { h.sel[t.getAttribute('data-ho-ag')] = t.checked; var all = box.querySelector('[data-ho-all]'); if (all) all.checked = Array.prototype.every.call(box.querySelectorAll('[data-ho-ag]'), function (c) { return c.checked; }); return; }
+    if (t.hasAttribute('data-ho-t')) { h.tipo = t.getAttribute('data-ho-t'); return; }
+    if (t.hasAttribute('data-ho-h')) { h[t.getAttribute('data-ho-h')] = t.value; return; }
     if (t.hasAttribute('data-ho-d')) { var k = t.getAttribute('data-ho-d'); h[k] = t.value; if (k === 'desde' && (!h.hasta || h.hasta < t.value)) { h.hasta = t.value; var hh = box.querySelector('[data-ho-d="hasta"]'); if (hh) hh.value = t.value; } }
   });
   function render(camp) {

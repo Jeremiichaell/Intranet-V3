@@ -82,11 +82,12 @@
     $('nm').textContent=on?'Conectado':'Sin conexión';$('chip-f').textContent=j.fecha;
     $('since').textContent=on?'Desde las '+j.desde:(j.sesiones.length?'Última salida '+j.sesiones[j.sesiones.length-1].b:'Aún no te conectas hoy');
     $('chip-e').hidden=!j.sesiones.length;if(j.sesiones.length)$('chip-e').textContent='Entrada '+j.sesiones[0].a;
-    $('b-con').hidden=on;$('b-sal').hidden=!on;T0=on?Date.now()-(j.min_conectado*60000):null;tick();
+    $('b-con').hidden=on;$('b-con').disabled=!j.puede_conectar;$('b-sal').hidden=!on;T0=on?Date.now()-(j.min_conectado*60000):null;tick();
     var pr=j.programado;$('chip-p').hidden=!pr;if(pr)$('chip-p').textContent='Home programado: '+(pr.tipo==='dia'?'todo el día':pr.ini+'–'+pr.fin);
     var rs=j.resultado&&j.resultado.programado?(RES[j.resultado.estado]||[''])[0]+' · '+hm(j.resultado.real)+' de '+hm(j.resultado.programado)+' h programadas':'';
     var px=(j.proximos||[]).filter(function(x){return x.fecha!==j.fecha}).slice(0,4).map(function(x){return x.fecha.slice(8)+'/'+x.fecha.slice(5,7)+' '+(x.tipo==='dia'?'todo el día':x.ini+'–'+x.fin)}).join(' · ');
-    $('prog').hidden=!(rs||px);$('prog').textContent=(rs?rs+'. ':'')+(px?'Próximos: '+px:'');
+    var bloq=(!j.puede_conectar&&!on)?'No tienes home programado hoy. Pídele a Dirección que lo programe para poder conectarte.':'';
+    $('prog').hidden=!(rs||px||bloq);$('prog').textContent=bloq||((rs?rs+'. ':'')+(px?'Próximos: '+px:''));
     if(j.es_direccion&&$('dir').hidden){$('dir').hidden=false;cargaEq('')}
     var h=j.actividades.map(function(a){var q=a.tipo==='Administrativa'?(a.desc||''):(a.ref||'');return '<div class="act"><div><b>'+esc(a.ini)+'–'+esc(a.fin)+'</b> · <span class="chip" style="padding:2px 8px">'+esc(a.tipo)+'</span> '+esc(q)+'<small>'+esc(a.com)+'</small></div><button type="button" data-q="'+esc(a.id)+'" aria-label="Quitar">Quitar</button></div>'}).join('');
     $('lst').innerHTML=h||'<p class="fine">Aún no registras actividades hoy.</p>';

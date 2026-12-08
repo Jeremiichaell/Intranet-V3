@@ -195,3 +195,13 @@ def resultado(prog: Optional[Dict[str, Any]], ses: List[Dict[str, Any]], fecha: 
 def registros() -> Dict[str, Dict[str, Any]]:
     """{correo: {fecha: {"ses": [...], "acts": [...]}}} de todos los supervisores (sin la programación)."""
     return {c: d for c, d in _leer().items() if c != PROG}
+
+
+def prog_desde(desde: str) -> Dict[str, Dict[str, Dict[str, Any]]]:
+    """{fecha: {correo: programación}} de `desde` en adelante."""
+    return {f: v for f, v in sorted((_leer().get(PROG) or {}).items()) if f >= desde and v}
+
+
+def regla_activa() -> bool:
+    """El supervisor solo se conecta si Dirección le programó home ese día (OPERATIVO_HOME_PROGRAMADO=0 la apaga)."""
+    return os.environ.get("OPERATIVO_HOME_PROGRAMADO", "1") != "0"

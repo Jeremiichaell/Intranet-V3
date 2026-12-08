@@ -186,3 +186,32 @@ def test_el_detalle_del_dia_muestra_las_actividades_del_home():
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     dash = open(os.path.join(base, "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert "gop: !!x.gop, act: x.act || null" in dash and "Actividades en home" in dash and "Modo operativo' : 'Auxiliares'" in dash
+
+
+def test_sin_home_programado_el_supervisor_no_se_conecta_y_direccion_si(monkeypatch):
+    monkeypatch.setenv("OPERATIVO_HOME_PROGRAMADO", "1")
+    s, d = cl(), cl(DIR, "Dirección")
+    e = s.get("/api/operativo/estado").json()
+    assert e["regla"] is True and e["puede_conectar"] is False
+    r = s.post("/api/operativo/conectar")
+    assert r.status_code == 403 and "home programado" in r.json()["detail"]
+    assert d.get("/api/operativo/estado").json()["puede_conectar"] is True                       # Dirección no necesita programación
+    assert d.post("/api/operativo/conectar").status_code == 200
+    d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-08", "tipo": "dia"})
+    assert s.get("/api/operativo/estado").json()["puede_conectar"] is True
+    assert s.post("/api/operativo/conectar").json()["conectado"] is True
+    monkeypatch.setenv("OPERATIVO_HOME_PROGRAMADO", "0")                                        # apagada: cualquiera se conecta
+    assert cl(OTRA).post("/api/operativo/conectar").status_code == 200
+
+
+def test_programados_y_supervisores_para_el_panel_de_asistencia():
+    d, s = cl(DIR, "Dirección"), cl()
+    d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-08", "hasta": "2026-12-09", "tipo": "horas", "ini": "20:00", "fin": "22:00"})
+    j = s.get("/api/operativo/programados").json()
+    assert list(j["dias"]) == ["2026-12-08", "2026-12-09"] and j["dias"]["2026-12-08"][0]["nombre"] == "Lara Cora Janet" and j["dias"]["2026-12-08"][0]["ini"] == "20:00"
+    assert any(x["correo"] == SUP for x in d.get("/api/operativo/supervisores").json()["supervisores"])
+    assert s.get("/api/operativo/supervisores").status_code == 403
+    import os
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    dash = open(os.path.join(base, "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "function hoLider(" in dash and "/api/operativo/programados" in dash and "data-ho-t=\"horas\"" in dash

@@ -41,6 +41,11 @@ def _yo(request: Request) -> Dict[str, Any]:
     return s
 
 
+def _exige(s: Dict[str, Any]) -> bool:
+    """La regla aplica a los supervisores; Dirección (quien programa) entra siempre."""
+    return store.regla_activa() and s.get("perfil") == Perfil.SUPERVISOR.value
+
+
 def _estado(s: Dict[str, Any]) -> Dict[str, Any]:
     t = store.ahora_local()
     fecha, hora = t.date().isoformat(), store.hhmm(t)
@@ -50,7 +55,7 @@ def _estado(s: Dict[str, Any]) -> Dict[str, Any]:
     return {"nombre": s.get("nombre") or s["correo"], "correo": s["correo"], "fecha": fecha, "hora": hora, "conectado": abierta,
             "desde": d["ses"][-1]["a"] if abierta else None, "sesiones": d["ses"], "actividades": acts, "tipos": store.TIPOS, "sugerencias": store.SUGERENCIAS_ADMIN,
             "min_conectado": store.minutos_en(d["ses"], hora), "min_actividades": sum(max(0, store.a_min(a["fin"]) - store.a_min(a["ini"])) for a in acts),
-            "programado": store.prog_de(s["correo"], fecha), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value,
+            "programado": store.prog_de(s["correo"], fecha), "regla": _exige(s), "puede_conectar": (not _exige(s)) or bool(store.prog_de(s["correo"], fecha)), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value,
             "resultado": store.resultado(store.prog_de(s["correo"], fecha), d["ses"], fecha, fecha, hora)}
 
 
@@ -74,6 +79,8 @@ def estado(request: Request):
 def conectar(request: Request):
     s = _yo(request)
     t = store.ahora_local()
+    if _exige(s) and not store.prog_de(s["correo"], t.date().isoformat()):
+        raise HTTPException(403, "No tienes home programado hoy. Pídele a Dirección que lo programe para poder conectarte.")
     store.conectar(s["correo"], t.date().isoformat(), store.hhmm(t))
     return _estado(s)
 
@@ -215,3 +222,21 @@ def quitar_programa(request: Request, correo: str, fecha: str):
     if not store.quitar_prog(correo, _fecha(fecha)):
         raise HTTPException(404, "Ese día no tenía home programado.")
     return {"ok": True}
+
+
+@router.get("/api/operativo/programados")
+def programados(request: Request):
+    """Home programado de hoy en adelante con nombre (lo usa el panel de Asistencia). Lo ven supervisores y Dirección."""
+    _yo(request)
+    t = store.ahora_local()
+    nombres = {p["correo"]: p["nombre"] for p in _supervisores()}
+    dias: Dict[str, List[Dict[str, Any]]] = {}
+    for f, v in store.prog_desde(t.date().isoformat()).items():
+        dias[f] = sorted(({"nombre": nombres.get(c, c), "correo": c, "tipo": x["tipo"], "ini": x["ini"], "fin": x["fin"]} for c, x in v.items()), key=lambda x: x["nombre"])
+    return {"dias": dias, "activo": store.regla_activa(), "hoy": t.date().isoformat()}
+
+
+@router.get("/api/operativo/supervisores")
+def supervisores(request: Request):
+    _direccion(request)
+    return {"supervisores": _supervisores()}

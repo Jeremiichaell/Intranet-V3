@@ -8,6 +8,7 @@ os.environ.setdefault("ASISTENCIA_VAC_DIAS", "0")      # las pruebas viejas marc
 os.environ.setdefault("AUXILIARES_HOME_PROGRAMADO", "0")      # las pruebas viejas inician Home office libremente; las del parche 18.28 encienden la regla
 os.environ.setdefault("VACACIONES_SALDOS_SEMILLA", "/nonexistent/saldos_semilla.json")      # sin saldos de Recursos Humanos salvo que la prueba los cargue
 os.environ.setdefault("BITACORA_TICKETS_DE_LA_BITACORA", "0")      # las pruebas de la capa de cargas la usan; la regla de producción (tickets de la bitácora) la prueba el parche 19.0.5
+os.environ.setdefault("OPERATIVO_HOME_PROGRAMADO", "0")      # las pruebas del modo operativo conectan sin programar; la regla (home programado para conectarse) la enciende su prueba
 os.environ.setdefault("SESSION_SECRET", "test-secret-solo-para-pruebas")
 os.environ.setdefault("ASISTENCIA_DATA_DIR", tempfile.mkdtemp(prefix="asist_test_"))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
