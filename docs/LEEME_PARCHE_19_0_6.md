@@ -9,7 +9,7 @@ Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y re
 4. **Asistencia, home + site el mismo día, para supervisores y agentes:** se muestran por separado y se suman; lo que pase de 8 h laboradas (1 h de comida) es extra por autorizar y aparece en la lista de extras. Si el home quedó abierto y luego checa en site, el home termina en esa checada.
 5. **Ficha del día más limpia:** Horario programado, Entrada Site, Entrada Home, Horas laboradas, Extra, Evidencia y Origen (sin «Registrada por» ni actividades del home).
 6. **Asistencia, ajustes de uso:** incidencias en orden alfabético, cuadros de edición fijos que bloquean el scroll de fondo, desplegables que no se cierran al hacer scroll.
-7. **Historial de cargas para el supervisor de la campaña** (Janet en Mesa de Facturación): ve solo el de las campañas donde es supervisor.
+7. **Historial de cargas para el supervisor de la campaña** (Janet en Mesa de Facturación): ve el de las campañas donde es supervisor y desde ahí carga los trackers y layouts: **MY (Monterrey), MI, DF (MYDF), Intercos y Complementos** («Cargar» y «Cargar tracker» por zona, y «Cargar Intercos» / «Cargar Complementos», cada uno con su plantilla).
 
 ## 1 · Interruptor «Supervisión / Modo operativo»
 - En el dash, **centrado en el encabezado**, los **Supervisores y Dirección** ven el interruptor «Supervisión / Modo operativo» (cristal, mismo tamaño en el dash y en `/operativo`). Se puede pasar de uno al otro sin cerrar la jornada.
@@ -72,5 +72,6 @@ Nuevos: `app/operativo/__init__.py`, `app/operativo/store.py`, `app/routers/oper
 
 ## Historial de cargas para el supervisor de la campaña (Janet en Mesa de Facturación)
 - El enlace ya se mostraba desde el 19.0.5, pero el servidor solo mandaba el historial a Jeremy y a Janet le llegaba vacío. Ahora un **Supervisor** ve el Historial de cargas **solo de las campañas dadas de alta donde es supervisor** (por correo o nombre en el layout). Lo de Conekta y las demás campañas sigue siendo de Jeremy; Dirección que no es Jeremy y los agentes siguen sin verlo.
+- En su Historial de cargas de Mesa de Facturación Janet puede **cargar los trackers de MY (Monterrey), MI y DF, y los layouts de Intercos y Complementos** (probado con un supervisor de una campaña de facturación). Requiere que figure como supervisora de la campaña en el layout.
 - Deshacer una carga sigue igual: cualquiera solo la suya; Jeremy, cualquiera.
 - Archivos: `app/routers/bitacora.py`, `tests/test_bitacora.py`.
