@@ -179,7 +179,7 @@ def _reingresos() -> list:
 
 
 def _historial_visible(s: dict) -> List[Dict[str, Any]]:
-    """Jeremy: todo el historial. Un Supervisor: solo los lotes de las campañas dadas de alta donde él es supervisor (parche 19.0.6). Los demás: nada."""
+    """Jeremy: todo el historial. Un Supervisor: solo los lotes de las campañas dadas de alta donde él es supervisor (parche 19.0.5). Los demás: nada."""
     if _es_jeremy(s):
         return [_lote_publico(l) for l in store.lotes(todas=True)]
     if s.get("perfil") != Perfil.SUPERVISOR.value:

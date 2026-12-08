@@ -2392,7 +2392,7 @@
      esquina (arriba-derecha, junto a logout), se movieron a arriba-izquierda. Cerrar sesión se
      queda solo en su esquina de siempre.
      ============================================================ */
-  /* 19.0.6 · interruptor Supervisión / Modo operativo (supervisores y Dirección): mismo cristal y iconos que el de Ticket / Portafolio, a la izquierda de la campanita */
+  /* 19.0.5 · interruptor Supervisión / Modo operativo (supervisores y Dirección): mismo cristal y iconos que el de Ticket / Portafolio, a la izquierda de la campanita */
   .op-sw { display:inline-flex; gap:0; padding:4px; height:42px; box-sizing:border-box; background:var(--surface-nav); backdrop-filter:var(--glass-blur-soft); -webkit-backdrop-filter:var(--glass-blur-soft); border:1px solid var(--glass-border); border-top-color:var(--glass-border-top); border-radius:999px; box-shadow:var(--glass-shadow-soft); }
   .op-sw[hidden] { display:none; }
   .brand-row > .op-sw { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); }
@@ -15927,7 +15927,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     box += fs.length ? '<ul class="ho-prox">' + fs.map(function (f) { return '<li><b>' + esc(fmtDay(f)) + '</b> · ' + h.dias[f].map(function (x) { return esc(x.nombre) + (x.tipo === 'horas' ? ' (' + esc(x.ini) + '–' + esc(x.fin) + ')' : ''); }).join(', ') + '</li>'; }).join('') + '</ul>' : '<p class="ho-msg">Todavía no hay Home office programado.</p>';
     return { btn: bt, box: box + '</div>' };
   }
-  /* 19.0.6 · Liderazgo y administración: el home del supervisor se programa aquí mismo (todo el día o por horas) y vale para entrar al modo operativo */
+  /* 19.0.5 · Liderazgo y administración: el home del supervisor se programa aquí mismo (todo el día o por horas) y vale para entrar al modo operativo */
   function hoLider(camp, h, nombres, a, cb) {
     h.busy = true; h.msg = ''; render(camp);
     var pide = h.sups ? Promise.resolve(h.sups) : fetch('/api/operativo/supervisores', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
