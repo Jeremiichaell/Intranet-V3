@@ -48,7 +48,7 @@ def _estado(s: Dict[str, Any]) -> Dict[str, Any]:
     abierta = bool(d["ses"]) and d["ses"][-1].get("b") is None
     acts = sorted(d["acts"], key=lambda a: a["ini"])
     return {"nombre": s.get("nombre") or s["correo"], "correo": s["correo"], "fecha": fecha, "hora": hora, "conectado": abierta,
-            "desde": d["ses"][-1]["a"] if abierta else None, "sesiones": d["ses"], "actividades": acts, "tipos": store.TIPOS,
+            "desde": d["ses"][-1]["a"] if abierta else None, "sesiones": d["ses"], "actividades": acts, "tipos": store.TIPOS, "sugerencias": store.SUGERENCIAS_ADMIN,
             "min_conectado": store.minutos_en(d["ses"], hora), "min_actividades": sum(max(0, store.a_min(a["fin"]) - store.a_min(a["ini"])) for a in acts),
             "programado": store.prog_de(s["correo"], fecha), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value,
             "resultado": store.resultado(store.prog_de(s["correo"], fecha), d["ses"], fecha, fecha, hora)}
@@ -88,7 +88,8 @@ def salir(request: Request):
 
 class Actividad(BaseModel):
     tipo: str = Field(..., max_length=40)
-    ref: str = Field("", max_length=60)
+    ref: str = Field("", max_length=400)             # operativa: números de factura o folio, separados por coma o espacio
+    desc: str = Field("", max_length=80)             # administrativa: qué actividad fue
     ini: str
     fin: str
     comentario: str = Field("", max_length=500)
@@ -103,13 +104,29 @@ def registrar(body: Actividad, request: Request):
         raise HTTPException(422, "Escribe la hora de inicio y la de fin.")
     if store.a_min(body.fin) <= store.a_min(body.ini):
         raise HTTPException(422, "La hora de fin debe ser después de la de inicio.")
+    ref, desc = "", ""
+    if body.tipo == "Operativa":
+        vistos, nums = set(), []
+        for x in re.split(r"[,;\s]+", body.ref.strip()):
+            if x and x.upper() not in vistos:
+                vistos.add(x.upper())
+                nums.append(x)
+        if not nums:
+            raise HTTPException(422, "Escribe el número de factura o de folio.")
+        if len(nums) > 20 or any(len(x) > 30 for x in nums):
+            raise HTTPException(422, "Revisa los números: hasta 20, de máximo 30 caracteres cada uno.")
+        ref = ", ".join(nums)                         # cada número una sola vez
+    else:
+        desc = re.sub(r"\s+", " ", body.desc).strip()
+        if not desc:
+            raise HTTPException(422, "Escribe qué actividad realizaste (por ejemplo: presentación, reporte, gestión de equipo).")
     com = body.comentario.strip()
     if not com:
         raise HTTPException(422, "El comentario es obligatorio: cuenta brevemente qué hiciste.")
     t = store.ahora_local()
     if store.a_min(body.ini) > store.a_min(store.hhmm(t)):
         raise HTTPException(422, "La actividad no puede empezar en el futuro.")
-    store.actividad(s["correo"], t.date().isoformat(), body.tipo, body.ref.strip(), body.ini, body.fin, com, store.hhmm(t))
+    store.actividad(s["correo"], t.date().isoformat(), body.tipo, ref, desc, body.ini, body.fin, com, store.hhmm(t))
     return _estado(s)
 
 

@@ -3,11 +3,15 @@
 Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y reiniciar el servicio. No crea tablas ni pide SQL: guarda en `operativo_supervisores.json` dentro de la carpeta de datos de Asistencia (`ASISTENCIA_DATA_DIR`).
 
 ## 1 · Interruptor «Supervisión / Modo operativo»
-- En el dash, junto al logo, los **Supervisores y Dirección** ven el interruptor. «Supervisión» es el panel de siempre; «Modo operativo» abre la pantalla del supervisor como agente.
+- En el dash, a la **izquierda de la campanita** (que queda junto a Grupo CSI), los **Supervisores y Dirección** ven el interruptor, con la misma receta de cristal y **solo iconos**, como el de Ticket / Portafolio: el icono de supervisor es el panel de siempre; el del ticket abre el modo operativo.
 
 ## 2 · Pantalla de modo operativo (`/operativo`)
 - Mismo diseño que la pantalla de Auxiliares del agente, pero sin comida, personal ni demás auxiliares: el estado es solo **Conectado** (con su cronómetro) y se cierra con «Registrar mi salida».
-- Pestaña **Registrar actividad**: tipo (Factura, Generación de reporte, Folio, Revisión con el equipo, Otro), factura o folio opcional, **hora de inicio y de fin** y **comentario obligatorio**. La actividad no puede empezar en el futuro ni terminar antes de empezar. Se puede quitar una actividad del día.
+- Pestaña **Operativo**: el estado Conectado con su cronómetro y, al lado, **Registrar actividad** con solo dos tipos:
+  - **Operativa:** número(s) de factura o folio (obligatorio; si son varios, separados por coma; cada número cuenta una sola vez).
+  - **Administrativa:** qué actividad realizó (obligatorio; sugerencias: presentación, reporte, gestión de equipo, tareas administrativas, otro).
+  - En ambas: **hora de inicio y de fin** y **comentario obligatorio**. No puede empezar en el futuro ni terminar antes de empezar.
+- Pestaña **Récord de actividades**: la lista de todo lo que hizo mientras estuvo conectado (con su tipo, horas y comentario, y la opción de quitar) y los totales de horas operativas, administrativas y en total.
 - Cada quien ve y registra solo lo suyo. Un agente no entra.
 
 ## 3 · Home programado de supervisores y cumplimiento (solo Dirección programa)
@@ -22,7 +26,7 @@ Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y re
 
 ## Cómo probar
 1. `pytest tests/`: debe pasar todo.
-2. Entrar como Supervisor: el interruptor aparece junto al logo. Pulsar «Modo operativo», «Conectarme», registrar una actividad con comentario y ver que queda en «Actividades de hoy». Recargar: se conserva.
+2. Entrar como Supervisor: el interruptor aparece junto al logo. Pulsar el icono del ticket, «Conectarme», registrar una actividad operativa (con número) y una administrativa (con descripción) y verlas en «Récord de actividades». Recargar: se conserva.
 3. Sin comentario o con la hora de fin antes de la de inicio, la pantalla avisa y no guarda.
 
 ## Marcha atrás

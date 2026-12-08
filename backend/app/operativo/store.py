@@ -14,7 +14,8 @@ from typing import Any, Dict, List, Optional
 from app.asistencia import store as _asist
 from app.auxiliares import store as _ax
 
-TIPOS = ["Factura", "Generación de reporte", "Folio", "Revisión con el equipo", "Otro"]
+TIPOS = ["Operativa", "Administrativa"]
+SUGERENCIAS_ADMIN = ["Presentación", "Reporte", "Gestión de equipo", "Tareas administrativas", "Otro"]
 _LOCK = threading.Lock()
 
 
@@ -83,8 +84,8 @@ def salir(correo: str, fecha: str, hora: str) -> None:
     _con_dia(correo, fecha, f)
 
 
-def actividad(correo: str, fecha: str, tipo: str, ref: str, ini: str, fin: str, comentario: str, creada: str) -> Dict[str, Any]:
-    a = {"id": uuid.uuid4().hex[:10], "tipo": tipo, "ref": ref, "ini": ini, "fin": fin, "com": comentario, "creada": creada}
+def actividad(correo: str, fecha: str, tipo: str, ref: str, desc: str, ini: str, fin: str, comentario: str, creada: str) -> Dict[str, Any]:
+    a = {"id": uuid.uuid4().hex[:10], "tipo": tipo, "ref": ref, "desc": desc, "ini": ini, "fin": fin, "com": comentario, "creada": creada}
     _con_dia(correo, fecha, lambda d: d["acts"].append(a))
     return a
 

@@ -29,7 +29,7 @@ def reloj(tmp_path, monkeypatch):
 
 
 def act(**o):
-    d = {"tipo": "Factura", "ref": "DF-0020053", "ini": "09:00", "fin": "09:30", "comentario": "Revisé la factura y la mandé al cliente"}
+    d = {"tipo": "Operativa", "ref": "DF-0020053", "desc": "", "ini": "09:00", "fin": "09:30", "comentario": "Revisé la factura y la mandé al cliente"}
     d.update(o)
     return d
 
@@ -37,7 +37,7 @@ def act(**o):
 def test_conectar_registrar_y_salir(reloj):
     c = cl()
     j = c.get("/api/operativo/estado").json()
-    assert j["conectado"] is False and j["fecha"] == "2026-12-08" and j["tipos"][0] == "Factura"
+    assert j["conectado"] is False and j["fecha"] == "2026-12-08" and j["tipos"] == ["Operativa", "Administrativa"]
     j = c.post("/api/operativo/conectar").json()
     assert j["conectado"] and j["desde"] == "09:30"
     reloj["v"] = dt.datetime(2026, 12, 8, 17, 0)                   # 11:00
@@ -133,3 +133,26 @@ def test_validaciones_de_la_programacion():
     assert d.post("/api/operativo/programar", json={**base, "hasta": "2027-03-01"}).status_code == 422
     assert d.post("/api/operativo/programar", json={**base, "tipo": "dia"}).status_code == 200
     assert cl().get("/api/operativo/equipo").status_code == 403
+
+
+def test_actividad_operativa_pide_numeros_unicos_y_administrativa_pide_descripcion():
+    c = cl()
+    assert c.post("/api/operativo/actividad", json=act(ref="  ")).status_code == 422                      # operativa sin número
+    assert c.post("/api/operativo/actividad", json=act(tipo="Administrativa", ref="", desc=" ")).status_code == 422
+    j = c.post("/api/operativo/actividad", json=act(ref="DF-1, df-1  DF-2;DF-3,DF-2")).json()
+    assert j["actividades"][0]["ref"] == "DF-1, DF-2, DF-3"                                                 # cada número una sola vez
+    j = c.post("/api/operativo/actividad", json=act(tipo="Administrativa", ref="", desc="  Gestión   de equipo ", ini="09:10", fin="09:20")).json()
+    a = [x for x in j["actividades"] if x["tipo"] == "Administrativa"][0]
+    assert a["desc"] == "Gestión de equipo" and a["ref"] == ""
+    assert "Presentación" in j["sugerencias"]
+    assert c.post("/api/operativo/actividad", json=act(ref=",".join("N%d" % i for i in range(25)))).status_code == 422
+
+
+def test_pantalla_con_record_dos_tipos_e_interruptor_con_iconos():
+    import os
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    op = open(os.path.join(base, "app", "frontend", "operativo.html"), encoding="utf-8").read()
+    assert "Récord de actividades" in op and 'id="t-ad"' in op and "Administrativa" in op and "<option" not in op.split('id="f"')[1].split("</form>")[0]
+    dash = open(os.path.join(base, "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert dash.index('id="opSw"') < dash.index('id="ncWrap"')                                              # el interruptor va a la izquierda de la campanita
+    assert "Supervisión</button>" not in dash.split('id="opSw"')[1].split("</div>")[0]                       # solo iconos
