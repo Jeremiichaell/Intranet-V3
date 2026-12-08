@@ -118,6 +118,8 @@ def _con_guardias(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dic
             rec["gcor"] = 1
         if rec.get("gd"):                                           # parche 19.0.5: si ese día también hay checadas del biométrico, se conservan los dos bloques (presencial y remoto)
             _mezcla_presencial_remoto(rec, _bio_del_dia(cache, num, r["fecha"]))
+            if rec.get("pres") and rec.get("rem"):                  # parche 19.0.6: igual que el supervisor, site + home el mismo día: lo que pasa de 8 h laboradas (1 h de comida) es extra por autorizar
+                rec["x"] = max(0, rec["pres"]["m"] + rec["rem"]["m"] - 60 - 480)
         days.setdefault(num, {})[r["fecha"]] = rec
     for (num, fecha), rec in op.items():                            # parche 19.0.6: el modo operativo del supervisor es su bloque Home; se suma al del checador si no se traslapan
         _mezcla_presencial_remoto(rec, _bio_del_dia(cache, num, fecha))
@@ -200,6 +202,8 @@ def _mezcla_presencial_remoto(rec: Dict[str, Any], bio: Optional[tuple]) -> None
     if not bio or rec.get("e") is None:
         return
     be, bs = bio
+    if rec.get("s") is None and be > rec["e"]:                      # el home sigue abierto y después llegó al site: el home termina cuando checó (el checador cuenta aparte y se suman)
+        rec["s"] = be
     if not ((bs is not None and bs <= rec["e"]) or (rec.get("s") is not None and rec["s"] <= be)):
         return                                                      # los horarios se traslapan: es el mismo turno (el registro Home sustituye al checador, como siempre)
     pm = (bs - be) if (bs is not None and bs > be) else 0

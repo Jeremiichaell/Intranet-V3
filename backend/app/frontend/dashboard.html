@@ -14897,7 +14897,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     if (p.sal == null) { if (d >= today) { o.cls = 'pch-live'; o.main = p.g ? 'en guardia' : 'en turno'; } else { o.cls = 'pch-miss'; o.main = 'sin salida'; } return o; }
     if (p.bad || p.site == null) { o.cls = 'pch-miss'; o.main = 'revisar'; return o; }
     o.site = p.site; o.lab = Math.max(0, p.site - COMIDA); o.main = hm(o.lab);       // laboradas = en sitio − 1 h fija de comida
-    if (p.g) { o.g = 1; o.sub = p.gp ? 'checador' : 'plataforma'; if (!p.gj) o.ex = o.lab; else if (p.gop && p.x > 0) { o.ex = p.x; o.sub = '+' + hm(p.x); } return o; }      // guardia de fin de semana: cuentan TODAS las horas (sin 8 h ni tolerancia). Si la campaña la trata como jornada (gj, Conekta) es parte de su bolsa de horas: no es extra ni se autoriza; si no, pasa por autorización como extra
+    if (p.g) { o.g = 1; o.sub = p.gp ? 'checador' : 'plataforma'; if (!p.gj) o.ex = o.lab; else if ((p.gop || (p.pres && p.rem)) && p.x > 0) { o.ex = p.x; o.sub = '+' + hm(p.x); } return o; }      // guardia de fin de semana: cuentan TODAS las horas (sin 8 h ni tolerancia). Si la campaña la trata como jornada (gj, Conekta) es parte de su bolsa de horas: no es extra ni se autoriza; si no, pasa por autorización como extra
     if (p.off) {      // día que viene del sistema de asistencia: incidencias de RH; la extra es la de RH (p.xs 'rh') o, si RH la tiene apagada (desde el 1-oct-2026), la que calcula el servidor con la regla de 8 h laboradas (p.xs 'dash')
       var inc = p.inc || [];
       o.own = Math.max(0, o.lab - JORNADA_LABOR);       // lo que saldría con la regla de 8 h laboradas (solo para avisar si difiere)
@@ -14950,7 +14950,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       var rec = pn.recs[k];
       days.forEach(function (d) {
         var p = rec.days[d]; if (!p || d > today) return;
-        if (p.gj) return;      // guardia como parte de la jornada: no entra a la lista de extras
+        if (p.gj && !(p.pres && p.rem && p.x > 0)) return;      // guardia como parte de la jornada: no entra a la lista de extras (salvo site + home el mismo día con horas pasadas de 8 h)
         var o = dayInfo(p, d, today); if (!o.ex && !(p.g && p.sal != null)) return;
         var key = k + '|' + d; out.push({ rk: k, d: d, key: key, rec: rec, p: p, ex: o.ex, state: o.ex ? (authOf(st, k, d, p) || 'pend') : 'rev' });
       });
@@ -15507,17 +15507,17 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var today = todayIso(), o = dayInfo(p, d, today), a = authOf(st, rk, d, p), sch = schedFor(rec.num, rec.name), edit = canEdit();
     var ag = st.data && st.data.agents.filter(function (x) { return normName(x.name) === normName(name); })[0], code = ag ? ag.days[d] : '', note = (ag && ag.notes && ag.notes[d]) || '';
     var man = ag && ag.man && ag.man[d], auto = ag && ag.auto && ag.auto[d];
-    var origen = man ? (man === 'R' ? 'Retardo puesto a mano por el supervisor (el segundo check no lo cambia)' : 'Asistencia puesta a mano por el supervisor') : (code && !auto ? 'Incidencia capturada por el supervisor' : (p.g ? (p.gp ? 'Checador (biométrico)' : p.gop && p.pres && p.rem ? 'Checador (biométrico) y Plataforma (Modo operativo)' : p.gop ? 'Plataforma (Modo operativo, con foto y ubicación)' : 'Plataforma (registro del agente en Auxiliares, con foto y ubicación)') : 'Checador (biométrico)'));
+    var origen = man ? (man === 'R' ? 'Retardo puesto a mano por el supervisor (el segundo check no lo cambia)' : 'Asistencia puesta a mano por el supervisor') : (code && !auto ? 'Incidencia capturada por el supervisor' : (p.g ? (p.gp ? 'Checador (biométrico)' : p.gop && p.pres && p.rem ? 'Checador (biométrico) y Plataforma (Modo operativo)' : p.pres && p.rem ? 'Checador (biométrico) y Plataforma (registro del agente en Auxiliares, con foto y ubicación)' : p.gop ? 'Plataforma (Modo operativo, con foto y ubicación)' : 'Plataforma (registro del agente en Auxiliares, con foto y ubicación)') : 'Checador (biométrico)'));
     function row(l, v) { return v == null || v === '' ? '' : '<div class="att-fi-r"><span>' + esc(l) + '</span><b>' + v + '</b></div>'; }
     var ent = p.ent != null ? clk(p.ent) + (p.r > 0 ? ' · retardo ' + p.r + ' min' : '') : '—';
     var sal = p.sal != null ? clk(p.sal) + (p.sa ? ' · anticipada ' + p.sa + ' min' : '') : (p.ent != null ? (d >= today ? (p.g ? (p.gop ? 'sigue conectado' : 'en guardia') : 'en turno') : 'sin salida') : '—');
-    var exTxt = o.ex ? '<span class="att-fi-st ' + (a === 'ok' ? 'o' : a === 'no' ? 'n' : 'p') + '">+' + hm(o.ex) + ' h · ' + (a === 'ok' ? 'autorizada' : a === 'no' ? 'rechazada' : 'por autorizar') + '</span>' : (p.gj ? 'parte de su jornada (no es extra)' : '');
+    var exTxt = o.ex ? '<span class="att-fi-st ' + (a === 'ok' ? 'o' : a === 'no' ? 'n' : 'p') + '">+' + hm(o.ex) + ' h · ' + (a === 'ok' ? 'autorizada' : a === 'no' ? 'rechazada' : 'por autorizar') + '</span>' : (p.gj && !(p.pres && p.rem) ? 'parte de su jornada (no es extra)' : '');
     var cod = code ? (man === 'R' ? 'R' : man ? 'A' : code) : '';
     function blk(b) { return b ? clk(b.e) + ' – ' + (b.s != null ? clk(b.s) : 'sin salida') + (b.m ? ' · <b>' + hm(b.m) + ' h</b>' : '') : ''; }
     var mix = !!(p.pres && p.rem), rg = function (b) { return b ? clk(b.e) + ' – ' + (b.s != null ? clk(b.s) : 'sin salida') : ''; };      // día con site y home: cada tramo en su fila, sin repetir entrada y salida generales
     var rows = row('Horario programado', sch ? esc(schedRange(sch)) + (sch.ci != null ? ' · comida ' + clk(sch.ci) + '–' + clk(sch.cf) : '') : '') +
       (mix ? row('Entrada Site', rg(p.pres)) + row('Entrada Home', rg(p.rem)) : '') +
-      (mix ? '' : row(p.gop ? 'Entrada Home' : 'Entrada', esc(ent))) + row('Registrada por', p.ent != null ? (mix ? 'Biométrico (site) y plataforma (home)' : p.g && !p.gp ? 'Plataforma (' + (p.gop ? 'Modo operativo' : 'Auxiliares') + ')' : 'Checador (biométrico)') : '') +
+      (mix ? '' : row(p.gop ? 'Entrada Home' : 'Entrada', esc(ent))) +
       row('Comida', p.sc != null && p.rc != null ? clk(p.sc) + '–' + clk(p.rc) + ' (' + (p.rc - p.sc) + ' min)' : '') + (mix ? '' : row(p.gop ? 'Salida Home' : 'Salida', esc(sal))) + sdFichaRow(rec.name, d) +
       row('Horas laboradas', o.lab != null ? '<b>' + hm(o.lab) + ' h</b> <small>(' + (mix ? hm(p.pres.m || 0) + ' h en site + ' + hm(p.rem.m || 0) + ' h en home' : hm(o.site) + ' en sitio') + ' − 1 h de comida)</small>' : '') +
       row('Extra', exTxt) + '@@ACT@@' + row('Faltan', o.short ? hm(o.short) + ' h' : '') +

@@ -190,7 +190,7 @@ def test_el_detalle_del_dia_muestra_las_actividades_del_home():
     import os
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     dash = open(os.path.join(base, "app", "frontend", "dashboard.html"), encoding="utf-8").read()
-    assert "gop: !!x.gop, act: x.act || null" in dash and "Actividades en home" not in dash and "Entrada Home" in dash and "Modo operativo' : 'Auxiliares'" in dash
+    assert "gop: !!x.gop, act: x.act || null" in dash and "Actividades en home" not in dash and "Entrada Home" in dash and "row('Registrada por'" not in dash
 
 
 def test_sin_home_programado_el_supervisor_no_se_conecta_y_direccion_si(monkeypatch):
@@ -295,7 +295,7 @@ def test_las_incidencias_del_menu_de_la_celda_van_en_orden_alfabetico():
 def test_el_detalle_del_dia_separa_entrada_site_y_home_y_no_lista_actividades():
     html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert "row('Horario programado'" in html and "row('Entrada Site', rg(p.pres))" in html and "row('Entrada Home', rg(p.rem))" in html and "'Salida Home'" in html and "sigue conectado" in html
-    assert "'Biométrico (site) y plataforma (home)'" in html and "h en site + '" in html
+    assert "'Checador (biométrico) y Plataforma (registro del agente en Auxiliares" in html and "row('Registrada por'" not in html and "h en site + '" in html
 
 
 def test_jornada_presencial_9_a_18_mas_home_de_19_a_21_son_dos_horas_extra(monkeypatch, reloj):
@@ -315,3 +315,28 @@ def test_jornada_presencial_9_a_18_mas_home_de_19_a_21_son_dos_horas_extra(monke
     rec["x"] = max(0, rec["pres"]["m"] + rec["rem"]["m"] - 60 - 480)
     assert rec["x"] == 120 and (rec["e"], rec["s"]) == (540, 1260)
     assert "rec[\"x\"] = max(0, rec[\"pres\"][\"m\"] + rec[\"rem\"][\"m\"] - 60 - 480)" in open(ch.__file__, encoding="utf-8").read()
+
+
+def test_el_agente_con_site_y_home_el_mismo_dia_tambien_genera_extra():
+    """Igual que el supervisor: 9–18 en el checador + 19–21 en home de Auxiliares = ~2 h extra por autorizar (sin tocar el home puro)."""
+    from app.routers import checadas as ch
+    rec = {"e": 1144, "s": 1265, "j": 121, "r": 0, "sa": 0, "x": 0, "i": [], "g": 1, "gj": 1, "gd": 1}
+    ch._mezcla_presencial_remoto(rec, (545, 1084))
+    assert rec["pres"]["m"] == 539 and rec["rem"]["m"] == 121
+    assert max(0, rec["pres"]["m"] + rec["rem"]["m"] - 60 - 480) == 120
+    src = open(ch.__file__, encoding="utf-8").read()
+    assert src.count('rec["x"] = max(0, rec["pres"]["m"] + rec["rem"]["m"] - 60 - 480)') == 2          # supervisor (modo operativo) y agente (home de Auxiliares)
+    html = open(os.path.join(os.path.dirname(ch.__file__), "..", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "(p.gop || (p.pres && p.rem)) && p.x > 0" in html and "if (p.gj && !(p.pres && p.rem && p.x > 0)) return;" in html
+
+
+def test_home_abierto_y_luego_checa_en_site_el_home_termina_ahi_y_se_suman():
+    """Home 9:00 sin cerrar (se fue la luz) y checa en la oficina 12:00–18:00: el home cuenta de 9 a 12 y el site de 12 a 18, sumados."""
+    from app.routers import checadas as ch
+    rec = {"e": 540, "s": None, "j": 0, "gd": 1}
+    ch._mezcla_presencial_remoto(rec, (720, 1080))
+    assert rec["rem"] == {"e": 540, "s": 720, "m": 180} and rec["pres"] == {"e": 720, "s": 1080, "m": 360}
+    assert rec["j"] == 540 and rec["e"] == 540 and rec["s"] == 1080
+    sol = {"e": 540, "s": None, "j": 0, "gd": 1}                                # sin checada de site: el home queda abierto como siempre
+    ch._mezcla_presencial_remoto(sol, None)
+    assert sol["s"] is None and "pres" not in sol

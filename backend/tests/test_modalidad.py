@@ -144,7 +144,7 @@ def test_el_front_pregunta_casa_u_oficina_y_el_dash_reconoce_dec():
     g = (base / "guardia.html").read_text(encoding="utf-8")
     assert "¿Dónde trabajas hoy?" in g and "/api/guardia/modalidad" in g and "function vistaModo(" in g
     d = (base / "dashboard.html").read_text(encoding="utf-8")
-    assert "p.dec ?" in d and "Registrada por" in d and "(cod === 'GP' ? gx.gp" not in d      # la guardia (G o GP) cuenta con checador o con plataforma
+    assert "p.dec ?" in d and "row('Origen'" in d and "(cod === 'GP' ? gx.gp" not in d      # la guardia (G o GP) cuenta con checador o con plataforma
 
 
 # ---------------------------------------------------------------- sincronización: el día se pide al checador aunque no haya GP

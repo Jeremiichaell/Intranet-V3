@@ -53,3 +53,10 @@ Reponer `app/main.py`, `app/frontend/dashboard.html` `app/routers/checadas.py` y
 
 ## Archivos
 Nuevos: `app/operativo/__init__.py`, `app/operativo/store.py`, `app/routers/operativo.py`, `app/frontend/operativo.html`, `tests/test_parche_19_0_6.py`. Modificados: `app/main.py`, `app/frontend/dashboard.html`, `app/routers/checadas.py`, `tests/conftest.py`.
+
+
+## Home + site el mismo día (supervisores y agentes)
+- La ficha del día se simplificó: Horario programado, Entrada Site, Entrada Home, Horas laboradas (horas en site + horas en home − 1 h de comida), Extra y Origen (se quitó «Registrada por», que repetía a Origen).
+- Aplica igual a agentes: jornada en site + home adicional el mismo día; lo que pasa de 8 h laboradas (1 h de comida) es extra por autorizar (también aparece en la lista de extras).
+- Si el home quedó abierto (se fue la luz, no pulsó Salir) y después checa en el site, el home termina en esa checada y el checador cuenta aparte; se suman. Si los horarios se traslapan, sigue siendo el mismo turno (el home sustituye al checador).
+- Archivos nuevos en el parche: `app/routers/checadas.py`, `tests/test_modalidad.py`.
