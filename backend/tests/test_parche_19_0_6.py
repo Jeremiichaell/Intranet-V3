@@ -274,3 +274,8 @@ def test_el_menu_de_la_celda_ofrece_programar_y_quitar_home_en_liderazgo_y_el_de
     assert "['HO', 'Home office (programar)']" in html and "['HOQ', 'Quitar home programado']" in html
     assert "camp === 'lider' && d >= todayIso()" in html and "hoLider(camp, hs0, nm" in html
     assert ".lg-menu { overscroll-behavior: contain; }" in html
+
+
+def test_los_cuadros_de_edicion_se_quedan_fijos_y_bloquean_el_scroll_de_fondo():
+    html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "if (p._fijo) return;" in html and "function __fuera(e)" in html and "document.addEventListener('wheel', __fuera, { passive: false });" in html

@@ -2699,7 +2699,7 @@
   .att-toast small { color:var(--ink-muted); font-size:10.5px; }
   .att-cell[data-pop], .pch-cell[data-pop-txt] { cursor:pointer; }
   .att-blank[data-ed]:hover { border-style:solid; border-color:var(--ink-muted); color:var(--ink-primary); background:rgba(0,0,0,.035); }
-  .att-ed { position:fixed; z-index:85; width:268px; max-width:calc(100vw - 16px); padding:14px 16px 13px; font-size:12px; color:var(--ink-secondary); line-height:1.4; animation: tooltip-bounce-in .3s cubic-bezier(.34,1.56,.64,1); }
+  .att-ed { overscroll-behavior:contain; position:fixed; z-index:85; width:268px; max-width:calc(100vw - 16px); padding:14px 16px 13px; font-size:12px; color:var(--ink-secondary); line-height:1.4; animation: tooltip-bounce-in .3s cubic-bezier(.34,1.56,.64,1); }
   .att-ed-h b { display:block; font-size:12.5px; color:var(--ink-primary); }
   .att-ed-h span { font-size:11px; color:var(--ink-muted); }
   .att-ed-sel { display:block; width:100%; box-sizing:border-box; margin:11px 0 10px; font-family:inherit; font-size:12px; font-weight:600; color:var(--ink-primary); padding:8px 10px; border:1px solid var(--hairline); border-radius:10px; background:rgba(255,255,255,.6); cursor:pointer; }
@@ -15154,6 +15154,9 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
   });
   /* 2-dic-2026: el cuadro «Cambiar incidencia» se cerraba solo al escribir en el motivo (o al elegir «Vacación urgente»): el scroll interno del propio campo de texto o del cuadro
      (que en captura llega hasta window) y cualquier «resize» (teclado en pantalla, barra del navegador) lo cerraban. Solo se cierra si se mueve la página de fondo o cambia el ANCHO. */
+  function __fuera(e) { var ed = document.querySelector('.att-ed'); if (ed && !(e.target.closest && e.target.closest('.att-ed, .lg-menu'))) e.preventDefault(); }      // con un cuadro de edición abierto, la página de fondo no se mueve
+  document.addEventListener('wheel', __fuera, { passive: false });
+  document.addEventListener('touchmove', __fuera, { passive: false });
   var __vw = window.innerWidth;
   window.addEventListener('resize', function () { if (window.innerWidth !== __vw) { __vw = window.innerWidth; closePop(); } });
   window.addEventListener('scroll', function (e) {
@@ -15501,6 +15504,11 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
   }
   function placeNear(p, el) {
     var z = parseFloat(getComputedStyle(document.body).zoom) || 1, r = el.getBoundingClientRect(), vw = window.innerWidth / z, vh = window.innerHeight / z;
+    if (p.classList && p.classList.contains('att-ed')) {      // 8-dic-2026: los cuadros de edición se quedan donde abren (no saltan arriba/abajo al crecer o al mover el scroll); si no caben, su contenido se desplaza adentro
+      if (p._fijo) return;
+      var x0 = Math.min(Math.max(8, (r.left + r.width / 2) / z - p.offsetWidth / 2), vw - p.offsetWidth - 8), y0 = Math.max(8, Math.min(r.bottom / z + 8, vh - 380));
+      p.style.left = x0 + 'px'; p.style.top = y0 + 'px'; p.style.maxHeight = Math.max(200, vh - y0 - 8) + 'px'; p.style.overflowY = 'auto'; p._fijo = true; return;
+    }
     var x = Math.min(Math.max(8, (r.left + r.width / 2) / z - p.offsetWidth / 2), vw - p.offsetWidth - 8), y = r.bottom / z + 8;
     if (y + p.offsetHeight > vh - 8) y = Math.max(8, r.top / z - p.offsetHeight - 8);
     p.style.left = x + 'px'; p.style.top = y + 'px';
@@ -15581,7 +15589,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     p.innerHTML = '<div class="att-ed-h"><b>' + esc(name) + '</b><span>' + esc(dayFull(d)) + '</span>' + sdIco(cur) + '</div>' +
       '<div class="att-ed-now">Ahora: ' + esc(ahora) + '</div>' +
       '<select class="att-ed-sel" aria-label="Tipo de incidencia"><option value=""' + (sel ? '' : ' selected') + ' disabled>Elige una incidencia…</option>' + INC_CODES.filter(function (c) { return ((c[0] !== 'G' && c[0] !== 'GP') || weekend) && ((c[0] !== 'AM' && c[0] !== 'RM') || d <= todayIso()) && ((c[0] !== 'HO' && c[0] !== 'HOQ') || (camp === 'lider' && d >= todayIso())); }).map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === sel ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select><div class="att-ed-hint" hidden></div>' +
-      '<div class="att-ed-row att-ed-hot" hidden><label>Home <select class="att-ed-hotipo"><option value="dia">Todo el día (horario abierto)</option><option value="horas">Por horas (antes o después de la jornada)</option></select></label></div>' +
+      '<div class="att-ed-row att-ed-hot" hidden><label>Home <select class="att-ed-hotipo"><option value="dia">Todo el día</option><option value="horas">Por horas</option></select></label></div>' +
       '<div class="att-ed-row att-ed-gh"' + (sel === 'G' || sel === 'GP' ? '' : ' hidden') + '><label>Entrada <input type="time" class="att-ed-he" value="' + gE + '"></label><label>Salida <input type="time" class="att-ed-hs" value="' + gS + '"></label></div>' +
       '<input type="text" class="att-ed-mot" maxlength="200" placeholder="Motivo (opcional): IMSS, accidente en el camino…" aria-label="Motivo" value="' + esc(note0) + '">' +
       '<div class="att-ed-row"><label>Hasta <input type="date" class="att-ed-to" value="' + d + '" min="' + d + '" max="' + addDays(d, 61) + '"></label>' +
