@@ -190,3 +190,8 @@ def resultado(prog: Optional[Dict[str, Any]], ses: List[Dict[str, Any]], fecha: 
     else:
         est = "menos"
     return {"estado": est, "programado": prog_min, "real": dentro, "extra": extra}
+
+
+def registros() -> Dict[str, Dict[str, Any]]:
+    """{correo: {fecha: {"ses": [...], "acts": [...]}}} de todos los supervisores (sin la programación)."""
+    return {c: d for c, d in _leer().items() if c != PROG}

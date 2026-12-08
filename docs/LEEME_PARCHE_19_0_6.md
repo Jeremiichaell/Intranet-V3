@@ -20,8 +20,14 @@ Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y re
 - **Cumplimiento del día** (se puede ver cualquier fecha): por supervisor, lo programado, sus conexiones, las horas dentro de lo programado (y las de fuera), el resultado y sus actividades. Resultados: Pendiente, En curso, **Cumplió**, **Más de lo programado**, **Menos de lo programado**, **No se conectó** y Sin programar.
 - Se guarda en el mismo archivo `operativo_supervisores.json`. Todavía no es obligatorio estar programado para conectarse.
 
+## 4 · El home del supervisor llega a la tabla de Asistencia
+- En **Liderazgo y administración → Asistencia** (y en la campaña donde esté el supervisor), el día en que se conectó en el modo operativo aparece como **jornada Home**: entrada = su primera conexión, salida = la última (sin salida si sigue conectado) y horas = la suma de sus conexiones.
+- Si ese día también checó en el biométrico y los horarios **no se traslapan** (por ejemplo presencial de 09:00 a 18:00 y home de 20:00 a 22:00, o al revés: home de 07:00 a 09:00 y luego presencial), el detalle del día muestra los dos bloques, **Presencial (checador)** y **Remoto (Home office)**, y las horas del día son la suma de los dos. Si se traslapan, manda el registro Home, como con los agentes.
+- En el detalle del día aparece **«Actividades en home»**: cada actividad con su horario, tipo, número de factura o descripción y comentario. «Registrada por» dice Plataforma (Modo operativo).
+- El home no cuenta como hora extra ni hay que autorizarlo (es parte de su jornada). La persona se reconoce por su correo contra el personal de Liderazgo y administración, así que debe estar dada de alta con correo.
+
 ## Qué falta (siguientes partes)
-- Que lo conectado y las actividades aparezcan como bloque «Home» en Asistencia, sumado al checador.
+- Programar el home desde la propia tabla de Asistencia (hoy se programa en `/operativo`, solo Dirección).
 - Verificación con rostro y ubicación al entrar desde casa.
 
 ## Cómo probar
@@ -30,7 +36,7 @@ Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y re
 3. Sin comentario o con la hora de fin antes de la de inicio, la pantalla avisa y no guarda.
 
 ## Marcha atrás
-Reponer `app/main.py` y `app/frontend/dashboard.html` del 19.0.5 y borrar `app/operativo/`, `app/routers/operativo.py` y `app/frontend/operativo.html`.
+Reponer `app/main.py`, `app/frontend/dashboard.html` y `app/routers/checadas.py` del 19.0.5 y borrar `app/operativo/`, `app/routers/operativo.py` y `app/frontend/operativo.html`.
 
 ## Archivos
-Nuevos: `app/operativo/__init__.py`, `app/operativo/store.py`, `app/routers/operativo.py`, `app/frontend/operativo.html`, `tests/test_parche_19_0_6.py`. Modificados: `app/main.py`, `app/frontend/dashboard.html`.
+Nuevos: `app/operativo/__init__.py`, `app/operativo/store.py`, `app/routers/operativo.py`, `app/frontend/operativo.html`, `tests/test_parche_19_0_6.py`. Modificados: `app/main.py`, `app/frontend/dashboard.html`, `app/routers/checadas.py`.

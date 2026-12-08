@@ -156,3 +156,33 @@ def test_pantalla_con_record_dos_tipos_e_interruptor_con_iconos():
     dash = open(os.path.join(base, "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert dash.index('id="opSw"') < dash.index('id="ncWrap"')                                              # el interruptor va a la izquierda de la campanita
     assert "Supervisión</button>" not in dash.split('id="opSw"')[1].split("</div>")[0]                       # solo iconos
+
+
+def test_el_home_del_modo_operativo_llega_a_asistencia_y_se_suma_al_checador(monkeypatch, reloj):
+    from app.campanas import store as cs
+    from app.routers import checadas as ch
+    monkeypatch.setattr(cs, "correos", lambda: {SUP: "9001"})
+    c = cl()
+    c.post("/api/operativo/conectar")                                                      # 09:30
+    reloj["v"] = dt.datetime(2026, 12, 8, 17, 0)                                           # 11:00
+    c.post("/api/operativo/actividad", json=act(ini="09:30", fin="10:30", ref="DF-1, DF-2"))
+    c.post("/api/operativo/actividad", json=act(tipo="Administrativa", ref="", desc="Presentación", ini="10:30", fin="11:00"))
+    c.post("/api/operativo/salir")
+    op = ch._dias_operativo("2026-12-01", {"9001": "Janet Lara"})
+    assert list(op) == [("9001", "2026-12-08")]
+    rec = op[("9001", "2026-12-08")]
+    assert (rec["e"], rec["s"], rec["j"], rec["x"]) == (570, 660, 90, 0) and rec["gd"] == 1 and rec["gop"] == 1
+    assert rec["act"][0] == {"i": "09:30", "f": "10:30", "t": "Operativa", "d": "DF-1, DF-2", "c": "Revisé la factura y la mandé al cliente"}
+    assert rec["act"][1]["d"] == "Presentación"
+    assert ch._dias_operativo("2026-12-09", {"9001": "x"}) == {}                           # fuera del rango leído
+    assert ch._dias_operativo("2026-12-01", {"7777": "otro"}) == {}                        # quien no está en la lista de esa campaña no entra
+    ch._mezcla_presencial_remoto(rec, (1200, 1320))                                        # además checó en la oficina de 20:00 a 22:00
+    assert rec["pres"] == {"e": 1200, "s": 1320, "m": 120} and rec["rem"] == {"e": 570, "s": 660, "m": 90}
+    assert (rec["e"], rec["s"], rec["j"]) == (570, 1320, 210)
+
+
+def test_el_detalle_del_dia_muestra_las_actividades_del_home():
+    import os
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    dash = open(os.path.join(base, "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "gop: !!x.gop, act: x.act || null" in dash and "Actividades en home" in dash and "Modo operativo' : 'Auxiliares'" in dash

@@ -86,7 +86,8 @@ def _con_guardias(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dic
     gp = _gp_registros(camp, cache, nums)
     app_home = _dias_home_app(camp, desde)
     ck = _finde_checador(camp, cache, nums, gp, {(r["num"], r["fecha"]) for r in filas})
-    if not filas and not gp and not ck:
+    op = _dias_operativo(desde, nums)
+    if not filas and not gp and not ck and not op:
         return cache
     cache = copy.deepcopy(cache)
     days = cache.setdefault("days", {})
@@ -118,11 +119,48 @@ def _con_guardias(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dic
         if rec.get("gd"):                                           # parche 19.0.5: si ese día también hay checadas del biométrico, se conservan los dos bloques (presencial y remoto)
             _mezcla_presencial_remoto(rec, _bio_del_dia(cache, num, r["fecha"]))
         days.setdefault(num, {})[r["fecha"]] = rec
+    for (num, fecha), rec in op.items():                            # parche 19.0.6: el modo operativo del supervisor es su bloque Home; se suma al del checador si no se traslapan
+        _mezcla_presencial_remoto(rec, _bio_del_dia(cache, num, fecha))
+        days.setdefault(num, {})[fecha] = rec
     for (num, fecha), rec in gp.items():
         days.setdefault(num, {})[fecha] = rec                   # guardia presencial: sale del checador (la marca el supervisor con GP)
     for (num, fecha), rec in ck.items():
         days.setdefault(num, {})[fecha] = rec                   # fin de semana en Site: sale del checador, sin que nadie tenga que marcarlo
     return cache
+
+
+def _dias_operativo(desde: str, nums: Dict[str, str]) -> Dict[tuple, Dict[str, Any]]:
+    """{(num, fecha): registro Home} de los supervisores que se conectaron en el modo operativo. Entrada = primera conexión, salida = última (sin salida si sigue
+    conectado), horas = suma de sus conexiones; sus actividades (tipo, referencia o descripción, horas y comentario) viajan en `act`."""
+    try:
+        from app.campanas import store as cstore
+        from app.operativo import store as ostore
+        por_correo = cstore.correos()
+        todo = ostore.registros()
+    except Exception:                                           # noqa: BLE001
+        log.exception("checadas: no se pudo leer el modo operativo")
+        return {}
+    hoy = dt.datetime.now(sync.TZ).date().isoformat()
+    out: Dict[tuple, Dict[str, Any]] = {}
+    for correo, dias in todo.items():
+        num = mapping.clean_num(por_correo.get(correo.lower()))
+        if not num or num not in nums:
+            continue
+        for fecha, d in dias.items():
+            ses = d.get("ses") or []
+            if fecha < desde or not ses:
+                continue
+            abierta = ses[-1].get("b") is None
+            m = sum(max(0, ostore.a_min(x["b"]) - ostore.a_min(x["a"])) for x in ses if x.get("b"))
+            rec = {"e": ostore.a_min(ses[0]["a"]), "s": None if abierta else ostore.a_min(ses[-1]["b"]), "j": m, "r": 0, "sa": 0, "x": 0, "i": [],
+                   "g": 1, "gj": 1, "gd": 1, "gop": 1}
+            if abierta and fecha >= hoy:
+                rec["gen"] = 1
+            if d.get("acts"):
+                rec["act"] = [{"i": a["ini"], "f": a["fin"], "t": a.get("tipo") or "", "d": (a.get("desc") if a.get("tipo") == "Administrativa" else a.get("ref")) or "", "c": a.get("com") or ""}
+                              for a in sorted(d["acts"], key=lambda a: a["ini"])]
+            out[(num, fecha)] = rec
+    return out
 
 
 def _bio_del_dia(cache: Dict[str, Any], num: str, fecha: str) -> Optional[tuple]:
