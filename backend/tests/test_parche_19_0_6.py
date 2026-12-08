@@ -262,3 +262,8 @@ def test_si_ya_paso_por_el_checador_biometrico_no_pide_foto_ni_ubicacion(monkeyp
     reloj["v"] = dt.datetime(2026, 12, 8, 17, 0)
     s = c.post("/api/operativo/salir").json()["sesiones"][0]
     assert s["b"] and "ev_a" not in s and "ev_b" not in s
+
+
+def test_el_boton_de_home_programado_vive_en_la_barra_de_liderazgo():
+    html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "(camp === 'lider' ? HOP.btn : '')" in html and "El supervisor que lo tiene programado puede conectarse en el modo operativo" in html

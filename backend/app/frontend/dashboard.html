@@ -15833,7 +15833,9 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     if (!h.open) return { btn: bt, box: '' };
     if (!h.desde) { h.desde = hoManana(); h.hasta = h.desde; }
     var ags = byTurno(AGS), todos = ags.length && ags.every(function (a) { return h.sel[a.name]; });
-    var box = '<div class="ho-box" data-ho-box="' + camp + '"><h4>Home office programado</h4><div>Elige quién trabaja desde casa y qué días. El agente que lo tiene programado entra a Auxiliares como Home office (le pide su foto y su ubicación y continúa); quien no lo tiene programado solo puede entrar como Site, con su checada en el biométrico de la oficina.' +
+    var box = '<div class="ho-box" data-ho-box="' + camp + '"><h4>Home office programado</h4><div>Elige quién trabaja desde casa y qué días. ' + (camp === 'lider'
+        ? 'El supervisor que lo tiene programado puede conectarse en el modo operativo (le pide su foto y su ubicación; si ya checó en el biométrico no se las pide); quien no lo tiene programado no puede conectarse desde casa. Sus horas se suman al checador en esta tabla.'
+        : 'El agente que lo tiene programado entra a Auxiliares como Home office (le pide su foto y su ubicación y continúa); quien no lo tiene programado solo puede entrar como Site, con su checada en el biométrico de la oficina.') +
       (h.activo ? '' : ' <b>La regla está apagada en el servidor: hoy el Home office sigue siendo libre.</b>') + '</div>' +
       '<div class="ho-ag" role="group" aria-label="Agentes"><label><input type="checkbox" data-ho-all="1"' + (todos ? ' checked' : '') + '> <b>Todos</b></label>' +
       ags.map(function (a) { return '<label><input type="checkbox" data-ho-ag="' + esc(a.name) + '"' + (h.sel[a.name] ? ' checked' : '') + '> ' + esc(a.name) + '</label>'; }).join('') + '</div>' +
@@ -15852,7 +15854,8 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'Solo Dirección programa el home.'); return (h.sups = j.supervisores || []); }); });
     pide.then(function (sups) {
       var correos = [], faltan = [];
-      nombres.forEach(function (n) { var k = normName(n), m = sups.filter(function (x) { return normName(x.nombre) === k; })[0]; if (m) correos.push(m.correo); else faltan.push(n); });
+      var tk = function (t) { return normName(t).split(' ').filter(Boolean); }, cont = function (a, b) { return a.length >= 2 && a.every(function (w) { return b.indexOf(w) >= 0; }); };      // mismo nombre aunque uno traiga el segundo apellido o nombres de más
+      nombres.forEach(function (n) { var k = normName(n), a = tk(n), m = sups.filter(function (x) { return normName(x.nombre) === k; })[0] || sups.filter(function (x) { var b = tk(x.nombre); return cont(a, b) || cont(b, a); })[0]; if (m) correos.push(m.correo); else faltan.push(n); });
       if (faltan.length) throw new Error('No encontré el correo de ' + faltan.slice(0, 3).join(', ') + '. Debe tener acceso como Supervisor.');
       var tipo = h.tipo === 'horas' ? 'horas' : 'dia', f = h.desde, g = h.hasta || h.desde;
       if (a === 'quitar') {
@@ -16005,7 +16008,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       '<div class="qcal-insight" style="margin:0 0 18px;">' + SPARK + '<span>' + insight + '</span></div>' +
       '<div class="qcal-section" style="margin-top:20px;"><div class="qcal-section-title-row"><div class="qcal-section-title">Semana por agente</div><span class="qcal-section-hint">' + (futureWeek ? 'Semana programada (aún no ocurre)' : (days[6] < today ? 'Semana pasada' : 'Semana en curso')) + '</span></div>' +
       '<div class="att-ctl"><div class="att-week"><button class="att-nav" type="button" data-att-act="prev" aria-label="Semana anterior"' + (wi <= 0 ? ' disabled' : '') + '>‹</button><span class="att-week-lbl">' + fmtRange(days[0], days[6]) + (days[0].slice(0, 4) !== today.slice(0, 4) ? ' ' + days[0].slice(0, 4) : '') + '</span><button class="att-nav" type="button" data-att-act="next" aria-label="Semana siguiente"' + (wi >= weeks.length - 1 ? ' disabled' : '') + '>›</button>' +
-      '<button class="att-btn" type="button" data-att-act="thisweek">Hoy</button></div>' + '</div>' + HOP.box +
+      '<button class="att-btn" type="button" data-att-act="thisweek">Hoy</button></div>' + (camp === 'lider' ? HOP.btn : '') + '</div>' + HOP.box +
       '<div class="table-scroll"><table class="att-grid att-wk"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div></div>' +
       issuesBox + pb +
       (inWeek.length < 7 ? '<div class="att-foot">Esta semana el archivo de asistencia no cubre los 7 días; los que faltan se muestran vacíos.</div>' : '');
