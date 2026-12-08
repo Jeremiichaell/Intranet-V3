@@ -47,6 +47,11 @@ def _exige(s: Dict[str, Any]) -> bool:
     return store.regla_activa() and s.get("perfil") == Perfil.SUPERVISOR.value
 
 
+def _solo_conexion(s: Dict[str, Any]) -> bool:
+    """Dirección (Jeremy, Ramsés, Luis, Arturo, Alan) solo marca su conexión: se guarda la hora de entrada y de salida, sin actividades, foto ni ubicación."""
+    return s.get("perfil") == Perfil.DIRECCION.value
+
+
 def _estado(s: Dict[str, Any]) -> Dict[str, Any]:
     t = store.ahora_local()
     fecha, hora = t.date().isoformat(), store.hhmm(t)
@@ -56,7 +61,7 @@ def _estado(s: Dict[str, Any]) -> Dict[str, Any]:
     return {"nombre": s.get("nombre") or s["correo"], "correo": s["correo"], "fecha": fecha, "hora": hora, "conectado": abierta,
             "desde": d["ses"][-1]["a"] if abierta else None, "sesiones": d["ses"], "actividades": acts, "tipos": store.TIPOS, "sugerencias": store.SUGERENCIAS_ADMIN,
             "min_conectado": store.minutos_en(d["ses"], hora), "min_actividades": sum(max(0, store.a_min(a["fin"]) - store.a_min(a["ini"])) for a in acts),
-            "programado": store.prog_de(s["correo"], fecha), "regla": _exige(s), "evidencia": _pide_evidencia(s, fecha), "biometrico": store.evidencia_activa() and not _pide_evidencia(s, fecha), "puede_conectar": (not _exige(s)) or bool(store.prog_de(s["correo"], fecha)), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value,
+            "programado": store.prog_de(s["correo"], fecha), "regla": _exige(s), "evidencia": _pide_evidencia(s, fecha), "biometrico": store.evidencia_activa() and not _solo_conexion(s) and not _pide_evidencia(s, fecha), "puede_conectar": (not _exige(s)) or bool(store.prog_de(s["correo"], fecha)), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value, "registra_actividades": not _solo_conexion(s),
             "resultado": store.resultado(store.prog_de(s["correo"], fecha), d["ses"], fecha, fecha, hora)}
 
 
@@ -85,7 +90,7 @@ class Evidencia(BaseModel):
 
 def _pide_evidencia(s: Dict[str, Any], fecha: str) -> bool:
     """Foto y ubicación solo si es home de verdad: si ya pasó por el checador biométrico ese día, se conecta y sale sin foto."""
-    if not store.evidencia_activa():
+    if not store.evidencia_activa() or _solo_conexion(s):
         return False
     from app.routers.checadas import biometrico_del_dia
     return not biometrico_del_dia(s["correo"], fecha)
@@ -152,6 +157,8 @@ class Actividad(BaseModel):
 @router.post("/api/operativo/actividad")
 def registrar(body: Actividad, request: Request):
     s = _yo(request)
+    if _solo_conexion(s):
+        raise HTTPException(403, "Dirección solo marca su conexión: no registra actividades.")
     if body.tipo not in store.TIPOS:
         raise HTTPException(422, "Elige un tipo de actividad.")
     if not (_HORA.match(body.ini) and _HORA.match(body.fin)):
@@ -251,9 +258,9 @@ def programar(body: Programa, request: Request):
     n = (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days + 1
     if n > store.MAX_DIAS_RANGO:
         raise HTTPException(422, "Programa hasta %d días a la vez." % store.MAX_DIAS_RANGO)
-    if body.tipo not in ("dia", "horas"):
-        raise HTTPException(422, "Elige si es todo el día o por horas.")
-    if body.tipo == "horas":
+    if body.tipo not in ("dia", "horas", "ext"):
+        raise HTTPException(422, "Elige si es todo el día, por horas o horario extemporáneo.")
+    if body.tipo in ("horas", "ext"):
         if not (_HORA.match(body.ini) and _HORA.match(body.fin)) or store.a_min(body.fin) <= store.a_min(body.ini):
             raise HTTPException(422, "Escribe la hora de inicio y una de fin posterior.")
     validos = {p["correo"] for p in _supervisores()}
@@ -261,7 +268,7 @@ def programar(body: Programa, request: Request):
     if any(c not in validos for c in correos):
         raise HTTPException(422, "Alguien de la lista no es supervisor.")
     fechas = [(dt.date.fromisoformat(a) + dt.timedelta(days=i)).isoformat() for i in range(n)]
-    cambios = store.programar(correos, fechas, body.tipo, body.ini if body.tipo == "horas" else "", body.fin if body.tipo == "horas" else "", s.get("nombre") or s["correo"], t.isoformat(timespec="minutes"))
+    cambios = store.programar(correos, fechas, body.tipo, body.ini if body.tipo in ("horas", "ext") else "", body.fin if body.tipo in ("horas", "ext") else "", s.get("nombre") or s["correo"], t.isoformat(timespec="minutes"))
     return {"cambios": cambios, "dias": len(fechas), "supervisores": len(correos)}
 
 

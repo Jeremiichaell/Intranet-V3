@@ -87,7 +87,8 @@ def _con_guardias(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dic
     app_home = _dias_home_app(camp, desde)
     ck = _finde_checador(camp, cache, nums, gp, {(r["num"], r["fecha"]) for r in filas})
     op = _dias_operativo(desde, nums)
-    if not filas and not gp and not ck and not op:
+    ext_dias = _dias_extemporaneos(desde, nums) if camp == "lider" else {}
+    if not filas and not gp and not ck and not op and not ext_dias:
         return cache
     cache = copy.deepcopy(cache)
     days = cache.setdefault("days", {})
@@ -126,6 +127,9 @@ def _con_guardias(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dic
         if rec.get("pres") and rec.get("rem"):                      # jornada presencial + home adicional: lo que pasa de 8 h laboradas (1 h de comida) es hora extra y pasa por autorización
             rec["x"] = max(0, rec["pres"]["m"] + rec["rem"]["m"] - 60 - 480)
         days.setdefault(num, {})[fecha] = rec
+    for (num, fecha), ext in ext_dias.items():    # parche 19.0.7: horario extemporáneo programado (fuera de su jornada habitual); se menciona el pago de horas nocturnas
+        if fecha in days.get(num, {}):
+            days[num][fecha] = dict(days[num][fecha], ext=ext)
     for (num, fecha), rec in gp.items():
         days.setdefault(num, {})[fecha] = rec                   # guardia presencial: sale del checador (la marca el supervisor con GP)
     for (num, fecha), rec in ck.items():
@@ -164,6 +168,31 @@ def _dias_operativo(desde: str, nums: Dict[str, str]) -> Dict[tuple, Dict[str, A
                 rec["act"] = [{"i": a["ini"], "f": a["fin"], "t": a.get("tipo") or "", "d": (a.get("desc") if a.get("tipo") == "Administrativa" else a.get("ref")) or "", "c": a.get("com") or ""}
                               for a in sorted(d["acts"], key=lambda a: a["ini"])]
             out[(num, fecha)] = rec
+    return out
+
+
+def _minutos_nocturnos(ini: int, fin: int) -> int:
+    """Minutos entre las 20:00 y las 06:00 (jornada nocturna) dentro de [ini, fin) del mismo día."""
+    return max(0, min(fin, 1440) - max(ini, 1200)) + max(0, min(fin, 360) - ini)
+
+
+def _dias_extemporaneos(desde: str, nums: Dict[str, str]) -> Dict[tuple, Dict[str, Any]]:
+    """{(num, fecha): {ini, fin, noct}} del horario extemporáneo que Dirección programó a los supervisores (el pago de horas nocturnas va en `noct`, en minutos)."""
+    try:
+        from app.campanas import store as cstore
+        from app.operativo import store as ostore
+        por_correo = cstore.correos()
+        prog = ostore.prog_desde(desde)
+    except Exception:                                           # noqa: BLE001
+        log.exception("checadas: no se pudo leer el horario extemporáneo")
+        return {}
+    out: Dict[tuple, Dict[str, Any]] = {}
+    for fecha, por in prog.items():
+        for correo, p in por.items():
+            num = mapping.clean_num(por_correo.get(correo.lower()))
+            if num and num in nums and p.get("tipo") == "ext":
+                a, b = ostore.a_min(p["ini"]), ostore.a_min(p["fin"])
+                out[(num, fecha)] = {"ini": p["ini"], "fin": p["fin"], "noct": _minutos_nocturnos(a, b)}
     return out
 
 

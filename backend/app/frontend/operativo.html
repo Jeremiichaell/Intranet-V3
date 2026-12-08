@@ -71,15 +71,16 @@
   function toM(t){var p=t.split(':');return +p[0]*60+ +p[1]}
   function hm(m){m=Math.max(0,Math.round(m));return Math.floor(m/60)+':'+('0'+m%60).slice(-2)}
   function api(m,u,b){return fetch(u,{method:m,credentials:'same-origin',headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:'No se pudo completar.');return j})})}
-  function vista(n){$('pc').style.display=n===2?'none':'';$('ra').style.display=n===2?'none':'';$('rc').style.display=n===1?'none':'';$('pv1').setAttribute('aria-selected',String(n===1));$('pv2').setAttribute('aria-selected',String(n===2))}
+  function vista(n){if(SOLO){$('pc').style.display='';$('ra').style.display='none';$('rc').style.display='none';return}$('pc').style.display=n===2?'none':'';$('ra').style.display=n===2?'none':'';$('rc').style.display=n===1?'none':'';$('pv1').setAttribute('aria-selected',String(n===1));$('pv2').setAttribute('aria-selected',String(n===2))}
   $('pv1').onclick=function(){vista(1)};$('pv2').onclick=function(){vista(2)};$('sw-op').onclick=function(){};
-  function pinta(j){E=j;$('nom').textContent=j.nombre;
+  var SOLO=false;
+  function pinta(j){E=j;SOLO=j.registra_actividades===false;document.querySelector('.vbar').style.display=SOLO?'none':'';if(SOLO)vista(1);var fn=document.querySelector('#pc .fine:not([id])');if(fn&&SOLO)fn.textContent='Solo marcas tu conexión: se guarda tu hora de entrada y de salida. No registras actividades.';$('nom').textContent=j.nombre;
     var on=j.conectado;$('ring').className='ring'+(on?' live':'');$('ring').style.setProperty('--c',on?'var(--s-on)':'#9aa0b4');
     $('nm').textContent=on?'Conectado':'Sin conexión';$('chip-f').textContent=j.fecha;
     $('since').textContent=on?'Desde las '+j.desde:(j.sesiones.length?'Última salida '+j.sesiones[j.sesiones.length-1].b:'Aún no te conectas hoy');
     $('chip-e').hidden=!j.sesiones.length;if(j.sesiones.length)$('chip-e').textContent='Entrada '+j.sesiones[0].a;
     $('b-con').hidden=on;$('b-con').disabled=!j.puede_conectar;$('b-sal').hidden=!on;T0=on?Date.now()-(j.min_conectado*60000):null;tick();
-    var pr=j.programado;$('chip-p').hidden=!pr;if(pr)$('chip-p').textContent='Home programado: '+(pr.tipo==='dia'?'todo el día':pr.ini+'–'+pr.fin);
+    var pr=j.programado;$('chip-p').hidden=!pr;if(pr)$('chip-p').textContent=(pr.tipo==='ext'?'Horario extemporáneo: ':'Home programado: ')+(pr.tipo==='dia'?'todo el día':pr.ini+'–'+pr.fin);
     var rs=j.resultado&&j.resultado.programado?(RES[j.resultado.estado]||[''])[0]+' · '+hm(j.resultado.real)+' de '+hm(j.resultado.programado)+' h programadas':'';
     var px=(j.proximos||[]).filter(function(x){return x.fecha!==j.fecha}).slice(0,4).map(function(x){return x.fecha.slice(8)+'/'+x.fecha.slice(5,7)+' '+(x.tipo==='dia'?'todo el día':x.ini+'–'+x.fin)}).join(' · ');
     var bloq=(!j.puede_conectar&&!on)?'No tienes home programado hoy. Pídele a Dirección que lo programe para poder conectarte.':'';

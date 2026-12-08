@@ -60,16 +60,12 @@ def test_la_actividad_pide_comentario_horas_validas_y_no_empieza_en_el_futuro():
     assert c.get("/api/operativo/estado").json()["actividades"] == []
 
 
-def test_el_supervisor_no_puede_quitar_una_actividad_registrada_y_direccion_si():
+def test_el_supervisor_no_puede_quitar_una_actividad_registrada():
     c = cl()
     i = c.post("/api/operativo/actividad", json=act()).json()["actividades"][0]["id"]
     assert c.delete("/api/operativo/actividad/" + i).status_code == 403
     assert len(c.get("/api/operativo/estado").json()["actividades"]) == 1
-    d = cl("jeremy.resendiz@grupocsi.com", "Dirección")
-    j = d.post("/api/operativo/actividad", json=act()).json()["actividades"][0]["id"]
-    assert d.delete("/api/operativo/actividad/" + j).json()["actividades"] == []
-    assert d.delete("/api/operativo/actividad/" + j).status_code == 404
-    assert "j.es_direccion?" in open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "operativo.html"), encoding="utf-8").read()
+
 
 
 def test_cada_quien_ve_solo_lo_suyo_y_solo_supervisores_entran():
@@ -374,3 +370,37 @@ def test_el_tracker_es_incremental_lo_guardado_se_queda_y_solo_se_suma_lo_nuevo_
     assert e1 and e2 and e3                                                      # F-2 sigue ahí aunque no venía en el segundo archivo
     assert e1["cerrada"] and e1["actual"] == "OK" and len(e1["movs"]) == 2        # F-1: el historial de julio se conserva y suma el movimiento del 9 de dic
     assert e1["movs"][-1]["cuando"].startswith("2026-12-09") and not e2["cerrada"] and len(e2["movs"]) == 1
+
+
+def test_direccion_solo_marca_su_conexion_sin_actividades_ni_foto(monkeypatch):
+    """Jeremy, Ramsés, Luis, Arturo y Alan (Dirección): el modo operativo solo guarda hora de entrada y de salida; no registran actividades y no se les pide foto ni ubicación."""
+    monkeypatch.setenv("OPERATIVO_EVIDENCIA", "1")
+    d = cl("jeremy.resendiz@grupocsi.com", "Dirección")
+    e = d.get("/api/operativo/estado").json()
+    assert e["registra_actividades"] is False and e["evidencia"] is False and e["biometrico"] is False
+    assert d.post("/api/operativo/actividad", json=act()).status_code == 403
+    assert d.post("/api/operativo/conectar").json()["conectado"] is True                      # sin foto: no la pide
+    assert d.post("/api/operativo/salir").json()["conectado"] is False
+    ses = d.get("/api/operativo/estado").json()["sesiones"]
+    assert len(ses) == 1 and ses[0]["a"] and ses[0]["b"]
+    s = cl().get("/api/operativo/estado").json()                                              # el supervisor sigue como siempre
+    assert s["registra_actividades"] is True
+    html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "operativo.html"), encoding="utf-8").read()
+    assert "j.registra_actividades===false" in html
+
+
+def test_horario_extemporaneo_se_programa_y_menciona_las_horas_nocturnas():
+    """Dirección programa a un supervisor un horario fuera de su jornada (ej. 19:00–22:00): las horas entre 20:00 y 06:00 se mencionan como pago nocturno."""
+    from app.routers import checadas as ch
+    assert ch._minutos_nocturnos(19 * 60, 22 * 60) == 120                       # 20:00–22:00
+    assert ch._minutos_nocturnos(9 * 60, 18 * 60) == 0
+    assert ch._minutos_nocturnos(19 * 60, 23 * 60 + 59) == 239
+    d = cl("jeremy.resendiz@grupocsi.com", "Dirección")
+    r = d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-09", "tipo": "ext", "ini": "19:00", "fin": "22:00"})
+    assert r.status_code == 200 and r.json()["cambios"] == 1
+    assert d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-09", "tipo": "ext", "ini": "22:00", "fin": "19:00"}).status_code == 422
+    from app.operativo import store as ostore
+    assert ostore.prog_de(SUP, "2026-12-09")["tipo"] == "ext"
+    assert ch._dias_extemporaneos("2026-12-01", {}) == {}
+    html = open(os.path.join(os.path.dirname(ch.__file__), "..", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "['HE', 'Horario extemporáneo (programar)']" in html and "se pagan como horas nocturnas" in html and "ext: x.ext || null" in html
