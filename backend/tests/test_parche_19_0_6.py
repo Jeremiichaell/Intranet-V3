@@ -1,4 +1,4 @@
-"""Parche 19.0.5 · modo operativo de supervisores: conexión, actividades con inicio y fin, permisos y el interruptor del dash."""
+"""Parche 19.0.6 · modo operativo de supervisores: conexión, actividades con inicio y fin, permisos y el interruptor del dash."""
 import datetime as dt
 import os
 
@@ -9,6 +9,8 @@ from app.auxiliares import store as ax
 from app.main import app
 from app.operativo import store
 from tests.test_asistencia import session_cookie
+from tests.test_campanas import base  # noqa: F401  (fixture del parche)
+from tests.test_guardia import entorno  # noqa: F401  (la usa `base`)
 
 SUP = "janet.lara@grupocsi.com"
 OTRA = "rodrigo.contreras@grupocsi.com"
@@ -340,3 +342,35 @@ def test_home_abierto_y_luego_checa_en_site_el_home_termina_ahi_y_se_suman():
     sol = {"e": 540, "s": None, "j": 0, "gd": 1}                                # sin checada de site: el home queda abierto como siempre
     ch._mezcla_presencial_remoto(sol, None)
     assert sol["s"] is None and "pres" not in sol
+
+
+def test_el_supervisor_de_una_campana_nueva_ve_el_historial_de_cargas_de_su_campana(base):
+    """Janet (Mesa de Facturación) ve su Historial de cargas: solo los lotes de su campaña, sin lo de Conekta; Dirección que no es Jeremy y los agentes siguen sin verlo."""
+    from tests.test_campanas import cl, crear
+    assert crear().status_code == 200
+    sup = cl("janet.lara@grupocsi.com", "Supervisor")
+    r = sup.get("/api/bitacora/historial")
+    assert r.status_code == 200
+    mods = {(l["modulo"], l["campana"]) for l in r.json()["lotes"]}
+    assert ("campana", "getnetonboarding") in mods and all(c == "getnetonboarding" for _, c in mods)
+    assert cl("otra@grupocsi.com", "Dirección").get("/api/bitacora/historial").status_code == 403
+    assert cl("agente@grupocsi.com", "Agente").get("/api/bitacora/historial").status_code in (401, 403)
+
+
+def test_el_tracker_es_incremental_lo_guardado_se_queda_y_solo_se_suma_lo_nuevo_y_lo_que_cambio(tmp_path, monkeypatch):
+    """Día 1: Janet carga el histórico (F-1 de julio y F-2, ambas con estatus abierto). Día 2: sube SOLO lo nuevo (F-3) y lo que cambió (F-1 ya enviada/OK).
+    F-2, que no viene en el archivo, no se toca ni se borra; F-1 recibe un movimiento nuevo con la fecha de esa carga y conserva todo su historial."""
+    import datetime as dt
+    from app.facturas import motor
+    monkeypatch.setattr(motor.astore, "data_dir", lambda: str(tmp_path))
+    f1, _ = motor.leer_lote(b"Document,Cust_Name,Zona,Estatus\nF-1,ACME,DF,Legal\nF-2,GM,DF,Legal\n", "historico.csv")
+    r1 = motor.cargar_lote("ir", f1, "historico.csv", "janet@x.com", "", dt.datetime(2026, 12, 8, 9, 0), "2026-07-12", {}, "tracker")
+    assert r1["nuevas"] == 2
+    f2, _ = motor.leer_lote(b"Document,Cust_Name,Zona,Estatus\nF-1,ACME,DF,OK\nF-3,FORD,DF,Legal\n", "nuevo.csv")
+    r2 = motor.cargar_lote("ir", f2, "nuevo.csv", "janet@x.com", "", dt.datetime(2026, 12, 9, 9, 0), "2026-12-09", {}, "tracker")
+    assert r2["nuevas"] == 1 and r2["actualizadas"] == 1 and r2["repetidas"] == 0
+    ahora = dt.datetime(2026, 12, 9, 10, 0)
+    e1, e2, e3 = (motor.estado("ir", d, ahora) for d in ("F-1", "F-2", "F-3"))
+    assert e1 and e2 and e3                                                      # F-2 sigue ahí aunque no venía en el segundo archivo
+    assert e1["cerrada"] and e1["actual"] == "OK" and len(e1["movs"]) == 2        # F-1: el historial de julio se conserva y suma el movimiento del 9 de dic
+    assert e1["movs"][-1]["cuando"].startswith("2026-12-09") and not e2["cerrada"] and len(e2["movs"]) == 1

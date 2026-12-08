@@ -183,7 +183,7 @@ def test_historial_solo_jeremy_y_deshacer_solo_lo_propio(amb):
     sup = cliente(correo="sup@example.com")
     lote = sup.post("/api/bitacora/cargas/confirmar", json={"modulo": "kpis", "filas": [KPI_OK]}).json()["lote"]
     r = sup.get("/api/bitacora/historial")
-    assert r.status_code == 200 and r.json()["lotes"] == []                      # un supervisor ve solo las campañas dadas de alta donde es supervisor (parche 19.0.5); lo de Conekta sigue siendo de Jeremy
+    assert r.status_code == 200 and r.json()["lotes"] == []                      # un supervisor ve solo las campañas dadas de alta donde es supervisor (parche 19.0.6); lo de Conekta sigue siendo de Jeremy
     assert cliente("Dirección", "otra@example.com").get("/api/bitacora/historial").status_code == 403
     assert cliente("Supervisor", "otro@example.com").post(f"/api/bitacora/lotes/{lote}/deshacer").status_code == 403
     jer = cliente("Dirección", JEREMY)
