@@ -18,9 +18,16 @@ Se instala **encima del 19.0.6**. Copiar `app/` y `tests/` sobre `backend/` y re
 - **Se puede programar el mismo día aunque ya tenga FI**: al programarlo se quita la falta injustificada de ese día (ej. son las 4:00 pm y se le programa 10:00 pm).
 - El detalle del día muestra el horario y la mención de horas nocturnas (20:00–06:00). Se guarda en `<campaña>.ext.json` (con historial). Es solo mención: no cambia retardos ni extras.
 
+## 4 · Janet: su parte operativa funciona como la de un ejecutivo IR
+- En `/operativo`, Janet (supervisora de una campaña con trazabilidad de facturas) ya no captura «Operativa» a mano. Aparece **«Trabajar una factura»**: busca la factura (empieza a correr el tiempo), elige **estatus**, **tipo de contacto** y escribe el **comentario**; al guardar queda en su récord como actividad Operativa y en la bitácora de facturas con su nombre.
+- **La hora de inicio y fin se calculan solas** (inicio = cuando buscó la factura, fin = al guardar). Si la factura no existe puede marcarla como nueva, igual que un ejecutivo.
+- La actividad **Administrativa** sigue igual (con sus horas).
+- **«Descargar mi bitácora»** (récord de actividades): Excel con todas sus actividades día por día (tipo, factura o actividad, estatus, contacto, inicio, fin, minutos, comentario). Disponible para todos los perfiles del modo operativo.
+- Los demás supervisores no cambian.
+
 ## Marcha atrás
-Reponer `app/routers/asistencia.py` (del 19.0.6), borrar `app/asistencia/extemporaneo.py` y reponer `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html` y `tests/test_parche_19_0_6.py` del 19.0.6.
+Reponer `app/routers/asistencia.py` (del 19.0.6), borrar `app/asistencia/extemporaneo.py` y `app/operativo/facturas.py`, reponer `app/facturas/motor.py` y `app/operativo/store.py` y reponer `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html` y `tests/test_parche_19_0_6.py` del 19.0.6.
 
 ## Archivos
 `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html`, `tests/test_parche_19_0_6.py`.
-Nuevos: `app/asistencia/extemporaneo.py`, `tests/test_parche_19_0_7.py`. Además cambia `app/routers/asistencia.py`.
+Nuevos: `app/asistencia/extemporaneo.py`, `app/operativo/facturas.py`, `tests/test_parche_19_0_7.py`. Además cambian `app/routers/asistencia.py`, `app/facturas/motor.py` y `app/operativo/store.py`.

@@ -121,8 +121,10 @@ def leer_foto(rel: str) -> Optional[bytes]:
         return f.read()
 
 
-def actividad(correo: str, fecha: str, tipo: str, ref: str, desc: str, ini: str, fin: str, comentario: str, creada: str) -> Dict[str, Any]:
+def actividad(correo: str, fecha: str, tipo: str, ref: str, desc: str, ini: str, fin: str, comentario: str, creada: str, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     a = {"id": uuid.uuid4().hex[:10], "tipo": tipo, "ref": ref, "desc": desc, "ini": ini, "fin": fin, "com": comentario, "creada": creada}
+    if extra:
+        a.update(extra)                                       # estatus y tipo de contacto cuando es una factura tipificada (Mesa de Facturación)
     _con_dia(correo, fecha, lambda d: d["acts"].append(a))
     return a
 

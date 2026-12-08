@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 
 from app.access.profiles import Perfil, directory
 from app.guardias import evidencia
-from app.operativo import store
+from app.operativo import facturas as fac, store
 
 router = APIRouter(tags=["operativo"])
 _HORA = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -52,6 +52,19 @@ def _solo_conexion(s: Dict[str, Any]) -> bool:
     return s.get("perfil") == Perfil.DIRECCION.value
 
 
+def _fac_estado(s: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Supervisora de una campaña con facturas (Janet): su parte operativa funciona como la de un ejecutivo IR."""
+    ctx = fac.contexto(s)
+    return fac.estado(ctx, store.ahora_local()) if ctx else None
+
+
+def _fac_ctx(s: Dict[str, Any]) -> Dict[str, Any]:
+    ctx = fac.contexto(s)
+    if not ctx:
+        raise HTTPException(404, "Tu campaña no usa trazabilidad de facturas.")
+    return ctx
+
+
 def _estado(s: Dict[str, Any]) -> Dict[str, Any]:
     t = store.ahora_local()
     fecha, hora = t.date().isoformat(), store.hhmm(t)
@@ -61,7 +74,7 @@ def _estado(s: Dict[str, Any]) -> Dict[str, Any]:
     return {"nombre": s.get("nombre") or s["correo"], "correo": s["correo"], "fecha": fecha, "hora": hora, "conectado": abierta,
             "desde": d["ses"][-1]["a"] if abierta else None, "sesiones": d["ses"], "actividades": acts, "tipos": store.TIPOS, "sugerencias": store.SUGERENCIAS_ADMIN,
             "min_conectado": store.minutos_en(d["ses"], hora), "min_actividades": sum(max(0, store.a_min(a["fin"]) - store.a_min(a["ini"])) for a in acts),
-            "programado": store.prog_de(s["correo"], fecha), "regla": _exige(s), "evidencia": _pide_evidencia(s, fecha), "biometrico": store.evidencia_activa() and not _solo_conexion(s) and not _pide_evidencia(s, fecha), "puede_conectar": (not _exige(s)) or bool(store.prog_de(s["correo"], fecha)), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value, "registra_actividades": not _solo_conexion(s),
+            "programado": store.prog_de(s["correo"], fecha), "regla": _exige(s), "evidencia": _pide_evidencia(s, fecha), "biometrico": store.evidencia_activa() and not _solo_conexion(s) and not _pide_evidencia(s, fecha), "puede_conectar": (not _exige(s)) or bool(store.prog_de(s["correo"], fecha)), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value, "registra_actividades": not _solo_conexion(s), "facturas": _fac_estado(s),
             "resultado": store.resultado(store.prog_de(s["correo"], fecha), d["ses"], fecha, fecha, hora)}
 
 
@@ -161,6 +174,8 @@ def registrar(body: Actividad, request: Request):
         raise HTTPException(403, "Dirección solo marca su conexión: no registra actividades.")
     if body.tipo not in store.TIPOS:
         raise HTTPException(422, "Elige un tipo de actividad.")
+    if body.tipo == "Operativa" and fac.contexto(s):
+        raise HTTPException(422, "Tu parte operativa se registra buscando la factura y tipificándola: el tiempo se calcula solo.")
     if not (_HORA.match(body.ini) and _HORA.match(body.fin)):
         raise HTTPException(422, "Escribe la hora de inicio y la de fin.")
     if store.a_min(body.fin) <= store.a_min(body.ini):
@@ -189,6 +204,56 @@ def registrar(body: Actividad, request: Request):
         raise HTTPException(422, "La actividad no puede empezar en el futuro.")
     store.actividad(s["correo"], t.date().isoformat(), body.tipo, ref, desc, body.ini, body.fin, com, store.hhmm(t))
     return _estado(s)
+
+
+class FacBuscar(BaseModel):
+    doc: str = Field(default="", max_length=80)
+
+
+class FacMov(BaseModel):
+    doc: str = Field(min_length=1, max_length=80)
+    est: str
+    comentarios: str = ""
+    medio: str = ""
+
+
+@router.post("/api/operativo/facturas/buscar")
+def fac_buscar(body: FacBuscar, request: Request):
+    s = _yo(request)
+    ctx = _fac_ctx(s)
+    if not body.doc.strip():
+        raise HTTPException(422, "Escribe o pega la factura.")
+    return fac.buscar(ctx, body.doc, store.ahora_local())
+
+
+@router.post("/api/operativo/facturas/nueva")
+def fac_nueva(body: FacBuscar, request: Request):
+    s = _yo(request)
+    ctx = _fac_ctx(s)
+    if not body.doc.strip():
+        raise HTTPException(422, "Escribe la factura.")
+    try:
+        return fac.nueva(ctx, body.doc, store.ahora_local())
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+
+
+@router.post("/api/operativo/facturas/mov")
+def fac_mov(body: FacMov, request: Request):
+    s = _yo(request)
+    ctx = _fac_ctx(s)
+    try:
+        r = fac.guardar(ctx, s["correo"], body.doc, body.est, body.comentarios, body.medio, store.ahora_local())
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return {"ok": True, "factura": r, "estado": _estado(s)}
+
+
+@router.get("/api/operativo/bitacora.xlsx")
+def bitacora_xlsx(request: Request):
+    s = _yo(request)
+    b, nombre = fac.bitacora_xlsx(s["correo"], str(s.get("nombre") or s["correo"]), store.ahora_local())
+    return Response(b, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
 
 
 @router.delete("/api/operativo/actividad/{ident}")

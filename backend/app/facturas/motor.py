@@ -731,6 +731,11 @@ def trabajo_de(slug: str, num: str) -> Optional[str]:
     return t["doc"] if t else None
 
 
+def trabajo_desde(slug: str, num: str) -> Optional[str]:
+    t = _cargar(slug).get("trabajo", {}).get(str(num))
+    return t["desde"] if t else None
+
+
 # ------------------------------------------------------------------ Producción y Pendientes (se derivan de las facturas)
 def _sync(slug: str) -> None:
     try:

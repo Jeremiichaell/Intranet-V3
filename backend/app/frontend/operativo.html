@@ -56,8 +56,21 @@
   <p class="msg" id="fm" hidden></p>
  </form>
 </div>
+<div class="card tkcol" id="fx" hidden>
+ <div class="day-h"><div><h2>Trabajar una factura</h2><div class="muted" id="fx-sub">Igual que un ejecutivo: el tiempo corre solo desde que la buscas hasta que la guardas</div></div></div>
+ <div id="fx-b"><label for="fx-doc">Factura o folio</label><input id="fx-doc" maxlength="80" placeholder="Pega o escribe la factura" autocomplete="off"><div style="margin-top:8px"><button class="btn primary" type="button" id="fx-bus">Buscar</button></div></div>
+ <div id="fx-w" hidden>
+  <p class="fine" id="fx-info"></p>
+  <label for="fx-est">Estatus</label><select id="fx-est"></select>
+  <label for="fx-med">Tipo de contacto</label><select id="fx-med"><option value="">—</option></select>
+  <label for="fx-com">Comentarios <b style="color:#B94723">(obligatorio)</b></label><textarea id="fx-com" rows="2" maxlength="500" placeholder="Qué pasó y qué sigue"></textarea>
+  <div style="margin-top:10px"><button class="btn primary" type="button" id="fx-ok">Guardar</button> <button class="btn ghost" type="button" id="fx-nv" hidden>Marcar como factura nueva</button></div>
+  <p class="fine">Trabajando: <b id="fx-t">0 min</b> · el inicio y el fin se calculan solos.</p>
+ </div>
+ <p class="msg" id="fx-m" hidden></p>
+</div>
 <div class="card tkcol" id="rc" style="grid-column:1/-1;max-width:760px;margin:0 auto;width:100%">
- <div class="day-h"><div><h2>Récord de actividades</h2><div class="muted" id="rc-sub"></div></div></div>
+ <div class="day-h"><div><h2>Récord de actividades</h2><div class="muted" id="rc-sub"></div></div><a class="btn ghost" id="dl" href="/api/operativo/bitacora.xlsx" download style="text-decoration:none;white-space:nowrap">Descargar mi bitácora</a></div>
  <div id="lst"></div>
  <p class="fine" id="tot"></p>
 </div>
@@ -91,7 +104,7 @@
     var mo=0,ma=0;j.actividades.forEach(function(a){var d=Math.max(0,toM(a.fin)-toM(a.ini));if(a.tipo==='Administrativa')ma+=d;else mo+=d});
     $('rc-sub').textContent=j.fecha+(j.sesiones.length?' · conectado '+j.sesiones.map(function(z){return z.a+'–'+(z.b||'ahora')}).join(', '):'');
     $('tot').textContent=j.actividades.length?'Operativas: '+hm(mo)+' h · Administrativas: '+hm(ma)+' h · Total: '+hm(mo+ma)+' h. Todo esto viaja a tu asistencia del día.':'';
-    $('sg').innerHTML=(j.sugerencias||[]).map(function(x){return '<option value="'+esc(x)+'">'}).join('');
+    fxPinta(j);$('sg').innerHTML=(j.sugerencias||[]).map(function(x){return '<option value="'+esc(x)+'">'}).join('');
     if(!$('hi').value){$('hi').value=j.hora;$('hf').value=j.hora}}
   function tick(){if(T0==null){$('tm').textContent='00:00:00';return}var s=Math.floor((Date.now()-T0)/1000);$('tm').textContent=('0'+Math.floor(s/3600)).slice(-2)+':'+('0'+Math.floor(s%3600/60)).slice(-2)+':'+('0'+s%60).slice(-2)}
   setInterval(tick,1000);
@@ -130,6 +143,23 @@
     api('POST','/api/operativo/actividad',{tipo:TIPO,ref:$('rf').value,desc:$('ds').value,ini:$('hi').value,fin:$('hf').value,comentario:$('cm').value}).then(function(j){pinta(j);$('cm').value='';$('rf').value='';$('ds').value='';m.className='msg o';m.textContent='Guardada.';m.hidden=false}).catch(function(x){m.className='msg e';m.textContent=x.message;m.hidden=false})};
 
   var TIPO='Operativa';
+  var FX={doc:'',t0:0,nueva:false};
+  function fm(t,bad){var e=$('fx-m');e.hidden=!t;e.textContent=t||'';e.className='msg'+(bad?' e':'')}
+  function fxPinta(j){var f=j.facturas,on=!!f&&j.registra_actividades!==false;$('fx').hidden=!on;
+    $('t-op').hidden=on;$('t-op').parentNode.querySelector('#t-ad').style.width=on?'100%':'';if(on&&TIPO==='Operativa')tipo('Administrativa');
+    if(!on)return;
+    if(!$('fx-est').options.length){$('fx-est').innerHTML='<option value="" disabled selected>Elige el estatus…</option>'+f.catalogo.map(function(c){return '<option>'+esc(c.nombre)+'</option>'}).join('');$('fx-med').innerHTML='<option value="">—</option>'+f.medios.map(function(m){return '<option>'+esc(m)+'</option>'}).join('')}
+    if(f.trabajando&&!FX.doc){FX.doc=f.trabajando;FX.t0=Date.now()}
+    $('fx-w').hidden=!FX.doc}
+  function fxBuscar(){var d=$('fx-doc').value.trim();if(!d){fm('Escribe o pega la factura.',1);return}fm('');
+    api('POST','/api/operativo/facturas/buscar',{doc:d}).then(function(r){FX.doc=d;FX.t0=Date.now();FX.nueva=!r.encontrada;$('fx-w').hidden=false;$('fx-nv').hidden=r.encontrada;
+      var x=r.factura;$('fx-info').textContent=r.encontrada?(x.doc+(x.cliente?' · '+x.cliente:'')+' · estatus actual: '+(x.actual||'—')+(x.lleva?' · lleva '+x.lleva:'')):'No encontré esa factura. Si no venía en ningún lote, márcala como nueva.'}).catch(function(e){fm(e.message,1)})}
+  $('fx-bus').onclick=fxBuscar;$('fx-doc').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();fxBuscar()}};
+  $('fx-nv').onclick=function(){api('POST','/api/operativo/facturas/nueva',{doc:FX.doc}).then(function(){$('fx-nv').hidden=true;$('fx-info').textContent='Factura nueva creada en «Sin acción». Ahora tipifícala.'}).catch(function(e){fm(e.message,1)})};
+  $('fx-ok').onclick=function(){fm('');if(!$('fx-est').value){fm('Elige el estatus.',1);return}
+    api('POST','/api/operativo/facturas/mov',{doc:FX.doc,est:$('fx-est').value,comentarios:$('fx-com').value,medio:$('fx-med').value}).then(function(r){FX.doc='';$('fx-doc').value='';$('fx-com').value='';$('fx-est').selectedIndex=0;$('fx-med').selectedIndex=0;$('fx-w').hidden=true;fm('Factura guardada. Quedó en tu récord de hoy.');pinta(r.estado)}).catch(function(e){fm(e.message,1)})};
+  setInterval(function(){if(FX.doc)$('fx-t').textContent=Math.floor((Date.now()-FX.t0)/60000)+' min'},15000);
+
   function tipo(t){TIPO=t;$('t-op').className=t==='Operativa'?'on':'';$('t-ad').className=t==='Administrativa'?'on':'';$('t-op').setAttribute('aria-checked',String(t==='Operativa'));$('t-ad').setAttribute('aria-checked',String(t==='Administrativa'));$('g-op').hidden=t!=='Operativa';$('g-ad').hidden=t!=='Administrativa'}
   $('t-op').onclick=function(){tipo('Operativa')};$('t-ad').onclick=function(){tipo('Administrativa')};
   vista(1);

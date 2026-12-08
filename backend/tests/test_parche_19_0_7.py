@@ -4,6 +4,7 @@ from test_asistencia import client  # noqa: F401
 from test_auxiliares import activa, agente_http, avanza, pasa, reloj, _inicia, _sup, D0, NUM  # noqa: F401
 from test_guardia import entorno, http  # noqa: F401  (entorno: fixture autouse)
 from test_parche_18_28 import NOMBRE, regla  # noqa: F401
+from tests.test_campanas import base  # noqa: F401
 
 
 def _ext(c, desde="2026-11-03", hasta=None, ini="22:00", fin="23:59", quitar=False, nombres=(NOMBRE,)):
@@ -29,3 +30,44 @@ def test_horas_nocturnas_entre_las_20_y_las_6():
     assert extemporaneo.minutos_nocturnos(19 * 60, 22 * 60) == 120
     assert extemporaneo.minutos_nocturnos(9 * 60, 18 * 60) == 0
     assert extemporaneo.minutos_nocturnos(5 * 60, 7 * 60) == 60
+
+
+def test_janet_trabaja_facturas_como_un_ejecutivo_el_tiempo_se_calcula_y_descarga_su_bitacora(base, tmp_path, monkeypatch):
+    """Su parte operativa: busca la factura, la tipifica (estatus + comentario + contacto) y queda una actividad Operativa con inicio y fin calculados; no captura horas."""
+    import datetime as dt
+    import io
+    import openpyxl
+    from app.auxiliares import store as ax
+    from app.facturas import motor
+    from app.operativo import store as ostore
+    from tests.test_campanas import crear
+    from tests.test_parche_19_0_6 import cl
+    monkeypatch.setattr(motor.astore, "data_dir", lambda: str(tmp_path))
+    t = {"v": dt.datetime(2026, 12, 8, 9, 30)}
+    monkeypatch.setattr(ax, "ahora", lambda: t["v"])
+    monkeypatch.setattr(ostore, "ahora_local", lambda: t["v"])
+    monkeypatch.setattr("app.routers.facturas._ahora", lambda: t["v"])
+    assert crear().status_code == 200
+    slug = "getnetonboarding"
+    motor.fijar_config(slug, True, None)
+    f, _ = motor.leer_lote(b"Document,Cust_Name,Zona,Estatus\nF-100,ACME,DF,Legal\n", "x.csv")
+    motor.cargar_lote(slug, f, "x.csv", "janet@x.com", "", t["v"], "2026-12-08", {}, "tracker")
+    j = cl()
+    e = j.get("/api/operativo/estado").json()
+    assert e["facturas"] and e["facturas"]["catalogo"] and e["facturas"]["medios"]
+    assert j.post("/api/operativo/actividad", json={"tipo": "Operativa", "ref": "F-100", "ini": "09:00", "fin": "09:10", "comentario": "x"}).status_code == 422     # ya no se captura a mano
+    assert j.post("/api/operativo/facturas/buscar", json={"doc": "F-100"}).json()["encontrada"] is True
+    t["v"] = dt.datetime(2026, 12, 8, 9, 47)                                              # estuvo 17 minutos
+    est = [c["nombre"] for c in e["facturas"]["catalogo"]][0]
+    assert j.post("/api/operativo/facturas/mov", json={"doc": "F-100", "est": est, "comentarios": "ok"}).status_code == 422       # comentario sin palabras
+    r = j.post("/api/operativo/facturas/mov", json={"doc": "F-100", "est": est, "comentarios": "Se envió la factura al cliente", "medio": "Correo"})
+    assert r.status_code == 200
+    a = r.json()["estado"]["actividades"][0]
+    assert (a["tipo"], a["ref"], a["ini"], a["fin"], a["est"], a["medio"]) == ("Operativa", "F-100", "09:30", "09:47", est, "Correo")
+    assert j.get("/api/operativo/estado").json()["facturas"]["trabajando"] is None
+    x = j.get("/api/operativo/bitacora.xlsx")
+    assert x.status_code == 200
+    ws = openpyxl.load_workbook(io.BytesIO(x.content)).active
+    fila = [c.value for c in ws[2]]
+    assert fila[:3] == ["2026-12-08", "Operativa", "F-100"] and fila[7] == 17
+    assert cl("jeremy.resendiz@grupocsi.com", "Dirección").post("/api/operativo/facturas/buscar", json={"doc": "F-100"}).status_code == 404
