@@ -28,6 +28,8 @@ Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y re
 
 ## 5 · Programar el home desde la tabla de Asistencia, y exigirlo para conectarse
 - En **Liderazgo y administración → Asistencia**, el botón **«Home office programado»** (vuelve a la barra, solo en esa vista; en las campañas de agentes sigue como estaba) ahora programa el home de los supervisores con su propio modo: **todo el día** (horario abierto) o **por horas** (inicio y fin, antes o después de la jornada presencial). Se eligen los supervisores, las fechas y «Programar» o «Quitar»; la lista de próximos días muestra las horas. Solo Dirección programa (el supervisor recibe un aviso). El nombre se enlaza con el acceso de Supervisor por nombre; si no coincide, avisa a quién no encontró.
+- **También desde la celda de un día:** en Liderazgo y administración, al dar clic en un día de hoy en adelante, «Cambiar incidencia» trae **«Home office (programar)»** (todo el día o por horas, hasta una fecha, o a todo el equipo) y **«Quitar home programado»**.
+- Los desplegables del dash ya no se cierran al llegar al final de su lista y seguir con el scroll.
 - **Regla:** un supervisor solo se conecta en el modo operativo si Dirección le programó home ese día; si no, la pantalla dice «No tienes home programado hoy…» y el botón Conectarme no se habilita. **Dirección entra siempre.** `OPERATIVO_HOME_PROGRAMADO=0` la apaga (cualquiera se conecta).
 - El panel de `/operativo` sigue funcionando igual y programa lo mismo.
 

@@ -15307,7 +15307,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     return '<div class="att-sd-f" style="margin:0;padding:0;border:0"><div class="att-ed-row"><label>Salió a las <input type="time" class="att-sd-h" value="' + esc(hs) + '"></label></div>' +
       '<input type="text" class="att-sd-m" maxlength="200" placeholder="Motivo de la salida (obligatorio)" aria-label="Motivo de la salida anticipada"><div class="att-sd-b"><button type="button" class="att-btn primary sm" data-sd="save">Guardar nota</button><button type="button" class="att-btn sm" data-sd="sacancel">Cancelar</button></div><div class="att-sd-e" role="alert"></div></div>';
   }
-  var INC_CODES = [['AM', 'Asistencia (puesta a mano)'], ['RM', 'Retardo (puesto a mano)'], ['D', 'Descanso'], ['V', 'Vacaciones'], ['VU', 'Vacación urgente (permiso especial)'], ['FJ', 'Falta justificada'], ['FI', 'Falta injustificada'], ['INCG', 'Incapacidad'], ['BAJA', 'Baja (ya no está en el proyecto)'], ['G', 'Guardia de fin de semana (en casa)'], ['GP', 'Guardia presencial (checador)']];
+  var INC_CODES = [['AM', 'Asistencia (puesta a mano)'], ['RM', 'Retardo (puesto a mano)'], ['D', 'Descanso'], ['V', 'Vacaciones'], ['VU', 'Vacación urgente (permiso especial)'], ['FJ', 'Falta justificada'], ['FI', 'Falta injustificada'], ['INCG', 'Incapacidad'], ['BAJA', 'Baja (ya no está en el proyecto)'], ['G', 'Guardia de fin de semana (en casa)'], ['GP', 'Guardia presencial (checador)'], ['HO', 'Home office (programar)'], ['HOQ', 'Quitar home programado']];      // HO y HOQ solo en Liderazgo y administración (modo operativo)
   /* Cada supervisor modifica solo la campaña que supervisa (29-oct-2026): el servidor avisa con puede_editar=false cuando la sesión no es de esa campaña ni de Dirección
      (ver asistencia/permisos.py) y entonces no se ofrecen menú, histórico, autorizar ni corregir. El servidor lo exige igual: esto solo evita botones que darían 403. */
   function soloVac(camp) { return camp === 'lider' && (window.__currentSession || {}).perfil === 'Supervisor'; }      // 19.0.3: el supervisor, en Liderazgo y administración, solo pide SUS vacaciones
@@ -15580,7 +15580,8 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var p = document.createElement('div'); p.className = 'att-ed liquid-glass liquid-glass-concepts'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Cambiar incidencia'); p._src = el;
     p.innerHTML = '<div class="att-ed-h"><b>' + esc(name) + '</b><span>' + esc(dayFull(d)) + '</span>' + sdIco(cur) + '</div>' +
       '<div class="att-ed-now">Ahora: ' + esc(ahora) + '</div>' +
-      '<select class="att-ed-sel" aria-label="Tipo de incidencia"><option value=""' + (sel ? '' : ' selected') + ' disabled>Elige una incidencia…</option>' + INC_CODES.filter(function (c) { return ((c[0] !== 'G' && c[0] !== 'GP') || weekend) && ((c[0] !== 'AM' && c[0] !== 'RM') || d <= todayIso()); }).map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === sel ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select><div class="att-ed-hint" hidden></div>' +
+      '<select class="att-ed-sel" aria-label="Tipo de incidencia"><option value=""' + (sel ? '' : ' selected') + ' disabled>Elige una incidencia…</option>' + INC_CODES.filter(function (c) { return ((c[0] !== 'G' && c[0] !== 'GP') || weekend) && ((c[0] !== 'AM' && c[0] !== 'RM') || d <= todayIso()) && ((c[0] !== 'HO' && c[0] !== 'HOQ') || (camp === 'lider' && d >= todayIso())); }).map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === sel ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select><div class="att-ed-hint" hidden></div>' +
+      '<div class="att-ed-row att-ed-hot" hidden><label>Home <select class="att-ed-hotipo"><option value="dia">Todo el día (horario abierto)</option><option value="horas">Por horas (antes o después de la jornada)</option></select></label></div>' +
       '<div class="att-ed-row att-ed-gh"' + (sel === 'G' || sel === 'GP' ? '' : ' hidden') + '><label>Entrada <input type="time" class="att-ed-he" value="' + gE + '"></label><label>Salida <input type="time" class="att-ed-hs" value="' + gS + '"></label></div>' +
       '<input type="text" class="att-ed-mot" maxlength="200" placeholder="Motivo (opcional): IMSS, accidente en el camino…" aria-label="Motivo" value="' + esc(note0) + '">' +
       '<div class="att-ed-row"><label>Hasta <input type="date" class="att-ed-to" value="' + d + '" min="' + d + '" max="' + addDays(d, 61) + '"></label>' +
@@ -15613,6 +15614,14 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       if (act === 'cancel') { closeEd(); return; }
       var all = p.querySelector('.att-ed-all').checked && sel !== 'VU' && sel !== 'BAJA', to = p.querySelector('.att-ed-to').value || d, err = p.querySelector('.att-ed-err'), ex = {};
       if (to < d) { err.textContent = 'La fecha final no puede ser anterior al día.'; return; }
+      if (act === 'save' && (sel === 'HO' || sel === 'HOQ')) {      // home de supervisores (modo operativo): se programa o se quita desde aquí mismo
+        var nm = all ? (st.data ? st.data.agents.map(function (a) { return a.name; }) : [name]) : [name], hh2 = p.querySelector('.att-ed-hotipo'), horas = sel === 'HO' && hh2 && hh2.value === 'horas';
+        if (horas && (!p.querySelector('.att-ed-he').value || !p.querySelector('.att-ed-hs').value || p.querySelector('.att-ed-hs').value <= p.querySelector('.att-ed-he').value)) { err.textContent = 'Indica la hora de inicio y la de fin del home (el fin después del inicio).'; return; }
+        Array.prototype.forEach.call(p.querySelectorAll('button'), function (x) { x.disabled = true; });
+        var hs0 = hoSt(camp); hs0.desde = d; hs0.hasta = to; hs0.tipo = horas ? 'horas' : 'dia'; hs0.ini = horas ? p.querySelector('.att-ed-he').value : ''; hs0.fin = horas ? p.querySelector('.att-ed-hs').value : '';
+        hoLider(camp, hs0, nm, sel === 'HOQ' ? 'quitar' : 'programar', function (ok, msg) { if (ok) { closeEd(); mailToast('<b>' + (sel === 'HOQ' ? 'Home quitado' : 'Home programado') + '</b><span>' + esc(msg) + '</span>', 4200); } else { err.textContent = msg; Array.prototype.forEach.call(p.querySelectorAll('button'), function (x) { x.disabled = false; }); } });
+        return;
+      }
       if (act !== 'del') {
         ex.motivo = p.querySelector('.att-ed-mot').value.trim();
         var vm = sel === cur ? '' : vacCheck(sel, d, ex.motivo);      // una vacación ya registrada no se vuelve a juzgar
@@ -15640,7 +15649,14 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     p.addEventListener('change', function (ev) {
       if (ev.target.classList && ev.target.classList.contains('att-ed-sel')) {
         sel = ev.target.value; p.querySelector('[data-ed-do=save]').disabled = !sel; vacHint(p, sel, d);
-        p.querySelector('.att-ed-gh').hidden = sel !== 'G' && sel !== 'GP'; placeNear(p, el);
+        var esHO = sel === 'HO', hh = p.querySelector('.att-ed-hotipo');
+        p.querySelector('.att-ed-hot').hidden = !esHO;
+        p.querySelector('.att-ed-gh').hidden = !(sel === 'G' || sel === 'GP' || (esHO && hh && hh.value === 'horas'));
+        if (sel === 'HO' || sel === 'HOQ') { var mo0 = p.querySelector('.att-ed-mot'); if (mo0) mo0.hidden = true; }
+        placeNear(p, el);
+      }
+      if (ev.target.classList && ev.target.classList.contains('att-ed-hotipo')) {
+        p.querySelector('.att-ed-gh').hidden = ev.target.value !== 'horas'; placeNear(p, el);
       }
     });
     document.body.appendChild(p);
@@ -15848,7 +15864,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     return { btn: bt, box: box + '</div>' };
   }
   /* 19.0.6 · Liderazgo y administración: el home del supervisor se programa aquí mismo (todo el día o por horas) y vale para entrar al modo operativo */
-  function hoLider(camp, h, nombres, a) {
+  function hoLider(camp, h, nombres, a, cb) {
     h.busy = true; h.msg = ''; render(camp);
     var pide = h.sups ? Promise.resolve(h.sups) : fetch('/api/operativo/supervisores', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'Solo Dirección programa el home.'); return (h.sups = j.supervisores || []); }); });
@@ -15867,7 +15883,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'No se pudo guardar.'); return j; }); });
     }).then(function (j) { h.msg = j.quitado ? 'Listo: quitaste el home programado.' : (j.cambios ? 'Listo: home programado. El supervisor lo verá al abrir el modo operativo.' : 'Ya estaba así: no hubo cambios.'); h.err = false; h.t = 0; })
       .catch(function (er) { h.msg = er.message; h.err = true; })
-      .then(function () { h.busy = false; h.t = 0; render(camp); hoCarga(camp, true); });
+      .then(function () { h.busy = false; h.t = 0; render(camp); hoCarga(camp, true); if (cb) cb(!h.err, h.msg); });
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-ho-act]'); if (!b) return;
@@ -22129,6 +22145,7 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
   button.lg-sel-btn .lg-chev { display: inline-flex; color: var(--ink-muted); transition: transform .2s ease; flex: 0 0 auto; }
   button.lg-sel-btn.open .lg-chev { transform: rotate(180deg); }
   .lg-menu.on { opacity: 1; transform: translateY(0); }
+  .lg-menu { overscroll-behavior: contain; }
   .lg-menu .lg-grp { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-muted); padding: 8px 10px 3px; }
   .period-menu-item .gn-agent-dot { display:inline-block; vertical-align:middle; margin:-1px 8px 0 0; }
   .lg-menu .period-menu-item.lg-off { opacity: .4; cursor: default; }
@@ -22306,7 +22323,11 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
   document.addEventListener('click', function (e) { if (MENU && !MENU.contains(e.target)) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   window.addEventListener('resize', close);
-  window.addEventListener('scroll', function (e) { if (MENU && !MENU.contains(e.target)) close(); }, true);
+  /* 8-dic-2026: al llegar al final de la lista, el scroll seguía hacia la página y cerraba el menú. Ahora la lista retiene su scroll y solo se cierra si la página de fondo se movió de verdad. */
+  var __y0 = 0;
+  window.addEventListener('scroll', function (e) { if (!MENU || MENU.contains(e.target)) return; if (e.target === document || e.target === window) { if (Math.abs((window.pageYOffset || 0) - __y0) < 4) return; } close(); }, true);
+  document.addEventListener('pointerdown', function () { __y0 = window.pageYOffset || 0; }, true);
+  document.addEventListener('wheel', function (e) { if (MENU && MENU.contains(e.target)) { var m = MENU, atTop = m.scrollTop <= 0 && e.deltaY < 0, atEnd = m.scrollTop + m.clientHeight >= m.scrollHeight - 1 && e.deltaY > 0; if (atTop || atEnd) e.preventDefault(); } }, { passive: false });
   function pass() {
     queued = false;
     Array.prototype.forEach.call(document.querySelectorAll('select:not(.lg-native)'), enhance);

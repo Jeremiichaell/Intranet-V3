@@ -267,3 +267,10 @@ def test_si_ya_paso_por_el_checador_biometrico_no_pide_foto_ni_ubicacion(monkeyp
 def test_el_boton_de_home_programado_vive_en_la_barra_de_liderazgo():
     html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert "(camp === 'lider' ? HOP.btn : '')" in html and "El supervisor que lo tiene programado puede conectarse en el modo operativo" in html
+
+
+def test_el_menu_de_la_celda_ofrece_programar_y_quitar_home_en_liderazgo_y_el_desplegable_no_se_cierra_al_hacer_scroll():
+    html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "['HO', 'Home office (programar)']" in html and "['HOQ', 'Quitar home programado']" in html
+    assert "camp === 'lider' && d >= todayIso()" in html and "hoLider(camp, hs0, nm" in html
+    assert ".lg-menu { overscroll-behavior: contain; }" in html
