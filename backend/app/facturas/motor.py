@@ -157,6 +157,12 @@ def activo(slug: str, nombre: str = "") -> bool:
     return "factur" in _sin_acentos(nombre) or "mesa de control" in _sin_acentos(nombre)
 
 
+def es_mesa_ir(nombre: str) -> bool:
+    """Solo IR · Mesa de Control / Mesa de Facturación: ahí todos ven todo y Janet trabaja como un ejecutivo. Las demás campañas con facturas siguen como siempre."""
+    n = _sin_acentos(nombre)
+    return "mesa de facturacion" in n or "mesa de control" in n or "ingersoll" in n
+
+
 def config(slug: str) -> Dict[str, Any]:
     return _cargar(slug)["config"]
 

@@ -47,6 +47,7 @@ def test_janet_trabaja_facturas_como_un_ejecutivo_el_tiempo_se_calcula_y_descarg
     monkeypatch.setattr(ax, "ahora", lambda: t["v"])
     monkeypatch.setattr(ostore, "ahora_local", lambda: t["v"])
     monkeypatch.setattr("app.routers.facturas._ahora", lambda: t["v"])
+    monkeypatch.setattr(motor, "es_mesa_ir", lambda n: True)                           # la campaña de la fixture hace de «Mesa de Facturación IR»
     assert crear().status_code == 200
     slug = "getnetonboarding"
     motor.fijar_config(slug, True, None)
@@ -71,3 +72,14 @@ def test_janet_trabaja_facturas_como_un_ejecutivo_el_tiempo_se_calcula_y_descarg
     fila = [c.value for c in ws[2]]
     assert fila[:3] == ["2026-12-08", "Operativa", "F-100"] and fila[7] == 17
     assert cl("jeremy.resendiz@grupocsi.com", "Dirección").post("/api/operativo/facturas/buscar", json={"doc": "F-100"}).status_code == 404
+
+
+def test_solo_la_mesa_de_ir_cambia_las_demas_campanas_con_facturas_siguen_igual(base, tmp_path, monkeypatch):
+    from app.facturas import motor
+    from tests.test_campanas import crear
+    from tests.test_parche_19_0_6 import cl
+    monkeypatch.setattr(motor.astore, "data_dir", lambda: str(tmp_path))
+    assert crear().status_code == 200                                              # Getnet Onboarding, aunque se active el módulo de facturas
+    motor.fijar_config("getnetonboarding", True, None)
+    assert cl().get("/api/operativo/estado").json()["facturas"] is None            # su supervisor ve el modo operativo general
+    assert motor.es_mesa_ir("Ingersoll Rand Mesa de Facturación") and motor.es_mesa_ir("Mesa de Control IR") and not motor.es_mesa_ir("Getnet Onboarding")

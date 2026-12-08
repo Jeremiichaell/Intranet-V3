@@ -22,7 +22,7 @@ def contexto(s: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     try:
         from app.campanas import store as cstore
         for slug, d in cstore.definidas().items():
-            if not motor.activo(slug, d.get("nombre", "")) or not permisos.puede_modificar(slug, s):
+            if not motor.activo(slug, d.get("nombre", "")) or not motor.es_mesa_ir(d.get("nombre", "")) or not permisos.puede_modificar(slug, s):
                 continue
             nombre = str(s.get("nombre") or "")
             emp = ""

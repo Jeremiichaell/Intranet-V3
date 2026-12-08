@@ -19,12 +19,13 @@ Se instala **encima del 19.0.6**. Copiar `app/` y `tests/` sobre `backend/` y re
 - El detalle del día muestra el horario y la mención de horas nocturnas (20:00–06:00). Se guarda en `<campaña>.ext.json` (con historial). Es solo mención: no cambia retardos ni extras.
 
 ## 4 · Janet: su parte operativa funciona como la de un ejecutivo IR
+**Solo aplica a IR · Mesa de Control / Mesa de Facturación** (campaña cuyo nombre trae «Mesa de Facturación», «Mesa de Control» o «Ingersoll»). Los supervisores de las demás campañas ven el modo operativo general, y sus ejecutivos conservan su lista de pendientes por zona.
 - En `/operativo`, Janet (supervisora de una campaña con trazabilidad de facturas) en «Registrar actividad» conserva los dos tipos. **Operativa** ya no pide hora ni número a mano: aparece **«Trabajar una factura»** (mismo codificador que un ejecutivo, para cubrir a alguien que falte): busca la factura (empieza a correr el tiempo), elige **estatus**, **tipo de contacto** y escribe el **comentario**; al guardar queda en su récord como actividad Operativa y en la bitácora de facturas con su nombre.
 - **La hora de inicio y fin se calculan solas** (inicio = cuando buscó la factura, fin = al guardar). Si la factura no existe puede marcarla como nueva, igual que un ejecutivo.
 - La actividad **Administrativa** sigue igual (con sus horas).
 - **«Descargar mi bitácora»** (récord de actividades): Excel con todas sus actividades día por día (tipo, factura o actividad, estatus, contacto, inicio, fin, minutos, comentario). Disponible para todos los perfiles del modo operativo.
 - Los demás supervisores no cambian.
-- **Todos ven todo:** la lista de pendientes de cada ejecutivo de IR ya no se filtra por zona ni por ejecutivo; ven las pendientes de cualquiera (y la búsqueda ya era libre). Cambia `app/routers/facturas.py`.
+- **Todos ven todo (solo en la Mesa de IR):** la lista de pendientes de cada ejecutivo de IR ya no se filtra por zona ni por ejecutivo; ven las pendientes de cualquiera (y la búsqueda ya era libre). Cambia `app/routers/facturas.py`.
 
 ## Marcha atrás
 Reponer `app/routers/asistencia.py` y `app/routers/facturas.py` (del 19.0.6), borrar `app/asistencia/extemporaneo.py` y `app/operativo/facturas.py`, reponer `app/facturas/motor.py` y `app/operativo/store.py` y reponer `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html` y `tests/test_parche_19_0_6.py` del 19.0.6.
