@@ -82,3 +82,54 @@ def test_la_pantalla_lleva_el_diseno_del_agente_y_el_dash_trae_el_interruptor():
     html = open(os.path.join(base, "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert 'id="opSw"' in html and 'href="/operativo"' in html and "Modo operativo" in html
     assert store.a_min("09:30") == 570
+
+
+DIR = "jeremy.resendiz@grupocsi.com"
+
+
+def test_resultado_programado_contra_real():
+    R = store.resultado
+    prog = {"tipo": "horas", "ini": "20:00", "fin": "22:00"}
+    cerrada = lambda a, b: [{"a": a, "b": b}]
+    assert R(prog, [], "2026-12-09", "2026-12-08", "10:00")["estado"] == "pendiente"
+    assert R(prog, [], "2026-12-08", "2026-12-08", "19:00")["estado"] == "pendiente"
+    assert R(prog, cerrada("20:00", "22:00"), "2026-12-08", "2026-12-08", "23:00") == {"estado": "cumplio", "programado": 120, "real": 120, "extra": 0}
+    assert R(prog, cerrada("20:05", "22:20"), "2026-12-08", "2026-12-08", "23:00")["estado"] == "mas"             # 1:55 dentro y 0:20 fuera: cumplió y se pasó
+    assert R(prog, cerrada("20:10", "21:00"), "2026-12-08", "2026-12-08", "23:00") == {"estado": "menos", "programado": 120, "real": 50, "extra": 0}
+    assert R(prog, [], "2026-12-08", "2026-12-08", "22:30")["estado"] == "no_se_conecto"
+    assert R(prog, [{"a": "20:30", "b": None}], "2026-12-08", "2026-12-08", "21:00")["estado"] == "en_curso"
+    assert R(prog, [], "2026-12-07", "2026-12-08", "10:00")["estado"] == "no_se_conecto"
+    assert R({"tipo": "dia", "ini": "", "fin": ""}, cerrada("07:00", "09:00"), "2026-12-08", "2026-12-08", "12:00")["estado"] == "cumplio"
+    assert R(None, cerrada("07:00", "09:00"), "2026-12-08", "2026-12-08", "12:00")["estado"] == "sin_programar"
+
+
+def test_direccion_programa_home_y_el_supervisor_lo_ve(reloj):
+    d, s = cl(DIR, "Dirección"), cl()
+    p = {"correos": [SUP, OTRA], "desde": "2026-12-08", "hasta": "2026-12-09", "tipo": "horas", "ini": "20:00", "fin": "22:00"}
+    assert s.post("/api/operativo/programar", json=p).status_code == 403                               # el supervisor no programa
+    j = d.post("/api/operativo/programar", json=p).json()
+    assert j == {"cambios": 4, "dias": 2, "supervisores": 2}
+    assert d.post("/api/operativo/programar", json=p).json()["cambios"] == 0                          # repetir no duplica
+    e = s.get("/api/operativo/estado").json()
+    assert e["programado"]["ini"] == "20:00" and [x["fecha"] for x in e["proximos"]] == ["2026-12-08", "2026-12-09"] and e["resultado"]["estado"] == "pendiente"
+    reloj["v"] = dt.datetime(2026, 12, 9, 2, 30)                                                       # 20:30 del 8-dic en CDMX
+    s.post("/api/operativo/conectar")
+    reloj["v"] = dt.datetime(2026, 12, 9, 4, 5)                                                        # 22:05
+    s.post("/api/operativo/salir")
+    eq = d.get("/api/operativo/equipo").json()
+    fila = [x for x in eq["supervisores"] if x["correo"] == SUP][0]
+    assert fila["resultado"] == {"estado": "menos", "programado": 120, "real": 90, "extra": 5}         # 20:30–22:05: 90 min dentro del rango y 5 fuera
+    assert fila["sesiones"] == [{"a": "20:30", "b": "22:05"}]
+    assert d.delete("/api/operativo/programar", params={"correo": SUP, "fecha": "2026-12-09"}).status_code == 200
+    assert d.delete("/api/operativo/programar", params={"correo": SUP, "fecha": "2026-12-09"}).status_code == 404
+
+
+def test_validaciones_de_la_programacion():
+    d = cl(DIR, "Dirección")
+    base = {"correos": [SUP], "desde": "2026-12-08", "tipo": "horas", "ini": "20:00", "fin": "22:00"}
+    assert d.post("/api/operativo/programar", json={**base, "desde": "2026-12-01"}).status_code == 422       # pasado
+    assert d.post("/api/operativo/programar", json={**base, "fin": "19:00"}).status_code == 422
+    assert d.post("/api/operativo/programar", json={**base, "correos": ["agente@x.com"]}).status_code == 422
+    assert d.post("/api/operativo/programar", json={**base, "hasta": "2027-03-01"}).status_code == 422
+    assert d.post("/api/operativo/programar", json={**base, "tipo": "dia"}).status_code == 200
+    assert cl().get("/api/operativo/equipo").status_code == 403

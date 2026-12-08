@@ -105,3 +105,87 @@ def minutos_en(ses: List[Dict[str, Any]], tope: Optional[str]) -> int:
         if b:
             t += max(0, a_min(b) - a_min(s["a"]))
     return t
+
+
+# ------------------------------------------------------------------ home programado (Dirección programa, el supervisor lo ve)
+PROG = "__prog__"           # {fecha: {correo: {"tipo": "dia"|"horas", "ini": "HH:MM"|"", "fin": "HH:MM"|"", "por": quién, "en": cuándo}}}
+MAX_DIAS_RANGO = 31
+
+
+def programar(correos: List[str], fechas: List[str], tipo: str, ini: str, fin: str, por: str, en: str) -> int:
+    n = 0
+    with _LOCK:
+        todo = _leer()
+        p = todo.setdefault(PROG, {})
+        for f in fechas:
+            for c in correos:
+                c = c.strip().lower()
+                nuevo = {"tipo": tipo, "ini": ini, "fin": fin, "por": por, "en": en}
+                if (p.setdefault(f, {})).get(c) != nuevo:
+                    p[f][c] = nuevo
+                    n += 1
+        _guardar(todo)
+    return n
+
+
+def quitar_prog(correo: str, fecha: str) -> bool:
+    with _LOCK:
+        todo = _leer()
+        d = (todo.get(PROG) or {}).get(fecha) or {}
+        if d.pop(correo.strip().lower(), None) is None:
+            return False
+        if not d:
+            todo[PROG].pop(fecha, None)
+        _guardar(todo)
+        return True
+
+
+def prog_de(correo: str, fecha: str) -> Optional[Dict[str, Any]]:
+    return ((_leer().get(PROG) or {}).get(fecha) or {}).get(correo.strip().lower())
+
+
+def prog_dia(fecha: str) -> Dict[str, Dict[str, Any]]:
+    return dict((_leer().get(PROG) or {}).get(fecha) or {})
+
+
+def prog_proximos(correo: str, desde: str, dias: int = 14) -> List[Dict[str, Any]]:
+    c = correo.strip().lower()
+    out = []
+    for f, v in sorted((_leer().get(PROG) or {}).items()):
+        if f >= desde and c in v:
+            out.append({"fecha": f, **v[c]})
+    return out[:dias]
+
+
+def _traslape(ses: List[Dict[str, Any]], a: int, b: int, ahora: int) -> int:
+    t = 0
+    for s in ses:
+        x, y = a_min(s["a"]), a_min(s["b"]) if s.get("b") else ahora
+        t += max(0, min(y, b) - max(x, a))
+    return t
+
+
+def resultado(prog: Optional[Dict[str, Any]], ses: List[Dict[str, Any]], fecha: str, hoy: str, ahora_hhmm: str) -> Dict[str, Any]:
+    """Programado contra real. Estados: sin_programar, pendiente, en_curso, cumplio, mas, menos, no_se_conecto."""
+    ahora = a_min(ahora_hhmm)
+    total = minutos_en(ses, ahora_hhmm if fecha == hoy else "23:59")
+    if not prog:
+        return {"estado": "sin_programar", "programado": 0, "real": total, "extra": 0}
+    if prog["tipo"] == "dia":
+        est = "cumplio" if total > 0 else ("pendiente" if fecha >= hoy else "no_se_conecto")
+        return {"estado": est, "programado": 0, "real": total, "extra": 0}
+    a, b = a_min(prog["ini"]), a_min(prog["fin"])
+    prog_min = b - a
+    dentro = _traslape(ses, a, b, ahora if fecha == hoy else 1439)
+    extra = max(0, total - dentro)
+    if fecha > hoy or (fecha == hoy and ahora < a and total == 0):
+        est = "pendiente"
+    elif dentro == 0 and (fecha < hoy or ahora >= b):
+        est = "no_se_conecto"
+    elif fecha == hoy and ahora < b:
+        est = "en_curso"
+    elif dentro >= prog_min - 5:
+        est = "mas" if extra >= 10 else "cumplio"
+    else:
+        est = "menos"
+    return {"estado": est, "programado": prog_min, "real": dentro, "extra": extra}

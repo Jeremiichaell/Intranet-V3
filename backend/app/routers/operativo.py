@@ -6,20 +6,25 @@
     POST   /api/operativo/salir             cierra la conexión
     POST   /api/operativo/actividad         registra una actividad: tipo, referencia opcional, inicio, fin y comentario obligatorio
     DELETE /api/operativo/actividad/{id}    quita una actividad del día
+Dirección (programa el home de los supervisores y ve el cumplimiento):
+    GET    /api/operativo/equipo?fecha=     supervisores con su home programado, lo que se conectaron, el resultado y sus actividades
+    POST   /api/operativo/programar         programa home (todo el día o en horas) para uno o varios supervisores en un rango de fechas
+    DELETE /api/operativo/programar         quita el home programado de un supervisor en una fecha
 
 Solo para Supervisor y Dirección con sesión iniciada; cada quien ve y registra únicamente lo suyo.
 """
 from __future__ import annotations
 
+import datetime as dt
 import os
 import re
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from app.access.profiles import Perfil
+from app.access.profiles import Perfil, directory
 from app.operativo import store
 
 router = APIRouter(tags=["operativo"])
@@ -44,7 +49,9 @@ def _estado(s: Dict[str, Any]) -> Dict[str, Any]:
     acts = sorted(d["acts"], key=lambda a: a["ini"])
     return {"nombre": s.get("nombre") or s["correo"], "correo": s["correo"], "fecha": fecha, "hora": hora, "conectado": abierta,
             "desde": d["ses"][-1]["a"] if abierta else None, "sesiones": d["ses"], "actividades": acts, "tipos": store.TIPOS,
-            "min_conectado": store.minutos_en(d["ses"], hora), "min_actividades": sum(max(0, store.a_min(a["fin"]) - store.a_min(a["ini"])) for a in acts)}
+            "min_conectado": store.minutos_en(d["ses"], hora), "min_actividades": sum(max(0, store.a_min(a["fin"]) - store.a_min(a["ini"])) for a in acts),
+            "programado": store.prog_de(s["correo"], fecha), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value,
+            "resultado": store.resultado(store.prog_de(s["correo"], fecha), d["ses"], fecha, fecha, hora)}
 
 
 @router.get("/operativo", response_class=HTMLResponse)
@@ -113,3 +120,81 @@ def quitar(ident: str, request: Request):
     if not store.borrar(s["correo"], t.date().isoformat(), ident):
         raise HTTPException(404, "No encontré esa actividad.")
     return _estado(s)
+
+
+# ---------------------------------------------------------------- Dirección: programar home y ver el cumplimiento
+def _direccion(request: Request) -> Dict[str, Any]:
+    s = _yo(request)
+    if s.get("perfil") != Perfil.DIRECCION.value:
+        raise HTTPException(403, "Solo Dirección programa el home de los supervisores.")
+    return s
+
+
+def _supervisores() -> List[Dict[str, str]]:
+    return sorted(({"correo": a.correo.lower(), "nombre": a.nombre} for a in directory.all_accesses() if a.perfil == Perfil.SUPERVISOR), key=lambda x: x["nombre"])
+
+
+def _fecha(f: str) -> str:
+    try:
+        return dt.date.fromisoformat(f).isoformat()
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Fecha inválida (usa AAAA-MM-DD).")
+
+
+@router.get("/api/operativo/equipo")
+def equipo(request: Request, fecha: str = ""):
+    _direccion(request)
+    t = store.ahora_local()
+    hoy = t.date().isoformat()
+    f = _fecha(fecha) if fecha else hoy
+    prog = store.prog_dia(f)
+    filas = []
+    for p in _supervisores():
+        d = store.dia(p["correo"], f)
+        pr = prog.get(p["correo"])
+        filas.append({**p, "programado": pr, "sesiones": d["ses"], "actividades": sorted(d["acts"], key=lambda a: a["ini"]),
+                      "resultado": store.resultado(pr, d["ses"], f, hoy, store.hhmm(t))})
+    return {"fecha": f, "hoy": hoy, "hora": store.hhmm(t), "supervisores": filas}
+
+
+class Programa(BaseModel):
+    correos: List[str] = Field(..., min_length=1, max_length=100)
+    desde: str
+    hasta: Optional[str] = None
+    tipo: str = "dia"
+    ini: str = ""
+    fin: str = ""
+
+
+@router.post("/api/operativo/programar")
+def programar(body: Programa, request: Request):
+    s = _direccion(request)
+    t = store.ahora_local()
+    a, b = _fecha(body.desde), _fecha(body.hasta or body.desde)
+    if b < a:
+        raise HTTPException(422, "La fecha final no puede ser anterior a la inicial.")
+    if a < t.date().isoformat():
+        raise HTTPException(422, "Solo se programa de hoy en adelante.")
+    n = (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days + 1
+    if n > store.MAX_DIAS_RANGO:
+        raise HTTPException(422, "Programa hasta %d días a la vez." % store.MAX_DIAS_RANGO)
+    if body.tipo not in ("dia", "horas"):
+        raise HTTPException(422, "Elige si es todo el día o por horas.")
+    if body.tipo == "horas":
+        if not (_HORA.match(body.ini) and _HORA.match(body.fin)) or store.a_min(body.fin) <= store.a_min(body.ini):
+            raise HTTPException(422, "Escribe la hora de inicio y una de fin posterior.")
+    validos = {p["correo"] for p in _supervisores()}
+    correos = [c.strip().lower() for c in body.correos]
+    if any(c not in validos for c in correos):
+        raise HTTPException(422, "Alguien de la lista no es supervisor.")
+    fechas = [(dt.date.fromisoformat(a) + dt.timedelta(days=i)).isoformat() for i in range(n)]
+    cambios = store.programar(correos, fechas, body.tipo, body.ini if body.tipo == "horas" else "", body.fin if body.tipo == "horas" else "", s.get("nombre") or s["correo"], t.isoformat(timespec="minutes"))
+    return {"cambios": cambios, "dias": len(fechas), "supervisores": len(correos)}
+
+
+@router.delete("/api/operativo/programar")
+def quitar_programa(request: Request, correo: str, fecha: str):
+    _direccion(request)
+    if not store.quitar_prog(correo, _fecha(fecha)):
+        raise HTTPException(404, "Ese día no tenía home programado.")
+    return {"ok": True}
