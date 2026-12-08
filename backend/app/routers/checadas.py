@@ -87,7 +87,7 @@ def _con_guardias(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dic
     app_home = _dias_home_app(camp, desde)
     ck = _finde_checador(camp, cache, nums, gp, {(r["num"], r["fecha"]) for r in filas})
     op = _dias_operativo(desde, nums)
-    ext_dias = _dias_extemporaneos(desde, nums) if camp == "lider" else {}
+    ext_dias = _dias_extemporaneos(desde, nums) if camp == "lider" else _ext_agentes(camp, desde, nums)
     if not filas and not gp and not ck and not op and not ext_dias:
         return cache
     cache = copy.deepcopy(cache)
@@ -194,6 +194,15 @@ def _dias_extemporaneos(desde: str, nums: Dict[str, str]) -> Dict[tuple, Dict[st
                 a, b = ostore.a_min(p["ini"]), ostore.a_min(p["fin"])
                 out[(num, fecha)] = {"ini": p["ini"], "fin": p["fin"], "noct": _minutos_nocturnos(a, b)}
     return out
+
+
+def _ext_agentes(camp: str, desde: str, nums: Dict[str, str]) -> Dict[tuple, Dict[str, Any]]:
+    try:
+        from app.asistencia import extemporaneo
+        return extemporaneo.dias_de(camp, desde, nums)
+    except Exception:                                           # noqa: BLE001
+        log.exception("checadas %s: no se pudo leer el horario extemporáneo", camp)
+        return {}
 
 
 def _bio_del_dia(cache: Dict[str, Any], num: str, fecha: str) -> Optional[tuple]:

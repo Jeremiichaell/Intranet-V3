@@ -35,7 +35,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.access.profiles import Perfil
-from app.asistencia import export as xl, home, parser, permisos, store
+from app.asistencia import export as xl, extemporaneo, home, parser, permisos, store
 from app.notify import asistencia as notify_asistencia
 from app.routers.dashboard import _require_session
 
@@ -348,6 +348,31 @@ async def home_programar(campana: str, body: HomeIn, request: Request):
         raise HTTPException(status_code=400, detail=str(e))
     log.info("asistencia %s: %s %s Home office de %s agente(s) (%s a %s)", campana, _who(session), "quitó" if body.quitar else "programó", r["agentes"], body.desde, body.hasta or body.desde)
     return {**r, **home.lista(campana), "activo": home.activo(), "hoy": home.hoy_local().isoformat()}
+
+
+class ExtIn(BaseModel):
+    agentes: List[str] = Field(min_length=1, max_length=store.MAX_AGENTES_INCIDENCIA)
+    desde: str = Field(min_length=10, max_length=10)
+    hasta: Optional[str] = Field(default=None, min_length=10, max_length=10)
+    ini: str = Field(default="", max_length=5)
+    fin: str = Field(default="", max_length=5)
+    quitar: bool = False
+
+
+@router.post("/{campana}/extemporaneo")
+async def extemporaneo_programar(campana: str, body: ExtIn, request: Request):
+    """Horario extemporáneo de agentes (parche 19.0.7): fuera de su jornada habitual, también el mismo día; quita la FI de ese día."""
+    session = _require_session(request)
+    _check_camp(campana)
+    if campana == "lider" or _perfil(session) not in (Perfil.SUPERVISOR, Perfil.DIRECCION):
+        raise HTTPException(status_code=403, detail="Tu perfil no puede programar un horario extemporáneo.")
+    _exigir_supervisor_de(campana, session)
+    try:
+        r = await asyncio.to_thread(extemporaneo.programar, campana, _who(session), body.agentes, body.desde, body.hasta, body.ini, body.fin, body.quitar, store.load(campana), _plantilla(campana))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    log.info("asistencia %s: %s %s horario extemporáneo de %s agente(s) (%s a %s)", campana, _who(session), "quitó" if body.quitar else "programó", r["agentes"], body.desde, body.hasta or body.desde)
+    return r
 
 
 @router.get("/{campana}/stream")
