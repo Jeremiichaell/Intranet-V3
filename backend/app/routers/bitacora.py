@@ -7,7 +7,8 @@ visual; lo que se guarda es lo que valida app/bitacora/validar.py aquí.
 
 Quién puede qué:
   - Cargar (KPIs, Tickets, Calidad, Altas), ver el estado y bajar el catálogo: Supervisor y Dirección.
-  - Historial de cargas: SOLO Jeremy (Head de Q.A.). Deshacer una carga: Jeremy cualquiera; un Supervisor solo la suya.
+  - Historial de cargas: Jeremy (Head de Q.A.) ve todo; un Supervisor ve solo las cargas de las campañas dadas de alta donde es supervisor (Janet, en Mesa de
+    Facturación). Deshacer una carga: Jeremy cualquiera; un Supervisor solo la suya.
   - Cierre / reapertura de mes y plantilla contratada: Dirección.
 """
 import asyncio
@@ -177,6 +178,22 @@ def _reingresos() -> list:
         return []
 
 
+def _historial_visible(s: dict) -> List[Dict[str, Any]]:
+    """Jeremy: todo el historial. Un Supervisor: solo los lotes de las campañas dadas de alta donde él es supervisor (parche 19.0.6). Los demás: nada."""
+    if _es_jeremy(s):
+        return [_lote_publico(l) for l in store.lotes(todas=True)]
+    if s.get("perfil") != Perfil.SUPERVISOR.value:
+        return []
+    try:
+        from app.asistencia import permisos
+        from app.campanas import store as cstore
+        propias = {slug for slug in cstore.definidas() if permisos.puede_modificar(slug, s)}
+    except Exception:                                                              # noqa: BLE001
+        log.exception("bitacora: no se pudo ver de qué campañas es supervisor")
+        return []
+    return [_lote_publico(l) for l in store.lotes(todas=True) if l.get("campana") in propias]
+
+
 def estado_dict(s: dict) -> Dict[str, Any]:
     """Todo lo que el navegador necesita para los cuadros de carga, altas, historial y retros. Lo usan GET /estado y la página principal
     (frontend.py lo inyecta en `window.__bitacora`, así no hay una segunda llamada al abrir el dashboard). El historial solo se incluye para Jeremy."""
@@ -189,7 +206,7 @@ def estado_dict(s: dict) -> Dict[str, Any]:
     return {"activo": True, "hoy": _hoy().isoformat(), "cerrados": store.meses_cerrados(), "agentes": est.get("agentes", []),
             "tipificaciones": est.get("tipificaciones", []), "ultimo_dia": est.get("ultimo_dia"), "prod": prod,
             "plantilla_contratada": store.config_vigente("plantilla_contratada"), "altas": altas, "reingresos": _reingresos(),
-            "historial": [_lote_publico(l) for l in store.lotes(todas=True)] if jer else [],
+            "historial": _historial_visible(s),
             **retros_dict(s)}
 
 
@@ -393,9 +410,9 @@ def _lote_publico(l: Dict[str, Any]) -> Dict[str, Any]:
 @router.get("/historial")
 def historial(request: Request):
     s = _sesion(request)
-    if not _es_jeremy(s):
-        raise HTTPException(403, "El historial de cargas es solo para el Head de Q.A.")
-    return {"lotes": [_lote_publico(l) for l in store.lotes(todas=True)]}
+    if not _es_jeremy(s) and s.get("perfil") != Perfil.SUPERVISOR.value:
+        raise HTTPException(403, "El historial de cargas es solo para el Head de Q.A. y los supervisores de cada campaña.")
+    return {"lotes": _historial_visible(s)}
 
 
 @router.post("/lotes/{lote_id}/deshacer")

@@ -60,3 +60,8 @@ Nuevos: `app/operativo/__init__.py`, `app/operativo/store.py`, `app/routers/oper
 - Aplica igual a agentes: jornada en site + home adicional el mismo día; lo que pasa de 8 h laboradas (1 h de comida) es extra por autorizar (también aparece en la lista de extras).
 - Si el home quedó abierto (se fue la luz, no pulsó Salir) y después checa en el site, el home termina en esa checada y el checador cuenta aparte; se suman. Si los horarios se traslapan, sigue siendo el mismo turno (el home sustituye al checador).
 - Archivos nuevos en el parche: `app/routers/checadas.py`, `tests/test_modalidad.py`.
+
+## Historial de cargas para el supervisor de la campaña (Janet en Mesa de Facturación)
+- El enlace ya se mostraba desde el 19.0.5, pero el servidor solo mandaba el historial a Jeremy y a Janet le llegaba vacío. Ahora un **Supervisor** ve el Historial de cargas **solo de las campañas dadas de alta donde es supervisor** (por correo o nombre en el layout). Lo de Conekta y las demás campañas sigue siendo de Jeremy; Dirección que no es Jeremy y los agentes siguen sin verlo.
+- Deshacer una carga sigue igual: cualquiera solo la suya; Jeremy, cualquiera.
+- Archivos: `app/routers/bitacora.py`, `tests/test_bitacora.py`.

@@ -9,6 +9,8 @@ from app.auxiliares import store as ax
 from app.main import app
 from app.operativo import store
 from tests.test_asistencia import session_cookie
+from tests.test_campanas import base  # noqa: F401  (fixture del parche)
+from tests.test_guardia import entorno  # noqa: F401  (la usa `base`)
 
 SUP = "janet.lara@grupocsi.com"
 OTRA = "rodrigo.contreras@grupocsi.com"
@@ -340,3 +342,16 @@ def test_home_abierto_y_luego_checa_en_site_el_home_termina_ahi_y_se_suman():
     sol = {"e": 540, "s": None, "j": 0, "gd": 1}                                # sin checada de site: el home queda abierto como siempre
     ch._mezcla_presencial_remoto(sol, None)
     assert sol["s"] is None and "pres" not in sol
+
+
+def test_el_supervisor_de_una_campana_nueva_ve_el_historial_de_cargas_de_su_campana(base):
+    """Janet (Mesa de Facturación) ve su Historial de cargas: solo los lotes de su campaña, sin lo de Conekta; Dirección que no es Jeremy y los agentes siguen sin verlo."""
+    from tests.test_campanas import cl, crear
+    assert crear().status_code == 200
+    sup = cl("janet.lara@grupocsi.com", "Supervisor")
+    r = sup.get("/api/bitacora/historial")
+    assert r.status_code == 200
+    mods = {(l["modulo"], l["campana"]) for l in r.json()["lotes"]}
+    assert ("campana", "getnetonboarding") in mods and all(c == "getnetonboarding" for _, c in mods)
+    assert cl("otra@grupocsi.com", "Dirección").get("/api/bitacora/historial").status_code == 403
+    assert cl("agente@grupocsi.com", "Agente").get("/api/bitacora/historial").status_code in (401, 403)
