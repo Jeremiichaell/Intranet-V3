@@ -190,7 +190,7 @@ def test_el_detalle_del_dia_muestra_las_actividades_del_home():
     import os
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     dash = open(os.path.join(base, "app", "frontend", "dashboard.html"), encoding="utf-8").read()
-    assert "gop: !!x.gop, act: x.act || null" in dash and "Actividades en home" in dash and "Modo operativo' : 'Auxiliares'" in dash
+    assert "gop: !!x.gop, act: x.act || null" in dash and "Actividades en home" not in dash and "Entrada Home" in dash and "Modo operativo' : 'Auxiliares'" in dash
 
 
 def test_sin_home_programado_el_supervisor_no_se_conecta_y_direccion_si(monkeypatch):
@@ -290,3 +290,8 @@ def test_el_dash_pide_foto_y_ubicacion_al_abrir_en_home_y_al_cerrar_sesion():
 def test_las_incidencias_del_menu_de_la_celda_van_en_orden_alfabetico():
     html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert ".sort(function (a, b) { return a[1].localeCompare(b[1], 'es', { sensitivity: 'base' }); }).map(function (c) { return '<option value=\"'" in html
+
+
+def test_el_detalle_del_dia_separa_entrada_site_y_home_y_no_lista_actividades():
+    html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "'Entrada Site (checador)'" in html and "'Entrada Home (modo operativo)'" in html and "'Salida Home'" in html and "sigue conectado" in html
