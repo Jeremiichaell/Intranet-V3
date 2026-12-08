@@ -84,7 +84,7 @@
   function toM(t){var p=t.split(':');return +p[0]*60+ +p[1]}
   function hm(m){m=Math.max(0,Math.round(m));return Math.floor(m/60)+':'+('0'+m%60).slice(-2)}
   function api(m,u,b){return fetch(u,{method:m,credentials:'same-origin',headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:'No se pudo completar.');return j})})}
-  function vista(n){VN=n;if($('fx'))$('fx').style.display=(n===2||$('fx').hidden)?'none':'';if(SOLO){$('pc').style.display='';$('ra').style.display='none';$('rc').style.display='none';return}$('pc').style.display=n===2?'none':'';$('ra').style.display=n===2?'none':'';$('rc').style.display=n===1?'none':'';$('pv1').setAttribute('aria-selected',String(n===1));$('pv2').setAttribute('aria-selected',String(n===2))}
+  function vista(n){VN=n;if($('fx'))fxVis();if(SOLO){$('pc').style.display='';$('ra').style.display='none';$('rc').style.display='none';return}$('pc').style.display=n===2?'none':'';$('ra').style.display=n===2?'none':'';$('rc').style.display=n===1?'none':'';$('pv1').setAttribute('aria-selected',String(n===1));$('pv2').setAttribute('aria-selected',String(n===2))}
   $('pv1').onclick=function(){vista(1)};$('pv2').onclick=function(){vista(2)};$('sw-op').onclick=function(){};
   var SOLO=false,VN=1;
   function pinta(j){E=j;SOLO=j.registra_actividades===false;document.querySelector('.vbar').style.display=SOLO?'none':'';if(SOLO)vista(1);var fn=document.querySelector('#pc .fine:not([id])');if(fn&&SOLO)fn.textContent='Solo marcas tu conexión: se guarda tu hora de entrada y de salida. No registras actividades.';$('nom').textContent=j.nombre;
@@ -143,10 +143,11 @@
     api('POST','/api/operativo/actividad',{tipo:TIPO,ref:$('rf').value,desc:$('ds').value,ini:$('hi').value,fin:$('hf').value,comentario:$('cm').value}).then(function(j){pinta(j);$('cm').value='';$('rf').value='';$('ds').value='';m.className='msg o';m.textContent='Guardada.';m.hidden=false}).catch(function(x){m.className='msg e';m.textContent=x.message;m.hidden=false})};
 
   var TIPO='Operativa';
-  var FX={doc:'',t0:0,nueva:false};
+  var FX={doc:'',t0:0,nueva:false},FXON=false;
+  function tipo2(){$('g-op').hidden=TIPO!=='Operativa';$('g-ad').hidden=TIPO!=='Administrativa'}
+  function fxVis(){var o=FXON&&TIPO==='Operativa';$('fx').style.display=(o&&VN!==2)?'':'none';Array.prototype.forEach.call($('f').children,function(c,i){if(i>1)c.style.display=o?'none':''});if(!o)tipo2();var h=document.querySelector('#ra .day-h .muted');if(h)h.textContent=o?'Operativa: busca la factura y tipifícala (mismo codificador que un ejecutivo). El tiempo se calcula solo.':'Queda guardada en tu día de hoy'}
   function fm(t,bad){var e=$('fx-m');e.hidden=!t;e.textContent=t||'';e.className='msg'+(bad?' e':'')}
-  function fxPinta(j){var f=j.facturas,on=!!f&&j.registra_actividades!==false;$('fx').hidden=!on;$('fx').style.display=(!on||VN===2)?'none':'';
-    $('t-op').hidden=on;$('t-op').parentNode.querySelector('#t-ad').style.width=on?'100%':'';if(on&&TIPO==='Operativa')tipo('Administrativa');
+  function fxPinta(j){var f=j.facturas,on=!!f&&j.registra_actividades!==false;$('fx').hidden=!on;FXON=on;fxVis();
     if(!on)return;
     if(!$('fx-est').options.length){$('fx-est').innerHTML='<option value="" disabled selected>Elige el estatus…</option>'+f.catalogo.map(function(c){return '<option>'+esc(c.nombre)+'</option>'}).join('');$('fx-med').innerHTML='<option value="">—</option>'+f.medios.map(function(m){return '<option>'+esc(m)+'</option>'}).join('')}
     if(f.trabajando&&!FX.doc){FX.doc=f.trabajando;FX.t0=Date.now()}
@@ -160,7 +161,7 @@
     api('POST','/api/operativo/facturas/mov',{doc:FX.doc,est:$('fx-est').value,comentarios:$('fx-com').value,medio:$('fx-med').value}).then(function(r){FX.doc='';$('fx-doc').value='';$('fx-com').value='';$('fx-est').selectedIndex=0;$('fx-med').selectedIndex=0;$('fx-w').hidden=true;fm('Factura guardada. Quedó en tu récord de hoy.');pinta(r.estado)}).catch(function(e){fm(e.message,1)})};
   setInterval(function(){if(FX.doc)$('fx-t').textContent=Math.floor((Date.now()-FX.t0)/60000)+' min'},15000);
 
-  function tipo(t){TIPO=t;$('t-op').className=t==='Operativa'?'on':'';$('t-ad').className=t==='Administrativa'?'on':'';$('t-op').setAttribute('aria-checked',String(t==='Operativa'));$('t-ad').setAttribute('aria-checked',String(t==='Administrativa'));$('g-op').hidden=t!=='Operativa';$('g-ad').hidden=t!=='Administrativa'}
+  function tipo(t){TIPO=t;$('t-op').className=t==='Operativa'?'on':'';$('t-ad').className=t==='Administrativa'?'on':'';$('t-op').setAttribute('aria-checked',String(t==='Operativa'));$('t-ad').setAttribute('aria-checked',String(t==='Administrativa'));$('g-op').hidden=t!=='Operativa';$('g-ad').hidden=t!=='Administrativa';fxVis()}
   $('t-op').onclick=function(){tipo('Operativa')};$('t-ad').onclick=function(){tipo('Administrativa')};
   vista(1);
   api('GET','/api/operativo/estado').then(function(j){pinta(j);if(AUTO){history.replaceState(null,'','/operativo');if(!j.conectado&&j.puede_conectar)manda('/api/operativo/conectar','conectarte')}}).catch(function(e){err(e.message)});
