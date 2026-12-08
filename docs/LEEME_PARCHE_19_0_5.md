@@ -120,11 +120,10 @@ Va incluida en este mismo parche. Copiar `app/` y `tests/` sobre `backend/` y re
 - Pestaña **Récord de actividades**: la lista de todo lo que hizo mientras estuvo conectado (con su tipo, horas y comentario, y la opción de quitar) y los totales de horas operativas, administrativas y en total.
 - Cada quien ve y registra solo lo suyo. Un agente no entra.
 
-## 3 · Home programado de supervisores y cumplimiento (solo Dirección programa)
-- En la misma pantalla `/operativo`, **Dirección** ve el panel «Home de supervisores»: elige uno o varios supervisores, un rango de fechas (hasta 31 días, de hoy en adelante) y si es **home todo el día** (horario abierto) o **horas en home** (inicio y fin, antes o después de la jornada presencial). Repetir lo mismo no duplica; «Quitar» borra un día.
+## 3 · Home programado de supervisores
+- Solo **Dirección** programa el home de los supervisores, y lo hace desde **Liderazgo y administración → Asistencia** (punto 5). La pantalla `/operativo` ya no trae panel de programación ni de cumplimiento: es solo del supervisor (Conectado, registrar actividad, Récord).
 - El supervisor ve en su pantalla «Home programado: 20:00–22:00», su resultado del día y sus próximos días.
-- **Cumplimiento del día** (se puede ver cualquier fecha): por supervisor, lo programado, sus conexiones, las horas dentro de lo programado (y las de fuera), el resultado y sus actividades. Resultados: Pendiente, En curso, **Cumplió**, **Más de lo programado**, **Menos de lo programado**, **No se conectó** y Sin programar.
-- Se guarda en el mismo archivo `operativo_supervisores.json`. Todavía no es obligatorio estar programado para conectarse.
+- Se guarda en `operativo_supervisores.json`.
 
 ## 4 · El home del supervisor llega a la tabla de Asistencia
 - En **Liderazgo y administración → Asistencia** (y en la campaña donde esté el supervisor), el día en que se conectó en el modo operativo aparece como **jornada Home**: entrada = su primera conexión, salida = la última (sin salida si sigue conectado) y horas = la suma de sus conexiones.
@@ -139,7 +138,6 @@ Va incluida en este mismo parche. Copiar `app/` y `tests/` sobre `backend/` y re
 - **También desde la celda de un día:** en Liderazgo y administración, al dar clic en un día de hoy en adelante, «Cambiar incidencia» trae **«Home office (programar)»** (todo el día o por horas, hasta una fecha, o a todo el equipo) y **«Quitar home programado»**.
 - Los desplegables del dash ya no se cierran al llegar al final de su lista y seguir con el scroll.
 - **Regla:** un supervisor solo se conecta en el modo operativo si Dirección le programó home ese día; si no, la pantalla dice «No tienes home programado hoy…» y el botón Conectarme no se habilita. **Dirección entra siempre.** `OPERATIVO_HOME_PROGRAMADO=0` la apaga (cualquiera se conecta).
-- El panel de `/operativo` sigue funcionando igual y programa lo mismo.
 
 ## 6 · Foto y ubicación al conectarse y al salir
 - Al pulsar **Conectarme** o **Registrar mi salida**, la pantalla abre la cámara frontal y pide la ubicación; solo se continúa con «Tomar foto y continuar». Si se niega el permiso o se cancela, no se registra nada.
