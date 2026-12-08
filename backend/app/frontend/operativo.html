@@ -105,9 +105,7 @@
   $('b-sal').onclick=function(){manda('/api/operativo/salir','registrar tu salida')};
   /* Al activar el modo desde el dash (?auto=1): si hay home y no está conectado, abre de una vez foto y ubicación. */
   var AUTO=/[?&]auto=1/.test(location.search);
-  /* Al volver a Supervisión estando conectado, pide la salida (con foto) antes de irse. */
-  var sup=$('sw-sup');if(sup)sup.addEventListener('click',function(ev){if(E&&E.conectado){ev.preventDefault();err('');
-    (E.evidencia?evid('registrar tu salida'):Promise.resolve(undefined)).then(function(b){return api('POST','/api/operativo/salir',b)}).then(function(){location.href='/'}).catch(function(e){err(e.message)})}});
+  /* Pasar a Supervisión estando conectado no cierra la jornada: la foto de salida solo se pide en «Registrar mi salida». */
   /* Evidencia: cámara frontal + ubicación. Se pide al conectar y al salir cuando la regla está activa. */
   function evid(para){return new Promise(function(ok,no){
     var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(15,18,40,.72);z-index:99;display:flex;align-items:center;justify-content:center;padding:14px';
