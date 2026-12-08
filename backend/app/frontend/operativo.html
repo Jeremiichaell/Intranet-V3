@@ -4,7 +4,10 @@
 <style>
 /*__AUX_CSS__*/
 .top{position:relative}
-@media (min-width:860px){.top,main,#dir{zoom:.8}}      /* misma «vista alejada» del dash: así el interruptor y todo lo demás miden igual en los dos ambientes */.top>.sw{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}@media (max-width:760px){.top>.sw{position:static;transform:none;margin-left:auto}}
+@media (min-width:860px){.app-frame{zoom:.8}}
+.app-frame{max-width:1250px;margin:30px auto 40px;border-radius:36px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.45);box-shadow:0 30px 80px rgba(40,50,80,.10),inset 0 1px 0 rgba(255,255,255,.55);overflow:hidden;padding-bottom:8px}
+@media (min-width:2000px){.app-frame{max-width:1450px}}
+@media (max-width:760px){.app-frame{margin:0;border-radius:0;border:0;box-shadow:none}}      /* misma «vista alejada» del dash: así el interruptor y todo lo demás miden igual en los dos ambientes */.top>.sw{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}@media (max-width:760px){.top>.sw{position:static;transform:none;margin-left:auto}}
 .sw{display:inline-flex;gap:0;padding:4px;height:42px;box-sizing:border-box;background:rgba(255,255,255,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.7);border-radius:999px;box-shadow:0 6px 18px rgba(40,50,90,.10)}
 .sw a,.sw button{display:inline-flex;align-items:center;justify-content:center;width:42px;height:32px;padding:0;border:0;background:transparent;border-radius:999px;color:rgba(35,35,45,.5);cursor:pointer;text-decoration:none}
 .sw svg{width:18px;height:18px;display:block;pointer-events:none}
@@ -20,6 +23,7 @@
 </style></head>
 <body>
 <div class="bg" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="app-frame">
 <div class="top">
   <h1>Modo Operativo</h1><span class="sp"></span>
   <div class="sw" role="group" aria-label="Modo de trabajo"><a href="/" id="sw-sup" title="Supervisión" aria-label="Supervisión"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8.5" r="3.3" stroke="currentColor" stroke-width="1.7"/><path d="M5.2 19.2c.6-3.3 3.3-5.2 6.8-5.2s6.2 1.9 6.8 5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9.6 14.4 12 17l2.4-2.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></a><button type="button" class="on" id="sw-op" title="Modo operativo" aria-label="Modo operativo" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.2A1.7 1.7 0 0 1 5.7 6.5h12.6A1.7 1.7 0 0 1 20 8.2v2a1.8 1.8 0 0 0 0 3.6v2a1.7 1.7 0 0 1-1.7 1.7H5.7A1.7 1.7 0 0 1 4 15.8v-2a1.8 1.8 0 0 0 0-3.6v-2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14.2 7v10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="1.6 2.6"/></svg></button></div>
@@ -69,6 +73,7 @@
  <div class="sec" style="margin-top:16px;display:flex;gap:10px;align-items:center">Cumplimiento del día <input type="date" id="vf" style="width:auto"></div>
  <div id="tb" style="overflow:auto"></div>
 </div></section>
+</div>
 
 <script>
 (function(){
