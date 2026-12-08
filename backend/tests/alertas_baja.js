@@ -1,4 +1,5 @@
 const fs=require('fs');
+globalThis.window=globalThis.window||{};   // la regla lee window.ATT_CONTEO_DESDE: en el navegador existe, en Node hay que definirlo
 const h=fs.readFileSync(process.argv[2],'utf8');
 const i=h.indexOf('function difDias'), j=h.indexOf('function alertsHtml');
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
