@@ -64,6 +64,10 @@ Se instala **encima del 19.0.4**. Copiar `app/` y `tests/` sobre `backend/` y re
 - **Todos los días en Auxiliares:** las flechas del selector de día y el botón «Ayer» ya no se saltan sábado y domingo; el reporte del mes incluye los sábados y domingos en que alguien registró auxiliares (los que nadie usó no se cuentan como falta).
 - Solo cambia `app/frontend/dashboard.html`.
 
+## 12 · Janet (y cualquier supervisor) ya ve Historial de cargas en Mesa de Facturación
+- **Causa:** el enlace «Historial de cargas» del menú es uno solo para todas las campañas y el código lo escondía para todo el que no fuera Jeremy. Por eso Janet veía Producción, Pendientes, Asistencia, Auxiliares, Equipo y Facturas, pero no Historial.
+- **Ahora:** cada campaña decide: en Mesa de Facturación y en las campañas con carga lo ve quien las trabaja (Janet incluida); en Conekta sigue siendo solo de Jeremy.
+
 ## Cómo probar
 1. `pytest tests/`: debe pasar todo (en desarrollo: 683 pasan, 10 se omiten).
 2. Programar una guardia en casa (G) para un sábado a un agente que no tenga Home programado: ese día entra como Home office sin error.

@@ -317,3 +317,13 @@ def test_auxiliares_navega_por_todos_los_dias_y_el_mes_incluye_fines_de_semana_c
     assert "d.setDate(d.getDate()+dir);var iso=isoOf(d)" in html            # las flechas ya no se saltan sábado y domingo
     assert "function conSesiones(iso)" in html and "||conSesiones(iso))out.push(iso)" in html
     assert "while(d.getDay()===0||d.getDay()===6);var iso=isoOf(d)" not in html
+
+
+def test_el_enlace_de_historial_no_se_esconde_a_quien_no_es_jeremy_y_lo_decide_cada_campana():
+    """Causa de que Janet no viera Historial de cargas en Mesa de Facturación: el enlace del menú es uno solo y se ocultaba para todo el que no fuera Jeremy."""
+    import os
+    html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "if(navH)navH.style.display=ADMIN?'':'none';" not in html
+    assert "if(navH)navH.style.display='';" in html
+    assert "(sec !== 'historial' || ES_JER) && inMode(sec)" in html               # en Conekta el Historial sigue siendo solo de Jeremy
+    assert "(sec !== 'historial' || ES_JER || PDM_CFG[currentScope] || FX[currentScope])" in html   # en las campañas con carga lo ve quien las trabaja

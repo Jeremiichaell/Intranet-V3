@@ -9171,7 +9171,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     if (ES_LIDER) SCOPES.lider = { label: 'Liderazgo y administración', sub: 'Team Leaders y Supervisores', color: 'var(--brand-500)' };
     function isLider(sc) { return ES_LIDER && sc === 'lider'; }
     function isDyn(sc) { return !!DYN[sc]; }
-    function tabOK(sec) { if (sec === 'facturas') return isDyn(currentScope) && !!FX[currentScope]; return isLider(currentScope) ? LIDER_TABS.indexOf(sec) > -1 : (isDyn(currentScope) ? ((DYN_TABS.indexOf(sec) > -1 || (sec === 'kpis' && PDM_KPI[currentScope]) || (sec === 'pendientes' && PDM_PEND[currentScope])) && (sec !== 'historial' || ES_JER || PDM_CFG[currentScope] || FX[currentScope])) : ((sec !== 'equipo' || currentScope === 'conekta') && (sec !== 'tickets' || currentScope === 'conekta') && inMode(sec))); }
+    function tabOK(sec) { if (sec === 'facturas') return isDyn(currentScope) && !!FX[currentScope]; return isLider(currentScope) ? LIDER_TABS.indexOf(sec) > -1 : (isDyn(currentScope) ? ((DYN_TABS.indexOf(sec) > -1 || (sec === 'kpis' && PDM_KPI[currentScope]) || (sec === 'pendientes' && PDM_PEND[currentScope])) && (sec !== 'historial' || ES_JER || PDM_CFG[currentScope] || FX[currentScope])) : ((sec !== 'equipo' || currentScope === 'conekta') && (sec !== 'tickets' || currentScope === 'conekta') && (sec !== 'historial' || ES_JER) && inMode(sec))); }
     function defSection() { return isLider(currentScope) ? (ES_LIDER_VISTA ? 'asistencia' : 'kpis') : (isDyn(currentScope) ? 'asistencia' : 'kpis'); }
     function syncTabsForScope() {
       paintModeTabs(false);
@@ -17301,7 +17301,7 @@ function aplicar(){
   var navH=document.querySelector('.section-nav a[data-section="historial"], a[data-section="historial"]');
   function aplicarPerfil(){
     if(window.__altasPerfil)window.__altasPerfil();
-    if(navH)navH.style.display=ADMIN?'':'none';
+    if(navH)navH.style.display='';      /* 19.0.5: el enlace es compartido; quién lo ve lo decide tabOK por campaña (antes se escondía para todos menos Jeremy y Janet no veía Historial en Mesa de Facturación) */
     if(!ADMIN&&secH&&secH.closest('.campaign-section').style.display!=='none'&&window.__sectionNavAPI)try{window.__sectionNavAPI.goToScopeAndSection('conekta','kpis')}catch(_){}
   }
   /* ===== Altas de personal + modo híbrido (dentro del Historial de cargas; solo Jeremy, Head de Q.A.) ===== */
