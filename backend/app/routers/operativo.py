@@ -85,8 +85,10 @@ def pantalla(request: Request):
     with open(os.path.join(_DIR, "frontend", "operativo.html"), encoding="utf-8") as f:
         html = f.read()
     with open(os.path.join(_DIR, "frontend", "auxiliares.html"), encoding="utf-8") as f:       # mismo diseño que la pantalla del agente
-        css = re.search(r"<style>(.*?)</style>", f.read(), re.S)
-    return HTMLResponse(html.replace("/*__AUX_CSS__*/", css.group(1) if css else ""), headers={"Cache-Control": "no-store"})
+        aux = f.read()
+    css = re.search(r"<style>(.*?)</style>", aux, re.S)
+    fx = re.search(r'<style id="fx-css">(.*?)</style>', aux, re.S)                  # el mismo diseño del panel de facturas del ejecutivo
+    return HTMLResponse(html.replace("/*__AUX_CSS__*/", css.group(1) if css else "").replace("/*__FX_CSS__*/", fx.group(1) if fx else ""), headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/operativo/estado")
