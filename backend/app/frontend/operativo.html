@@ -53,21 +53,22 @@
   <div class="ra-2"><div><label for="hi">Hora inicio</label><input type="time" id="hi" required></div><div><label for="hf">Hora fin</label><input type="time" id="hf" required></div></div>
   <label for="cm">Comentario <b style="color:#B94723">(obligatorio)</b></label><textarea id="cm" rows="2" maxlength="500" placeholder="Qué hiciste y cómo quedó"></textarea>
   <div style="margin-top:12px"><button class="btn primary" type="submit">Guardar actividad</button></div>
+  <div id="fx" hidden>
+   <label for="fx-doc">Número de factura o folio <b style="color:#B94723">(obligatorio)</b></label><input id="fx-doc" maxlength="80" placeholder="Pega o escribe la factura" autocomplete="off">
+   <div style="margin-top:10px"><button class="btn primary" type="button" id="fx-bus">Buscar</button></div>
+   <div id="fx-w" hidden>
+    <p class="fine" id="fx-info"></p>
+    <label for="fx-est">Estatus</label><select id="fx-est"></select>
+    <label for="fx-med">Tipo de contacto</label><select id="fx-med"><option value="">—</option></select>
+    <label for="fx-com">Comentario <b style="color:#B94723">(obligatorio)</b></label><textarea id="fx-com" rows="2" maxlength="500" placeholder="Qué pasó y qué sigue"></textarea>
+    <div style="margin-top:12px"><button class="btn primary" type="button" id="fx-ok">Guardar actividad</button></div>
+    <div style="margin-top:8px"><button class="btn ghost" type="button" id="fx-nv" hidden>Marcar como factura nueva</button></div>
+    <p class="fine">Trabajando: <b id="fx-t">0 min</b> · el inicio y el fin se calculan solos.</p>
+   </div>
+   <p class="msg" id="fx-m" hidden></p>
+  </div>
   <p class="msg" id="fm" hidden></p>
  </form>
-</div>
-<div class="card tkcol" id="fx" hidden>
- <div class="day-h"><div><h2>Trabajar una factura</h2><div class="muted" id="fx-sub">Igual que un ejecutivo: el tiempo corre solo desde que la buscas hasta que la guardas</div></div></div>
- <div id="fx-b"><label for="fx-doc">Factura o folio</label><input id="fx-doc" maxlength="80" placeholder="Pega o escribe la factura" autocomplete="off"><div style="margin-top:8px"><button class="btn primary" type="button" id="fx-bus">Buscar</button></div></div>
- <div id="fx-w" hidden>
-  <p class="fine" id="fx-info"></p>
-  <label for="fx-est">Estatus</label><select id="fx-est"></select>
-  <label for="fx-med">Tipo de contacto</label><select id="fx-med"><option value="">—</option></select>
-  <label for="fx-com">Comentarios <b style="color:#B94723">(obligatorio)</b></label><textarea id="fx-com" rows="2" maxlength="500" placeholder="Qué pasó y qué sigue"></textarea>
-  <div style="margin-top:10px"><button class="btn primary" type="button" id="fx-ok">Guardar</button> <button class="btn ghost" type="button" id="fx-nv" hidden>Marcar como factura nueva</button></div>
-  <p class="fine">Trabajando: <b id="fx-t">0 min</b> · el inicio y el fin se calculan solos.</p>
- </div>
- <p class="msg" id="fx-m" hidden></p>
 </div>
 <div class="card tkcol" id="rc" style="grid-column:1/-1;max-width:760px;margin:0 auto;width:100%">
  <div class="day-h"><div><h2>Récord de actividades</h2><div class="muted" id="rc-sub"></div></div><a class="btn ghost" id="dl" href="/api/operativo/bitacora.xlsx" download style="text-decoration:none;white-space:nowrap">Descargar mi bitácora</a></div>
@@ -84,7 +85,7 @@
   function toM(t){var p=t.split(':');return +p[0]*60+ +p[1]}
   function hm(m){m=Math.max(0,Math.round(m));return Math.floor(m/60)+':'+('0'+m%60).slice(-2)}
   function api(m,u,b){return fetch(u,{method:m,credentials:'same-origin',headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:'No se pudo completar.');return j})})}
-  function vista(n){VN=n;if($('fx'))fxVis();if(SOLO){$('pc').style.display='';$('ra').style.display='none';$('rc').style.display='none';return}$('pc').style.display=n===2?'none':'';$('ra').style.display=n===2?'none':'';$('rc').style.display=n===1?'none':'';$('pv1').setAttribute('aria-selected',String(n===1));$('pv2').setAttribute('aria-selected',String(n===2))}
+  function vista(n){VN=n;if(SOLO){$('pc').style.display='';$('ra').style.display='none';$('rc').style.display='none';return}$('pc').style.display=n===2?'none':'';$('ra').style.display=n===2?'none':'';$('rc').style.display=n===1?'none':'';$('pv1').setAttribute('aria-selected',String(n===1));$('pv2').setAttribute('aria-selected',String(n===2))}
   $('pv1').onclick=function(){vista(1)};$('pv2').onclick=function(){vista(2)};$('sw-op').onclick=function(){};
   var SOLO=false,VN=1;
   function pinta(j){E=j;SOLO=j.registra_actividades===false;document.querySelector('.vbar').style.display=SOLO?'none':'';if(SOLO)vista(1);var fn=document.querySelector('#pc .fine:not([id])');if(fn&&SOLO)fn.textContent='Solo marcas tu conexión: se guarda tu hora de entrada y de salida. No registras actividades.';$('nom').textContent=j.nombre;
@@ -145,7 +146,7 @@
   var TIPO='Operativa';
   var FX={doc:'',t0:0,nueva:false},FXON=false;
   function tipo2(){$('g-op').hidden=TIPO!=='Operativa';$('g-ad').hidden=TIPO!=='Administrativa'}
-  function fxVis(){var o=FXON&&TIPO==='Operativa';$('fx').style.display=(o&&VN!==2)?'':'none';Array.prototype.forEach.call($('f').children,function(c,i){if(i>1)c.style.display=o?'none':''});if(!o)tipo2();var h=document.querySelector('#ra .day-h .muted');if(h)h.textContent=o?'Operativa: busca la factura y tipifícala (mismo codificador que un ejecutivo). El tiempo se calcula solo.':'Queda guardada en tu día de hoy'}
+  function fxVis(){var o=FXON&&TIPO==='Operativa';$('fx').style.display=o?'':'none';$('fx').hidden=!o;Array.prototype.forEach.call($('f').children,function(c,i){if(i>1&&c.id!=='fx'&&c.id!=='fm')c.style.display=o?'none':''});if(!o)tipo2();var h=document.querySelector('#ra .day-h .muted');if(h)h.textContent=o?'Mismo codificador que un ejecutivo: el tiempo se calcula solo':'Queda guardada en tu día de hoy'}
   function fm(t,bad){var e=$('fx-m');e.hidden=!t;e.textContent=t||'';e.className='msg'+(bad?' e':'')}
   function fxPinta(j){var f=j.facturas,on=!!f&&j.registra_actividades!==false;$('fx').hidden=!on;FXON=on;fxVis();
     if(!on)return;
