@@ -5,6 +5,7 @@ La hora sale de la misma fuente que Auxiliares (hora de Ciudad de México), así
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
@@ -69,19 +70,55 @@ def _con_dia(correo: str, fecha: str, fn) -> Any:
         return r
 
 
-def conectar(correo: str, fecha: str, hora: str) -> None:
+def conectar(correo: str, fecha: str, hora: str, ev: Optional[Dict[str, Any]] = None) -> None:
     def f(d):
         if d["ses"] and d["ses"][-1].get("b") is None:
             return                                                   # ya estaba conectado
-        d["ses"].append({"a": hora, "b": None})
+        s = {"a": hora, "b": None}
+        if ev:
+            s["ev_a"] = ev
+        d["ses"].append(s)
     _con_dia(correo, fecha, f)
 
 
-def salir(correo: str, fecha: str, hora: str) -> None:
+def salir(correo: str, fecha: str, hora: str, ev: Optional[Dict[str, Any]] = None) -> None:
     def f(d):
         if d["ses"] and d["ses"][-1].get("b") is None:
             d["ses"][-1]["b"] = hora
+            if ev:
+                d["ses"][-1]["ev_b"] = ev
     _con_dia(correo, fecha, f)
+
+
+# ------------------------------------------------------------------ evidencia: foto y ubicación al conectarse y al salir
+def evidencia_activa() -> bool:
+    """Conectarse y salir piden foto y ubicación (como el Home office de los agentes). OPERATIVO_EVIDENCIA=0 lo apaga."""
+    return os.environ.get("OPERATIVO_EVIDENCIA", "1") != "0"
+
+
+def _dir_fotos() -> str:
+    d = os.path.join(os.path.dirname(_ruta()), "operativo_fotos")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def guardar_foto(correo: str, fecha: str, hora: str, cual: str, raw: bytes) -> str:
+    carpeta = hashlib.sha1(correo.strip().lower().encode()).hexdigest()[:12]
+    rel = "%s/%s_%s_%s.jpg" % (carpeta, fecha, hora.replace(":", ""), cual)
+    ruta = os.path.join(_dir_fotos(), rel)
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    with open(ruta, "wb") as f:
+        f.write(raw)
+    return rel
+
+
+def leer_foto(rel: str) -> Optional[bytes]:
+    base = os.path.realpath(_dir_fotos())
+    ruta = os.path.realpath(os.path.join(base, rel))
+    if not ruta.startswith(base + os.sep) or not os.path.isfile(ruta):
+        return None
+    with open(ruta, "rb") as f:
+        return f.read()
 
 
 def actividad(correo: str, fecha: str, tipo: str, ref: str, desc: str, ini: str, fin: str, comentario: str, creada: str) -> Dict[str, Any]:

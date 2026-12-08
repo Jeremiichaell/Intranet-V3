@@ -31,16 +31,19 @@ Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y re
 - **Regla:** un supervisor solo se conecta en el modo operativo si Dirección le programó home ese día; si no, la pantalla dice «No tienes home programado hoy…» y el botón Conectarme no se habilita. **Dirección entra siempre.** `OPERATIVO_HOME_PROGRAMADO=0` la apaga (cualquiera se conecta).
 - El panel de `/operativo` sigue funcionando igual y programa lo mismo.
 
-## Qué falta (siguientes partes)
-- Verificación con rostro y ubicación al entrar desde casa.
+## 6 · Foto y ubicación al conectarse y al salir
+- Al pulsar **Conectarme** o **Registrar mi salida**, la pantalla abre la cámara frontal y pide la ubicación; solo se continúa con «Tomar foto y continuar». Si se niega el permiso o se cancela, no se registra nada.
+- Dirección ve en la tabla de supervisores un 📍 (mapa) y un 📷 (foto) junto a cada entrada y salida. La foto solo la sirve el sistema a Dirección (`/api/operativo/foto`); se guarda en `operativo_fotos/` dentro de la carpeta de datos de Asistencia.
+- `OPERATIVO_EVIDENCIA=0` apaga la regla (se conecta sin foto ni ubicación). Por omisión está encendida. Requiere https (o localhost) para la cámara.
 
 ## Cómo probar
 1. `pytest tests/`: debe pasar todo.
 2. Entrar como Supervisor: el interruptor aparece junto al logo. Pulsar el icono del ticket, «Conectarme», registrar una actividad operativa (con número) y una administrativa (con descripción) y verlas en «Récord de actividades». Recargar: se conserva.
-3. Sin comentario o con la hora de fin antes de la de inicio, la pantalla avisa y no guarda.
+3. Conectarme pide cámara y ubicación; en el reporte de Dirección aparecen 📍 y 📷.
+4. Sin comentario o con la hora de fin antes de la de inicio, la pantalla avisa y no guarda.
 
 ## Marcha atrás
-Reponer `app/main.py`, `app/frontend/dashboard.html` y `app/routers/checadas.py` del 19.0.5 y borrar `app/operativo/`, `app/routers/operativo.py` y `app/frontend/operativo.html`.
+Reponer `app/main.py`, `app/frontend/dashboard.html` `app/routers/checadas.py` y `tests/conftest.py` del 19.0.5 y borrar `app/operativo/`, `app/routers/operativo.py` y `app/frontend/operativo.html`.
 
 ## Archivos
-Nuevos: `app/operativo/__init__.py`, `app/operativo/store.py`, `app/routers/operativo.py`, `app/frontend/operativo.html`, `tests/test_parche_19_0_6.py`. Modificados: `app/main.py`, `app/frontend/dashboard.html`, `app/routers/checadas.py`.
+Nuevos: `app/operativo/__init__.py`, `app/operativo/store.py`, `app/routers/operativo.py`, `app/frontend/operativo.html`, `tests/test_parche_19_0_6.py`. Modificados: `app/main.py`, `app/frontend/dashboard.html`, `app/routers/checadas.py`, `tests/conftest.py`.

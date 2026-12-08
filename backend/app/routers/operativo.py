@@ -21,10 +21,11 @@ import re
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
 from app.access.profiles import Perfil, directory
+from app.guardias import evidencia
 from app.operativo import store
 
 router = APIRouter(tags=["operativo"])
@@ -55,7 +56,7 @@ def _estado(s: Dict[str, Any]) -> Dict[str, Any]:
     return {"nombre": s.get("nombre") or s["correo"], "correo": s["correo"], "fecha": fecha, "hora": hora, "conectado": abierta,
             "desde": d["ses"][-1]["a"] if abierta else None, "sesiones": d["ses"], "actividades": acts, "tipos": store.TIPOS, "sugerencias": store.SUGERENCIAS_ADMIN,
             "min_conectado": store.minutos_en(d["ses"], hora), "min_actividades": sum(max(0, store.a_min(a["fin"]) - store.a_min(a["ini"])) for a in acts),
-            "programado": store.prog_de(s["correo"], fecha), "regla": _exige(s), "puede_conectar": (not _exige(s)) or bool(store.prog_de(s["correo"], fecha)), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value,
+            "programado": store.prog_de(s["correo"], fecha), "regla": _exige(s), "evidencia": store.evidencia_activa(), "puede_conectar": (not _exige(s)) or bool(store.prog_de(s["correo"], fecha)), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value,
             "resultado": store.resultado(store.prog_de(s["correo"], fecha), d["ses"], fecha, fecha, hora)}
 
 
@@ -75,22 +76,60 @@ def estado(request: Request):
     return _estado(_yo(request))
 
 
+class Evidencia(BaseModel):
+    foto: Optional[str] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    precision: Optional[float] = None
+
+
+def _ev(body: Optional[Evidencia], s: Dict[str, Any], fecha: str, hora: str, cual: str, para: str) -> Optional[Dict[str, Any]]:
+    """Foto y ubicación validadas y guardadas; None si la regla está apagada. Si faltan o no sirven: 400 con un mensaje para la persona."""
+    if not store.evidencia_activa():
+        return None
+    if body is None or not body.foto or body.lat is None or body.lon is None:
+        raise HTTPException(400, "Para %s toma tu foto y comparte tu ubicación." % para)
+    try:
+        raw, _mime = evidencia.foto(body.foto)
+        la, lo, pr = evidencia.ubicacion(body.lat, body.lon, body.precision)
+    except evidencia.EvidenciaError as e:
+        raise HTTPException(400, str(e))
+    return {"lat": la, "lon": lo, "pr": pr, "foto": store.guardar_foto(s["correo"], fecha, hora, cual, raw)}
+
+
 @router.post("/api/operativo/conectar")
-def conectar(request: Request):
+def conectar(request: Request, body: Optional[Evidencia] = None):
     s = _yo(request)
     t = store.ahora_local()
-    if _exige(s) and not store.prog_de(s["correo"], t.date().isoformat()):
+    fecha, hora = t.date().isoformat(), store.hhmm(t)
+    if _exige(s) and not store.prog_de(s["correo"], fecha):
         raise HTTPException(403, "No tienes home programado hoy. Pídele a Dirección que lo programe para poder conectarte.")
-    store.conectar(s["correo"], t.date().isoformat(), store.hhmm(t))
+    d = store.dia(s["correo"], fecha)
+    if d["ses"] and d["ses"][-1].get("b") is None:
+        return _estado(s)                                           # ya estaba conectado
+    store.conectar(s["correo"], fecha, hora, _ev(body, s, fecha, hora, "e", "conectarte"))
     return _estado(s)
 
 
 @router.post("/api/operativo/salir")
-def salir(request: Request):
+def salir(request: Request, body: Optional[Evidencia] = None):
     s = _yo(request)
     t = store.ahora_local()
-    store.salir(s["correo"], t.date().isoformat(), store.hhmm(t))
+    fecha, hora = t.date().isoformat(), store.hhmm(t)
+    d = store.dia(s["correo"], fecha)
+    if d["ses"] and d["ses"][-1].get("b") is None:
+        store.salir(s["correo"], fecha, hora, _ev(body, s, fecha, hora, "s", "registrar tu salida"))
     return _estado(s)
+
+
+@router.get("/api/operativo/foto")
+def foto(request: Request, ruta: str):
+    """La foto de una conexión o salida (solo Dirección, para revisar el cumplimiento)."""
+    _direccion(request)
+    raw = store.leer_foto(ruta)
+    if raw is None:
+        raise HTTPException(404, "No encontré esa foto.")
+    return Response(raw, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
 
 class Actividad(BaseModel):

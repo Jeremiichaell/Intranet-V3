@@ -215,3 +215,28 @@ def test_programados_y_supervisores_para_el_panel_de_asistencia():
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     dash = open(os.path.join(base, "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert "function hoLider(" in dash and "/api/operativo/programados" in dash and "data-ho-t=\"horas\"" in dash
+
+
+FOTO = "data:image/jpeg;base64," + __import__("base64").b64encode(b"\xff\xd8\xff" + b"x" * 6000).decode()
+EVID = {"foto": FOTO, "lat": 19.4326, "lon": -99.1332, "precision": 25}
+
+
+def test_conectar_y_salir_piden_foto_y_ubicacion_y_direccion_las_ve(monkeypatch, reloj):
+    monkeypatch.setenv("OPERATIVO_EVIDENCIA", "1")
+    c = cl()
+    assert c.get("/api/operativo/estado").json()["evidencia"] is True
+    assert c.post("/api/operativo/conectar").status_code == 400                                       # sin foto ni ubicación
+    assert c.post("/api/operativo/conectar", json=dict(EVID, foto="data:image/jpeg;base64,AAAA")).status_code == 400
+    assert c.post("/api/operativo/conectar", json=dict(EVID, lat=500)).status_code == 400
+    j = c.post("/api/operativo/conectar", json=EVID).json()
+    assert j["conectado"]
+    reloj["v"] = dt.datetime(2026, 12, 8, 17, 0)
+    assert c.post("/api/operativo/salir").status_code == 400
+    assert c.post("/api/operativo/salir", json=EVID).json()["conectado"] is False
+    d = cl("jeremy.resendiz@grupocsi.com", "Dirección")
+    s = [x for x in d.get("/api/operativo/equipo").json()["supervisores"] if x["correo"] == SUP][0]["sesiones"][0]
+    assert s["ev_a"]["lat"] == 19.4326 and s["ev_b"]["foto"]
+    r = d.get("/api/operativo/foto", params={"ruta": s["ev_a"]["foto"]})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/jpeg")
+    assert cl().get("/api/operativo/foto", params={"ruta": s["ev_a"]["foto"]}).status_code == 403    # el supervisor no ve fotos
+    assert d.get("/api/operativo/foto", params={"ruta": "../../etc/passwd"}).status_code in (400, 404)

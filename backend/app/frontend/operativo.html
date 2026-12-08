@@ -99,8 +99,25 @@
   function tick(){if(T0==null){$('tm').textContent='00:00:00';return}var s=Math.floor((Date.now()-T0)/1000);$('tm').textContent=('0'+Math.floor(s/3600)).slice(-2)+':'+('0'+Math.floor(s%3600/60)).slice(-2)+':'+('0'+s%60).slice(-2)}
   setInterval(tick,1000);
   function err(t){var e=$('err');e.hidden=!t;e.textContent=t||''}
-  $('b-con').onclick=function(){err('');api('POST','/api/operativo/conectar').then(pinta).catch(function(e){err(e.message)})};
-  $('b-sal').onclick=function(){err('');api('POST','/api/operativo/salir').then(pinta).catch(function(e){err(e.message)})};
+  function manda(u,para){err('');if(!E||!E.evidencia){api('POST',u).then(pinta).catch(function(e){err(e.message)});return}
+    evid(para).then(function(ev){return api('POST',u,ev)}).then(function(j){if(j)pinta(j)}).catch(function(e){err(e.message)})}
+  $('b-con').onclick=function(){manda('/api/operativo/conectar','conectarte')};
+  $('b-sal').onclick=function(){manda('/api/operativo/salir','registrar tu salida')};
+  /* Evidencia: cámara frontal + ubicación. Se pide al conectar y al salir cuando la regla está activa. */
+  function evid(para){return new Promise(function(ok,no){
+    var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(15,18,40,.72);z-index:99;display:flex;align-items:center;justify-content:center;padding:14px';
+    ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:380px;width:100%;padding:16px;text-align:center"><h3 style="margin:0 0 4px">Para '+esc(para)+'</h3><div class="muted" style="margin-bottom:10px">Toma tu foto y comparte tu ubicación. Dirección la verá en el reporte.</div><video playsinline muted autoplay style="width:100%;border-radius:12px;background:#111;aspect-ratio:3/4;object-fit:cover;transform:scaleX(-1)"></video><div id="evu" class="muted" style="margin:8px 0">Buscando tu ubicación…</div><div style="display:flex;gap:8px"><button type="button" class="btn ghost" id="evc" style="flex:1">Cancelar</button><button type="button" class="btn" id="evo" style="flex:2" disabled>Tomar foto y continuar</button></div></div>';
+    document.body.appendChild(ov);var v=ov.querySelector('video'),u=ov.querySelector('#evu'),bo=ov.querySelector('#evo'),st=null,pos=null;
+    function fin(f,x){if(st)st.getTracks().forEach(function(t){t.stop()});ov.remove();f(x)}
+    ov.querySelector('#evc').onclick=function(){fin(no,new Error('Cancelaste: no se registró nada.'))};
+    function listo(){bo.disabled=!(st&&pos)}
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){fin(no,new Error('Este navegador no permite usar la cámara.'));return}
+    navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(m){st=m;v.srcObject=m;listo()}).catch(function(){fin(no,new Error('Permite el acceso a la cámara para continuar.'))});
+    if(!navigator.geolocation){fin(no,new Error('Este navegador no permite compartir la ubicación.'));return}
+    navigator.geolocation.getCurrentPosition(function(p){pos=p.coords;u.textContent='Ubicación lista (±'+Math.round(pos.accuracy)+' m)';listo()},function(){fin(no,new Error('Permite compartir tu ubicación para continuar.'))},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    bo.onclick=function(){var c=document.createElement('canvas'),w=v.videoWidth||640,h=v.videoHeight||480,k=Math.min(1,640/w);c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+      var f=c.toDataURL('image/jpeg',0.72),q=pos;fin(ok,{foto:f,lat:q.latitude,lon:q.longitude,precision:q.accuracy})}
+  })}
   $('lst').onclick=function(e){var b=e.target.closest('button[data-q]');if(b)api('DELETE','/api/operativo/actividad/'+encodeURIComponent(b.getAttribute('data-q'))).then(pinta).catch(function(x){alert(x.message)})};
   $('f').onsubmit=function(e){e.preventDefault();var m=$('fm');m.hidden=true;
     api('POST','/api/operativo/actividad',{tipo:TIPO,ref:$('rf').value,desc:$('ds').value,ini:$('hi').value,fin:$('hf').value,comentario:$('cm').value}).then(function(j){pinta(j);$('cm').value='';$('rf').value='';$('ds').value='';m.className='msg o';m.textContent='Guardada.';m.hidden=false}).catch(function(x){m.className='msg e';m.textContent=x.message;m.hidden=false})};
@@ -108,10 +125,11 @@
   /* ---- Dirección: programar y ver cumplimiento ---- */
   var RES={sin_programar:['Sin programar','#6b7080'],pendiente:['Pendiente','#8a6d1d'],en_curso:['En curso','#2f6fe0'],cumplio:['Cumplió','#1f7a55'],mas:['Más de lo programado','#1f7a55'],menos:['Menos de lo programado','#b9741a'],no_se_conecto:['No se conectó','#b94723']};
   function prTxt(p){return !p?'—':(p.tipo==='dia'?'Todo el día':p.ini+'–'+p.fin)}
+  function evl(e,t){if(!e)return '';return ' <a href="https://www.google.com/maps?q='+esc(e.lat)+','+esc(e.lon)+'" target="_blank" rel="noopener" title="Ubicación de la '+t+'">📍</a><a href="/api/operativo/foto?ruta='+encodeURIComponent(e.foto)+'" target="_blank" rel="noopener" title="Foto de la '+t+'">📷</a>'}
   function pintaEq(j){var h='<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left;color:#6b7080"><th>Supervisor</th><th>Programado</th><th>Conexión</th><th>Horas</th><th>Resultado</th><th>Actividades</th><th></th></tr>';
-    j.supervisores.forEach(function(x){var r=x.resultado,e=RES[r.estado]||RES.sin_programar,ses=x.sesiones.map(function(z){return z.a+'–'+(z.b||'ahora')}).join(', ')||'—';
+    j.supervisores.forEach(function(x){var r=x.resultado,e=RES[r.estado]||RES.sin_programar,ses=x.sesiones.map(function(z){return z.a+'–'+(z.b||'ahora')+evl(z.ev_a,'entrada')+evl(z.ev_b,'salida')}).join('<br>')||'—';
       var det=r.estado==='sin_programar'?(r.real?hm(r.real)+' h':'—'):(r.programado?hm(r.real)+' de '+hm(r.programado)+' h'+(r.extra?' (+'+hm(r.extra)+' fuera)':''):(r.real?hm(r.real)+' h':'—'));
-      h+='<tr style="border-top:1px solid #e6e8f2;vertical-align:top"><td style="padding:8px 6px"><b>'+esc(x.nombre)+'</b></td><td>'+esc(prTxt(x.programado))+'</td><td>'+esc(ses)+'</td><td>'+esc(det)+'</td><td style="color:'+e[1]+';font-weight:700">'+e[0]+'</td><td>'+(x.actividades.length?x.actividades.map(function(a){return esc(a.ini+'–'+a.fin+' '+a.tipo+' · '+(a.tipo==='Administrativa'?(a.desc||''):(a.ref||''))+': '+a.com)}).join('<br>'):'—')+'</td><td>'+(x.programado&&j.fecha>=j.hoy?'<button type="button" class="btn ghost" data-qp="'+esc(x.correo)+'">Quitar</button>':'')+'</td></tr>'});
+      h+='<tr style="border-top:1px solid #e6e8f2;vertical-align:top"><td style="padding:8px 6px"><b>'+esc(x.nombre)+'</b></td><td>'+esc(prTxt(x.programado))+'</td><td>'+ses+'</td><td>'+esc(det)+'</td><td style="color:'+e[1]+';font-weight:700">'+e[0]+'</td><td>'+(x.actividades.length?x.actividades.map(function(a){return esc(a.ini+'–'+a.fin+' '+a.tipo+' · '+(a.tipo==='Administrativa'?(a.desc||''):(a.ref||''))+': '+a.com)}).join('<br>'):'—')+'</td><td>'+(x.programado&&j.fecha>=j.hoy?'<button type="button" class="btn ghost" data-qp="'+esc(x.correo)+'">Quitar</button>':'')+'</td></tr>'});
     $('tb').innerHTML=h+'</table>';EQ=j}
   var EQ=null;
   function cargaEq(f){return api('GET','/api/operativo/equipo'+(f?'?fecha='+f:'')).then(function(j){if(!$('vf').value)$('vf').value=j.fecha;pintaEq(j);if(!$('pl').children.length){$('pl').innerHTML=j.supervisores.map(function(x){return '<label style="font-weight:500"><input type="checkbox" data-c="'+esc(x.correo)+'" style="width:auto"> '+esc(x.nombre)+'</label>'}).join('');$('pd').value=$('ph').value=j.hoy;$('pd').min=$('ph').min=j.hoy}})}
