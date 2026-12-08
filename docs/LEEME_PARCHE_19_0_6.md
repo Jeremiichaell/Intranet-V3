@@ -10,6 +10,7 @@ Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y re
 5. **Ficha del día más limpia:** Horario programado, Entrada Site, Entrada Home, Horas laboradas, Extra, Evidencia y Origen (sin «Registrada por» ni actividades del home).
 6. **Asistencia, ajustes de uso:** incidencias en orden alfabético, cuadros de edición fijos que bloquean el scroll de fondo, desplegables que no se cierran al hacer scroll.
 7. **Historial de cargas para el supervisor de la campaña** (Janet en Mesa de Facturación): ve el de las campañas donde es supervisor y desde ahí carga los trackers y layouts: **MY (Monterrey), MI, DF (MYDF), Intercos y Complementos** («Cargar» y «Cargar tracker» por zona, y «Cargar Intercos» / «Cargar Complementos», cada uno con su plantilla).
+8. **Cargas de facturas incrementales** (Janet): lo ya cargado se conserva; basta subir lo nuevo y lo que cambió, sin repetir el histórico desde enero.
 
 ## 1 · Interruptor «Supervisión / Modo operativo»
 - En el dash, **centrado en el encabezado**, los **Supervisores y Dirección** ven el interruptor «Supervisión / Modo operativo» (cristal, mismo tamaño en el dash y en `/operativo`). Se puede pasar de uno al otro sin cerrar la jornada.
@@ -75,3 +76,10 @@ Nuevos: `app/operativo/__init__.py`, `app/operativo/store.py`, `app/routers/oper
 - En su Historial de cargas de Mesa de Facturación Janet puede **cargar los trackers de MY (Monterrey), MI y DF, y los layouts de Intercos y Complementos** (probado con un supervisor de una campaña de facturación). Requiere que figure como supervisora de la campaña en el layout.
 - Deshacer una carga sigue igual: cualquiera solo la suya; Jeremy, cualquiera.
 - Archivos: `app/routers/bitacora.py`, `tests/test_bitacora.py`.
+
+## Cargas de facturas: solo lo nuevo y lo que cambió (Janet)
+- Las cargas de Mesa de Facturación (zonas DF, MY, MI con su tracker, Intercos y Complementos) **ya son incrementales**: lo cargado se queda guardado y **no hace falta subir todos los días desde enero**. Se puede subir solo lo nuevo y lo que cambió.
+  - Factura nueva: entra con la fecha de esa carga.
+  - Factura que ya estaba y trae **otro estatus**: se actualiza con un movimiento nuevo (fecha y hora de esa carga, a nombre de quien la trabajó) y conserva todo su historial; si estaba abierta de julio y llega «OK» el 9 de diciembre, se cierra con esa fecha.
+  - Factura que ya estaba con el mismo estatus: no cambia. Facturas que **no vienen en el archivo**: no se tocan ni se borran.
+- No hubo cambio de lógica; se agregó una prueba con este caso y una línea en la pantalla de cargas que lo explica.
