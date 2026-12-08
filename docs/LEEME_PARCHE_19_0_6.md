@@ -2,8 +2,17 @@
 
 Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y reiniciar el servicio. No crea tablas ni pide SQL: guarda en `operativo_supervisores.json` dentro de la carpeta de datos de Asistencia (`ASISTENCIA_DATA_DIR`).
 
+## Resumen de cambios
+1. **Modo operativo de supervisores:** interruptor Supervisión / Modo operativo centrado en el dash y pantalla `/operativo` (Conectado, registrar actividad Operativa o Administrativa, Récord de actividades). El supervisor no quita actividades; solo Dirección.
+2. **Home programado por Dirección** (botón en Liderazgo → Asistencia y opción en la celda del día): todo el día o por horas; sin home programado no se conecta (Dirección entra siempre).
+3. **Foto y ubicación** al conectarse y al salir (también al abrir el dash y al cerrar sesión con home programado); no se piden si ya checó en el biométrico ese día.
+4. **Asistencia, home + site el mismo día, para supervisores y agentes:** se muestran por separado y se suman; lo que pase de 8 h laboradas (1 h de comida) es extra por autorizar y aparece en la lista de extras. Si el home quedó abierto y luego checa en site, el home termina en esa checada.
+5. **Ficha del día más limpia:** Horario programado, Entrada Site, Entrada Home, Horas laboradas, Extra, Evidencia y Origen (sin «Registrada por» ni actividades del home).
+6. **Asistencia, ajustes de uso:** incidencias en orden alfabético, cuadros de edición fijos que bloquean el scroll de fondo, desplegables que no se cierran al hacer scroll.
+7. **Historial de cargas para el supervisor de la campaña** (Janet en Mesa de Facturación): ve solo el de las campañas donde es supervisor.
+
 ## 1 · Interruptor «Supervisión / Modo operativo»
-- En el dash, a la **izquierda de la campanita** (que queda junto a Grupo CSI), los **Supervisores y Dirección** ven el interruptor, con la misma receta de cristal y **solo iconos**, como el de Ticket / Portafolio: el icono de supervisor es el panel de siempre; el del ticket abre el modo operativo.
+- En el dash, **centrado en el encabezado**, los **Supervisores y Dirección** ven el interruptor «Supervisión / Modo operativo» (cristal, mismo tamaño en el dash y en `/operativo`). Se puede pasar de uno al otro sin cerrar la jornada.
 
 ## 2 · Pantalla de modo operativo (`/operativo`)
 - Mismo diseño que la pantalla de Auxiliares del agente, pero sin comida, personal ni demás auxiliares: el estado es solo **Conectado** (con su cronómetro) y se cierra con «Registrar mi salida».
@@ -22,9 +31,9 @@ Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y re
 
 ## 4 · El home del supervisor llega a la tabla de Asistencia
 - En **Liderazgo y administración → Asistencia** (y en la campaña donde esté el supervisor), el día en que se conectó en el modo operativo aparece como **jornada Home**: entrada = su primera conexión, salida = la última (sin salida si sigue conectado) y horas = la suma de sus conexiones.
-- Si ese día también checó en el biométrico y los horarios **no se traslapan** (por ejemplo presencial de 09:00 a 18:00 y home de 20:00 a 22:00, o al revés: home de 07:00 a 09:00 y luego presencial), el detalle del día muestra los dos bloques, **Presencial (checador)** y **Remoto (Home office)**, y las horas del día son la suma de los dos. Si se traslapan, manda el registro Home, como con los agentes.
-- En el detalle del día aparece **«Actividades en home»**: cada actividad con su horario, tipo, número de factura o descripción y comentario. «Registrada por» dice Plataforma (Modo operativo).
-- El home no cuenta como hora extra ni hay que autorizarlo (es parte de su jornada). La persona se reconoce por su correo contra el personal de Liderazgo y administración, así que debe estar dada de alta con correo.
+- Si ese día también checó en el biométrico y los horarios **no se traslapan** (por ejemplo presencial de 09:00 a 18:00 y home de 20:00 a 22:00, o al revés: home de 07:00 a 09:00 y luego presencial), el detalle del día muestra los dos bloques, **Entrada Site** y **Entrada Home**, y las horas del día son la suma de los dos. Si se traslapan, manda el registro Home, como con los agentes.
+- En el detalle del día se ven **Entrada Site** y **Entrada Home** por separado; las actividades del home viven en el modo operativo (no se repiten en la ficha).
+- El home solo no cuenta como hora extra ni hay que autorizarlo (es parte de su jornada); sí cuenta cuando se suma a una jornada presencial (ver abajo). La persona se reconoce por su correo contra el personal de Liderazgo y administración, así que debe estar dada de alta con correo.
 
 - **Horas extra:** si ese mismo día el supervisor tiene jornada presencial (checador) y además home, lo que pase de 8 h laboradas (con 1 h de comida) es hora extra y queda «por autorizar». Ejemplo: checador 9:00–18:00 + home 19:00–21:00 = +2:00 h extra.
 
@@ -49,10 +58,10 @@ Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y re
 4. Sin comentario o con la hora de fin antes de la de inicio, la pantalla avisa y no guarda.
 
 ## Marcha atrás
-Reponer `app/main.py`, `app/frontend/dashboard.html` `app/routers/checadas.py` y `tests/conftest.py` del 19.0.5 y borrar `app/operativo/`, `app/routers/operativo.py` y `app/frontend/operativo.html`.
+Reponer `app/main.py`, `app/frontend/dashboard.html`, `app/routers/checadas.py`, `app/routers/bitacora.py`, `tests/conftest.py`, `tests/test_bitacora.py` y `tests/test_modalidad.py` del 19.0.5 y borrar `app/operativo/`, `app/routers/operativo.py` y `app/frontend/operativo.html`.
 
 ## Archivos
-Nuevos: `app/operativo/__init__.py`, `app/operativo/store.py`, `app/routers/operativo.py`, `app/frontend/operativo.html`, `tests/test_parche_19_0_6.py`. Modificados: `app/main.py`, `app/frontend/dashboard.html`, `app/routers/checadas.py`, `tests/conftest.py`.
+Nuevos: `app/operativo/__init__.py`, `app/operativo/store.py`, `app/routers/operativo.py`, `app/frontend/operativo.html`, `tests/test_parche_19_0_6.py`. Modificados: `app/main.py`, `app/frontend/dashboard.html`, `app/routers/checadas.py`, `app/routers/bitacora.py`, `tests/conftest.py`, `tests/test_bitacora.py`, `tests/test_modalidad.py`.
 
 
 ## Home + site el mismo día (supervisores y agentes)
