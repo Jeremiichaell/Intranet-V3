@@ -285,3 +285,8 @@ def test_el_dash_pide_foto_y_ubicacion_al_abrir_en_home_y_al_cerrar_sesion():
     html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert "evid('iniciar tu jornada en home', true)" in html and "evid('cerrar tu jornada en home', false)" in html
     assert "j.evidencia && j.programado && !j.conectado" in html and "ev.stopImmediatePropagation(); antesDeSalir()" in html
+
+
+def test_las_incidencias_del_menu_de_la_celda_van_en_orden_alfabetico():
+    html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert ".sort(function (a, b) { return a[1].localeCompare(b[1], 'es', { sensitivity: 'base' }); }).map(function (c) { return '<option value=\"'" in html
