@@ -36,6 +36,7 @@ Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y re
 ## 6 · Foto y ubicación al conectarse y al salir
 - Al pulsar **Conectarme** o **Registrar mi salida**, la pantalla abre la cámara frontal y pide la ubicación; solo se continúa con «Tomar foto y continuar». Si se niega el permiso o se cancela, no se registra nada.
 - Dirección ve en la tabla de supervisores un 📍 (mapa) y un 📷 (foto) junto a cada entrada y salida. La foto solo la sirve el sistema a Dirección (`/api/operativo/foto`); se guarda en `operativo_fotos/` dentro de la carpeta de datos de Asistencia.
+- **Desde el dash:** si el supervisor tiene home programado hoy y abre el dash sin estar conectado, el dash le pide foto y ubicación (no se puede omitir; solo «Cerrar sesión») y queda conectada su jornada. Al pulsar **Cerrar sesión** estando conectado, vuelve a pedirlas y registra la salida; si cancela, sigue con la sesión abierta. Ya no hace falta entrar al modo operativo para eso.
 - **Si el supervisor ya pasó por el checador biométrico ese día (presencial), no se le pide foto ni ubicación** al conectarse ni al salir; la pantalla lo avisa. La foto solo aplica al home de verdad.
 - `OPERATIVO_EVIDENCIA=0` apaga la regla (se conecta sin foto ni ubicación). Por omisión está encendida. Requiere https (o localhost) para la cámara.
 

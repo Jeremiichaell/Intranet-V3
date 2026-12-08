@@ -279,3 +279,9 @@ def test_el_menu_de_la_celda_ofrece_programar_y_quitar_home_en_liderazgo_y_el_de
 def test_los_cuadros_de_edicion_se_quedan_fijos_y_bloquean_el_scroll_de_fondo():
     html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert "if (p._fijo) return;" in html and "function __fuera(e)" in html and "document.addEventListener('wheel', __fuera, { passive: false });" in html
+
+
+def test_el_dash_pide_foto_y_ubicacion_al_abrir_en_home_y_al_cerrar_sesion():
+    html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "evid('iniciar tu jornada en home', true)" in html and "evid('cerrar tu jornada en home', false)" in html
+    assert "j.evidencia && j.programado && !j.conectado" in html and "ev.stopImmediatePropagation(); antesDeSalir()" in html

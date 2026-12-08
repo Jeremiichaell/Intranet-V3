@@ -3756,6 +3756,62 @@
     </div>
   </div>
 </header>
+<script>
+/* 8-dic-2026: el supervisor en home se autentica (foto y ubicación) al abrir el dash y al cerrar sesión, no solo al entrar al modo operativo. */
+(function () {
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function api(m, u, b) { return fetch(u, { method: m, credentials: 'same-origin', headers: b ? { 'Content-Type': 'application/json' } : {}, body: b ? JSON.stringify(b) : undefined }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'No se pudo registrar.'); return j; }); }); }
+  function evid(para, sinCancelar){return new Promise(function(ok,no){
+    var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(15,18,40,.72);z-index:99;display:flex;align-items:center;justify-content:center;padding:14px';
+    ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:380px;width:100%;padding:16px;text-align:center"><h3 style="margin:0 0 4px;font:700 17px system-ui;color:#23232d">Para '+esc(para)+'</h3><div style="margin-bottom:10px;color:#6b7080;font:13px system-ui">Toma tu foto y comparte tu ubicación. Dirección la verá en el reporte.</div><video playsinline muted autoplay style="width:100%;border-radius:12px;background:#111;aspect-ratio:3/4;object-fit:cover;transform:scaleX(-1)"></video><div id="evu" style="margin:8px 0;color:#6b7080;font:13px system-ui">Buscando tu ubicación…</div><div style="display:flex;gap:8px"><button type="button" id="evc" style="flex:1;padding:10px;border:1px solid #d5d8e6;background:#fff;border-radius:999px;font:600 13px system-ui;cursor:pointer">Cancelar</button><button type="button" id="evo" style="flex:2;padding:10px;border:0;background:#E8663D;color:#fff;border-radius:999px;font:700 13px system-ui;cursor:pointer" disabled>Tomar foto y continuar</button></div></div>';
+    document.body.appendChild(ov);var v=ov.querySelector('video'),u=ov.querySelector('#evu'),bo=ov.querySelector('#evo'),st=null,pos=null;
+    function fin(f,x){if(st)st.getTracks().forEach(function(t){t.stop()});ov.remove();f(x)}
+    ov.querySelector('#evc').onclick=function(){fin(no,new Error(sinCancelar?'__logout':'Cancelaste: no se registró nada.'))};
+    function listo(){bo.disabled=!(st&&pos)}
+    var ec=ov.querySelector('#evc');ec.textContent=sinCancelar?'Cerrar sesión':'Cancelar';
+    var fc=null,fg=null;
+    function msg(){var m=[];if(fc)m.push(fc);if(fg)m.push(fg);u.style.color=m.length?'#c0392b':'';u.innerHTML=m.length?esc(m.join(' '))+'<br><button type="button" id="evr" style="margin-top:6px;padding:6px 12px;border:1px solid #d5d8e6;background:#fff;border-radius:999px;font:600 12px system-ui;cursor:pointer">Reintentar</button>':(pos?'Ubicación lista (±'+Math.round(pos.accuracy)+' m)':'Buscando tu ubicación…');
+      var r=u.querySelector('#evr');if(r)r.onclick=function(){arranca()}}
+    function arranca(){fc=null;fg=null;pos=null;listo();msg();
+      if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){fc='Este navegador no permite usar la cámara (necesita https).'}
+      else if(!st)navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(m){st=m;v.srcObject=m;listo()}).catch(function(){fc='La cámara está bloqueada: permite el acceso desde el candado de la barra de direcciones.';msg()});
+      if(!navigator.geolocation){fg='Este navegador no permite compartir la ubicación.'}
+      else navigator.geolocation.getCurrentPosition(function(p){pos=p.coords;msg();listo()},function(){fg='La ubicación está bloqueada: permítela desde el candado de la barra de direcciones.';msg()},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+      msg()}
+    arranca();
+    bo.onclick=function(){var c=document.createElement('canvas'),w=v.videoWidth||640,h=v.videoHeight||480,k=Math.min(1,640/w);c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+      var f=c.toDataURL('image/jpeg',0.72),q=pos;fin(ok,{foto:f,lat:q.latitude,lon:q.longitude,precision:q.accuracy})}
+  })}
+  function esSup() { return ((window.__currentSession || {}).perfil) === 'Supervisor'; }
+  function salirSesion() { return fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(function () {}).then(function () { window.location.href = '/'; }); }
+  function aviso(t) { var d = document.createElement('div'); d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:120;background:#fff;color:#c0392b;border-radius:12px;padding:10px 16px;box-shadow:0 8px 30px rgba(0,0,0,.18);font:600 13px system-ui'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 5000); }
+  /* al abrir el dash: si hoy tiene home programado y aún no está conectado, se pide foto y ubicación y queda conectada su jornada */
+  function alAbrir() {
+    if (!esSup()) return;
+    api('GET', '/api/operativo/estado').then(function (j) {
+      if (!(j.evidencia && j.programado && !j.conectado)) return;
+      (function pide() {
+        evid('iniciar tu jornada en home', true).then(function (ev) { return api('POST', '/api/operativo/conectar', ev); })
+          .catch(function (e) { if (e && e.message === '__logout') { salirSesion(); return Promise.reject(e); } aviso(e && e.message || 'No se pudo registrar.'); return pide(); });
+      })();
+    }).catch(function () {});
+  }
+  /* al cerrar sesión: si está conectado, se pide lo mismo y se registra la salida */
+  function antesDeSalir() {
+    if (!esSup()) return Promise.resolve(true);
+    return api('GET', '/api/operativo/estado').then(function (j) {
+      if (!j.conectado) return true;
+      if (!j.evidencia) return api('POST', '/api/operativo/salir').then(function () { return true; });
+      return evid('cerrar tu jornada en home', false).then(function (ev) { return api('POST', '/api/operativo/salir', ev); }).then(function () { return true; });
+    }).catch(function (e) { if (e && e.message && e.message !== '__logout') aviso(e.message); return false; });
+  }
+  window.addEventListener('DOMContentLoaded', function () {
+    setTimeout(alAbrir, 400);
+    var b = document.getElementById('logoutBtn');
+    if (b) b.addEventListener('click', function (ev) { if (!esSup()) return; ev.stopImmediatePropagation(); antesDeSalir().then(function (ok) { if (ok) salirSesion(); }); }, true);
+  });
+})();
+</script>
 <script>window.addEventListener('DOMContentLoaded',function(){try{var p=(window.__currentSession||{}).perfil;if(p==='Supervisor'||p==='Dirección'){var e=document.getElementById('opSw');if(e)e.hidden=false}}catch(_){}});</script>
 
 
