@@ -24,10 +24,11 @@ Se instala **encima del 19.0.6**. Copiar `app/` y `tests/` sobre `backend/` y re
 - La actividad **Administrativa** sigue igual (con sus horas).
 - **«Descargar mi bitácora»** (récord de actividades): Excel con todas sus actividades día por día (tipo, factura o actividad, estatus, contacto, inicio, fin, minutos, comentario). Disponible para todos los perfiles del modo operativo.
 - Los demás supervisores no cambian.
+- **Todos ven todo:** la lista de pendientes de cada ejecutivo de IR ya no se filtra por zona ni por ejecutivo; ven las pendientes de cualquiera (y la búsqueda ya era libre). Cambia `app/routers/facturas.py`.
 
 ## Marcha atrás
-Reponer `app/routers/asistencia.py` (del 19.0.6), borrar `app/asistencia/extemporaneo.py` y `app/operativo/facturas.py`, reponer `app/facturas/motor.py` y `app/operativo/store.py` y reponer `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html` y `tests/test_parche_19_0_6.py` del 19.0.6.
+Reponer `app/routers/asistencia.py` y `app/routers/facturas.py` (del 19.0.6), borrar `app/asistencia/extemporaneo.py` y `app/operativo/facturas.py`, reponer `app/facturas/motor.py` y `app/operativo/store.py` y reponer `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html` y `tests/test_parche_19_0_6.py` del 19.0.6.
 
 ## Archivos
 `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html`, `tests/test_parche_19_0_6.py`.
-Nuevos: `app/asistencia/extemporaneo.py`, `app/operativo/facturas.py`, `tests/test_parche_19_0_7.py`. Además cambian `app/routers/asistencia.py`, `app/facturas/motor.py` y `app/operativo/store.py`.
+Nuevos: `app/asistencia/extemporaneo.py`, `app/operativo/facturas.py`, `tests/test_parche_19_0_7.py`. Además cambian `app/routers/asistencia.py`, `app/routers/facturas.py`, `app/facturas/motor.py` y `app/operativo/store.py`.

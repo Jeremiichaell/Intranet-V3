@@ -195,7 +195,7 @@ def estado_ag(request: Request):
         motor.cerrar_trabajo(slug, c["num"])
         doc = None
     return {"activa": True, "trabajando": doc, "slug": slug, "campana": d.get("nombre", ""), "catalogo": motor.catalogo(para_elegir=True), "medios": motor.MEDIOS, "zonas": zonas,
-            "pendientes": motor.pendientes(slug, _ahora(), zonas or None, c["num"] if not zonas else "")[:300]}
+            "pendientes": motor.pendientes(slug, _ahora())[:300]}                       # todos ven las pendientes de todos: sin filtro por zona ni por ejecutivo (parche 19.0.7)
 
 
 def _trabajando(num: str) -> None:
