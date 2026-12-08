@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Inovitz · Modo operativo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*__AUX_CSS__*/
+.sw{display:inline-flex;align-items:center;border:1px solid var(--line,#e3e5ee);border-radius:999px;padding:4px;background:#fff}
+.sw a,.sw button{border:0;background:transparent;padding:8px 18px;border-radius:999px;font:700 14px inherit;color:#6b7080;cursor:pointer;text-decoration:none}
+.sw .on{background:#3a1a10;color:#fff}
+.act{border-left:4px solid var(--brand,#F26A2E);background:#fff8f3;border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.act small{display:block;color:#6b7080;margin-top:2px}.act button{border:0;background:transparent;color:#b94723;cursor:pointer;font-weight:700}
+.ra-f label{display:block;font-size:12px;font-weight:700;color:#4a4f60;margin:10px 0 4px}
+.ra-f input,.ra-f select,.ra-f textarea{width:100%;border:1px solid #d9dcea;border-radius:10px;padding:9px 11px;font:inherit;background:#fff;color:inherit}
+.ra-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.msg{margin:10px 0 0;font-size:13px}.msg.e{color:#b94723}.msg.o{color:#1f7a55}
+</style></head>
+<body>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top">
+  <h1>Mis auxiliares</h1><span class="sp"></span>
+  <div class="sw" role="group" aria-label="Modo"><a href="/" id="sw-sup">Supervisión</a><button type="button" class="on" id="sw-op">Modo operativo</button></div>
+</div>
+<main><div id="a-main">
+<div class="vbar"><nav class="modnav" id="a-vistas" role="tablist"><button type="button" role="tab" id="pv1" aria-selected="true">Operativo</button><button type="button" role="tab" id="pv2" aria-selected="false">Registrar actividad</button></nav></div>
+<div class="ag-wrap vistas-on">
+<div class="card phone" id="pc">
+ <div class="head"><span class="camp">Modo operativo</span><div class="who"><b id="nom"></b>Supervisión</div></div>
+ <div class="body">
+  <div class="row"><span class="chip" id="chip-f"></span><span class="chip" id="chip-e" hidden></span></div>
+  <div class="now"><div class="ring" id="ring"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+   <div class="nm" id="nm">Sin conexión</div><div class="tm" id="tm">00:00:00</div><div class="since" id="since"></div></div>
+  <p class="fine">Como supervisor no tienes comida ni los demás auxiliares: tu estado es solo «Conectado». Lo que haces lo registras en «Registrar actividad».</p>
+  <div style="margin-top:10px"><button class="btn primary" id="b-con" type="button">Conectarme</button><button class="btn ghost" id="b-sal" type="button" hidden>Registrar mi salida</button></div>
+  <p class="msg e" id="err" hidden></p>
+ </div></div>
+<div class="card tkcol" id="ra">
+ <div class="day-h"><div><h2>Registrar actividad</h2><div class="muted">Queda guardada en tu día de hoy</div></div></div>
+ <form class="ra-f" id="f" autocomplete="off">
+  <div class="ra-2"><div><label for="tp">Tipo de actividad</label><select id="tp"></select></div><div><label for="rf">Factura / folio (opcional)</label><input id="rf" maxlength="60" placeholder="Ej. DF-0020053"></div></div>
+  <div class="ra-2"><div><label for="hi">Hora inicio</label><input type="time" id="hi" required></div><div><label for="hf">Hora fin</label><input type="time" id="hf" required></div></div>
+  <label for="cm">Comentario <b style="color:#B94723">(obligatorio)</b></label><textarea id="cm" rows="2" maxlength="500" placeholder="Qué hiciste y cómo quedó"></textarea>
+  <div style="margin-top:12px"><button class="btn primary" type="submit">Guardar actividad</button></div>
+  <p class="msg" id="fm" hidden></p>
+ </form>
+ <div class="sec" style="margin-top:16px">Actividades de hoy</div><div id="lst"></div>
+ <p class="fine" id="tot"></p>
+</div></div></div></main>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)},E=null,T0=null;
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function hm(m){m=Math.max(0,Math.round(m));return Math.floor(m/60)+':'+('0'+m%60).slice(-2)}
+  function api(m,u,b){return fetch(u,{method:m,credentials:'same-origin',headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:'No se pudo completar.');return j})})}
+  function vista(n){$('pc').style.display=n===2?'none':'';$('ra').style.display=n===1?'none':'';$('pv1').setAttribute('aria-selected',String(n===1));$('pv2').setAttribute('aria-selected',String(n===2))}
+  $('pv1').onclick=function(){vista(1)};$('pv2').onclick=function(){vista(2)};$('sw-op').onclick=function(){};
+  function pinta(j){E=j;$('nom').textContent=j.nombre;
+    var on=j.conectado;$('ring').className='ring'+(on?' live':'');$('ring').style.setProperty('--c',on?'var(--s-on)':'#9aa0b4');
+    $('nm').textContent=on?'Conectado':'Sin conexión';$('chip-f').textContent=j.fecha;
+    $('since').textContent=on?'Desde las '+j.desde:(j.sesiones.length?'Última salida '+j.sesiones[j.sesiones.length-1].b:'Aún no te conectas hoy');
+    $('chip-e').hidden=!j.sesiones.length;if(j.sesiones.length)$('chip-e').textContent='Entrada '+j.sesiones[0].a;
+    $('b-con').hidden=on;$('b-sal').hidden=!on;T0=on?Date.now()-(j.min_conectado*60000):null;tick();
+    $('tp').innerHTML=j.tipos.map(function(t){return '<option>'+esc(t)+'</option>'}).join('');
+    var h=j.actividades.map(function(a){return '<div class="act"><div><b>'+esc(a.ini)+'–'+esc(a.fin)+'</b> · '+esc(a.tipo)+(a.ref?' · '+esc(a.ref):'')+'<small>'+esc(a.com)+'</small></div><button type="button" data-q="'+esc(a.id)+'" aria-label="Quitar">Quitar</button></div>'}).join('');
+    $('lst').innerHTML=h||'<p class="fine">Aún no registras actividades hoy.</p>';
+    $('tot').textContent=j.actividades.length?'Total registrado: '+hm(j.min_actividades)+' h · todo esto viaja a tu asistencia del día.':'';
+    if(!$('hi').value){$('hi').value=j.hora;$('hf').value=j.hora}}
+  function tick(){if(T0==null){$('tm').textContent='00:00:00';return}var s=Math.floor((Date.now()-T0)/1000);$('tm').textContent=('0'+Math.floor(s/3600)).slice(-2)+':'+('0'+Math.floor(s%3600/60)).slice(-2)+':'+('0'+s%60).slice(-2)}
+  setInterval(tick,1000);
+  function err(t){var e=$('err');e.hidden=!t;e.textContent=t||''}
+  $('b-con').onclick=function(){err('');api('POST','/api/operativo/conectar').then(pinta).catch(function(e){err(e.message)})};
+  $('b-sal').onclick=function(){err('');api('POST','/api/operativo/salir').then(pinta).catch(function(e){err(e.message)})};
+  $('lst').onclick=function(e){var b=e.target.closest('button[data-q]');if(b)api('DELETE','/api/operativo/actividad/'+encodeURIComponent(b.getAttribute('data-q'))).then(pinta).catch(function(x){alert(x.message)})};
+  $('f').onsubmit=function(e){e.preventDefault();var m=$('fm');m.hidden=true;
+    api('POST','/api/operativo/actividad',{tipo:$('tp').value,ref:$('rf').value,ini:$('hi').value,fin:$('hf').value,comentario:$('cm').value}).then(function(j){pinta(j);$('cm').value='';$('rf').value='';m.className='msg o';m.textContent='Guardada.';m.hidden=false}).catch(function(x){m.className='msg e';m.textContent=x.message;m.hidden=false})};
+  vista(1);$('ra').style.display='';
+  api('GET','/api/operativo/estado').then(pinta).catch(function(e){err(e.message)});
+})();
+</script></body></html>
