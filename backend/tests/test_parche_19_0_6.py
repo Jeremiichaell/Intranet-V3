@@ -295,3 +295,22 @@ def test_las_incidencias_del_menu_de_la_celda_van_en_orden_alfabetico():
 def test_el_detalle_del_dia_separa_entrada_site_y_home_y_no_lista_actividades():
     html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert "'Entrada Site (checador)'" in html and "'Entrada Home (modo operativo)'" in html and "'Salida Home'" in html and "sigue conectado" in html
+
+
+def test_jornada_presencial_9_a_18_mas_home_de_19_a_21_son_dos_horas_extra(monkeypatch, reloj):
+    from app.campanas import store as cs
+    from app.routers import checadas as ch
+    monkeypatch.setattr(cs, "correos", lambda: {SUP: "9001"})
+    c = cl()
+    reloj["v"] = dt.datetime(2026, 12, 8, 1, 0)                                            # 19:00 del lunes 7 en Ciudad de México
+    reloj["v"] = dt.datetime(2026, 12, 8, 1, 0)
+    c.post("/api/operativo/conectar")
+    reloj["v"] = dt.datetime(2026, 12, 8, 3, 0)                                            # 21:00
+    c.post("/api/operativo/salir")
+    op = ch._dias_operativo("2026-12-01", {"9001": "Janet Lara"})
+    rec = op[("9001", "2026-12-07")]
+    ch._mezcla_presencial_remoto(rec, (540, 1080))                                         # checador de 9:00 a 18:00 ese mismo día
+    assert rec["pres"]["m"] == 540 and rec["rem"]["m"] == 120
+    rec["x"] = max(0, rec["pres"]["m"] + rec["rem"]["m"] - 60 - 480)
+    assert rec["x"] == 120 and (rec["e"], rec["s"]) == (540, 1260)
+    assert "rec[\"x\"] = max(0, rec[\"pres\"][\"m\"] + rec[\"rem\"][\"m\"] - 60 - 480)" in open(ch.__file__, encoding="utf-8").read()

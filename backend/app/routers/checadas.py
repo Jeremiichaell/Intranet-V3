@@ -121,6 +121,8 @@ def _con_guardias(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dic
         days.setdefault(num, {})[r["fecha"]] = rec
     for (num, fecha), rec in op.items():                            # parche 19.0.6: el modo operativo del supervisor es su bloque Home; se suma al del checador si no se traslapan
         _mezcla_presencial_remoto(rec, _bio_del_dia(cache, num, fecha))
+        if rec.get("pres") and rec.get("rem"):                      # jornada presencial + home adicional: lo que pasa de 8 h laboradas (1 h de comida) es hora extra y pasa por autorización
+            rec["x"] = max(0, rec["pres"]["m"] + rec["rem"]["m"] - 60 - 480)
         days.setdefault(num, {})[fecha] = rec
     for (num, fecha), rec in gp.items():
         days.setdefault(num, {})[fecha] = rec                   # guardia presencial: sale del checador (la marca el supervisor con GP)

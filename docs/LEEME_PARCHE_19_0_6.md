@@ -26,6 +26,8 @@ Se instala **encima del 19.0.5**. Copiar `app/` y `tests/` sobre `backend/` y re
 - En el detalle del día aparece **«Actividades en home»**: cada actividad con su horario, tipo, número de factura o descripción y comentario. «Registrada por» dice Plataforma (Modo operativo).
 - El home no cuenta como hora extra ni hay que autorizarlo (es parte de su jornada). La persona se reconoce por su correo contra el personal de Liderazgo y administración, así que debe estar dada de alta con correo.
 
+- **Horas extra:** si ese mismo día el supervisor tiene jornada presencial (checador) y además home, lo que pase de 8 h laboradas (con 1 h de comida) es hora extra y queda «por autorizar». Ejemplo: checador 9:00–18:00 + home 19:00–21:00 = +2:00 h extra.
+
 ## 5 · Programar el home desde la tabla de Asistencia, y exigirlo para conectarse
 - En **Liderazgo y administración → Asistencia**, el botón **«Home office programado»** (vuelve a la barra, solo en esa vista; en las campañas de agentes sigue como estaba) ahora programa el home de los supervisores con su propio modo: **todo el día** (horario abierto) o **por horas** (inicio y fin, antes o después de la jornada presencial). Se eligen los supervisores, las fechas y «Programar» o «Quitar»; la lista de próximos días muestra las horas. Solo Dirección programa (el supervisor recibe un aviso). El nombre se enlaza con el acceso de Supervisor por nombre; si no coincide, avisa a quién no encontró.
 - **También desde la celda de un día:** en Liderazgo y administración, al dar clic en un día de hoy en adelante, «Cambiar incidencia» trae **«Home office (programar)»** (todo el día o por horas, hasta una fecha, o a todo el equipo) y **«Quitar home programado»**.
