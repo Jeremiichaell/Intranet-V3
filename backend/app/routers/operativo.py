@@ -179,6 +179,8 @@ def registrar(body: Actividad, request: Request):
 @router.delete("/api/operativo/actividad/{ident}")
 def quitar(ident: str, request: Request):
     s = _yo(request)
+    if s.get("perfil") != Perfil.DIRECCION.value:
+        raise HTTPException(403, "Una actividad registrada no se puede quitar: pídele a Dirección que la corrija.")
     t = store.ahora_local()
     if not store.borrar(s["correo"], t.date().isoformat(), ident):
         raise HTTPException(404, "No encontré esa actividad.")

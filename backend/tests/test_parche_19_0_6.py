@@ -58,11 +58,16 @@ def test_la_actividad_pide_comentario_horas_validas_y_no_empieza_en_el_futuro():
     assert c.get("/api/operativo/estado").json()["actividades"] == []
 
 
-def test_quitar_una_actividad():
+def test_el_supervisor_no_puede_quitar_una_actividad_registrada_y_direccion_si():
     c = cl()
     i = c.post("/api/operativo/actividad", json=act()).json()["actividades"][0]["id"]
-    assert c.delete("/api/operativo/actividad/" + i).json()["actividades"] == []
-    assert c.delete("/api/operativo/actividad/" + i).status_code == 404
+    assert c.delete("/api/operativo/actividad/" + i).status_code == 403
+    assert len(c.get("/api/operativo/estado").json()["actividades"]) == 1
+    d = cl("jeremy.resendiz@grupocsi.com", "Dirección")
+    j = d.post("/api/operativo/actividad", json=act()).json()["actividades"][0]["id"]
+    assert d.delete("/api/operativo/actividad/" + j).json()["actividades"] == []
+    assert d.delete("/api/operativo/actividad/" + j).status_code == 404
+    assert "j.es_direccion?" in open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "operativo.html"), encoding="utf-8").read()
 
 
 def test_cada_quien_ve_solo_lo_suyo_y_solo_supervisores_entran():
@@ -80,7 +85,7 @@ def test_la_pantalla_lleva_el_diseno_del_agente_y_el_dash_trae_el_interruptor():
     assert r.status_code == 200 and "/*__AUX_CSS__*/" not in r.text and ".ring" in r.text and "Registrar actividad" in r.text
     base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     html = open(os.path.join(base, "app", "frontend", "dashboard.html"), encoding="utf-8").read()
-    assert 'id="opSw"' in html and 'href="/operativo"' in html and "Modo operativo" in html
+    assert 'id="opSw"' in html and 'href="/operativo?auto=1"' in html and "Modo operativo" in html
     assert store.a_min("09:30") == 570
 
 

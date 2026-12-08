@@ -89,7 +89,7 @@
     var bloq=(!j.puede_conectar&&!on)?'No tienes home programado hoy. Pídele a Dirección que lo programe para poder conectarte.':'';
     $('prog').hidden=!(rs||px||bloq);$('prog').textContent=bloq||((rs?rs+'. ':'')+(px?'Próximos: '+px:''));
     if(j.es_direccion&&$('dir').hidden){$('dir').hidden=false;cargaEq('')}
-    var h=j.actividades.map(function(a){var q=a.tipo==='Administrativa'?(a.desc||''):(a.ref||'');return '<div class="act"><div><b>'+esc(a.ini)+'–'+esc(a.fin)+'</b> · <span class="chip" style="padding:2px 8px">'+esc(a.tipo)+'</span> '+esc(q)+'<small>'+esc(a.com)+'</small></div><button type="button" data-q="'+esc(a.id)+'" aria-label="Quitar">Quitar</button></div>'}).join('');
+    var h=j.actividades.map(function(a){var q=a.tipo==='Administrativa'?(a.desc||''):(a.ref||'');return '<div class="act"><div><b>'+esc(a.ini)+'–'+esc(a.fin)+'</b> · <span class="chip" style="padding:2px 8px">'+esc(a.tipo)+'</span> '+esc(q)+'<small>'+esc(a.com)+'</small></div>'+(j.es_direccion?'<button type="button" data-q="'+esc(a.id)+'" aria-label="Quitar">Quitar</button>':'')+'</div>'}).join('');
     $('lst').innerHTML=h||'<p class="fine">Aún no registras actividades hoy.</p>';
     var mo=0,ma=0;j.actividades.forEach(function(a){var d=Math.max(0,toM(a.fin)-toM(a.ini));if(a.tipo==='Administrativa')ma+=d;else mo+=d});
     $('rc-sub').textContent=j.fecha+(j.sesiones.length?' · conectado '+j.sesiones.map(function(z){return z.a+'–'+(z.b||'ahora')}).join(', '):'');
@@ -103,6 +103,11 @@
     evid(para).then(function(ev){return api('POST',u,ev)}).then(function(j){if(j)pinta(j)}).catch(function(e){err(e.message)})}
   $('b-con').onclick=function(){manda('/api/operativo/conectar','conectarte')};
   $('b-sal').onclick=function(){manda('/api/operativo/salir','registrar tu salida')};
+  /* Al activar el modo desde el dash (?auto=1): si hay home y no está conectado, abre de una vez foto y ubicación. */
+  var AUTO=/[?&]auto=1/.test(location.search);
+  /* Al volver a Supervisión estando conectado, pide la salida (con foto) antes de irse. */
+  var sup=$('sw-sup');if(sup)sup.addEventListener('click',function(ev){if(E&&E.conectado){ev.preventDefault();err('');
+    (E.evidencia?evid('registrar tu salida'):Promise.resolve(undefined)).then(function(b){return api('POST','/api/operativo/salir',b)}).then(function(){location.href='/'}).catch(function(e){err(e.message)})}});
   /* Evidencia: cámara frontal + ubicación. Se pide al conectar y al salir cuando la regla está activa. */
   function evid(para){return new Promise(function(ok,no){
     var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(15,18,40,.72);z-index:99;display:flex;align-items:center;justify-content:center;padding:14px';
@@ -111,10 +116,17 @@
     function fin(f,x){if(st)st.getTracks().forEach(function(t){t.stop()});ov.remove();f(x)}
     ov.querySelector('#evc').onclick=function(){fin(no,new Error('Cancelaste: no se registró nada.'))};
     function listo(){bo.disabled=!(st&&pos)}
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){fin(no,new Error('Este navegador no permite usar la cámara.'));return}
-    navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(m){st=m;v.srcObject=m;listo()}).catch(function(){fin(no,new Error('Permite el acceso a la cámara para continuar.'))});
-    if(!navigator.geolocation){fin(no,new Error('Este navegador no permite compartir la ubicación.'));return}
-    navigator.geolocation.getCurrentPosition(function(p){pos=p.coords;u.textContent='Ubicación lista (±'+Math.round(pos.accuracy)+' m)';listo()},function(){fin(no,new Error('Permite compartir tu ubicación para continuar.'))},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    var ec=ov.querySelector('#evc');ec.textContent='Cancelar';
+    var fc=null,fg=null;
+    function msg(){var m=[];if(fc)m.push(fc);if(fg)m.push(fg);u.style.color=m.length?'#c0392b':'';u.innerHTML=m.length?esc(m.join(' '))+'<br><button type="button" class="btn ghost" id="evr" style="margin-top:6px">Reintentar</button>':(pos?'Ubicación lista (±'+Math.round(pos.accuracy)+' m)':'Buscando tu ubicación…');
+      var r=u.querySelector('#evr');if(r)r.onclick=function(){arranca()}}
+    function arranca(){fc=null;fg=null;pos=null;listo();msg();
+      if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){fc='Este navegador no permite usar la cámara (necesita https).'}
+      else if(!st)navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(m){st=m;v.srcObject=m;listo()}).catch(function(){fc='La cámara está bloqueada: permite el acceso desde el candado de la barra de direcciones.';msg()});
+      if(!navigator.geolocation){fg='Este navegador no permite compartir la ubicación.'}
+      else navigator.geolocation.getCurrentPosition(function(p){pos=p.coords;msg();listo()},function(){fg='La ubicación está bloqueada: permítela desde el candado de la barra de direcciones.';msg()},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+      msg()}
+    arranca();
     bo.onclick=function(){var c=document.createElement('canvas'),w=v.videoWidth||640,h=v.videoHeight||480,k=Math.min(1,640/w);c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
       var f=c.toDataURL('image/jpeg',0.72),q=pos;fin(ok,{foto:f,lat:q.latitude,lon:q.longitude,precision:q.accuracy})}
   })}
@@ -143,6 +155,6 @@
   function tipo(t){TIPO=t;$('t-op').className=t==='Operativa'?'on':'';$('t-ad').className=t==='Administrativa'?'on':'';$('t-op').setAttribute('aria-checked',String(t==='Operativa'));$('t-ad').setAttribute('aria-checked',String(t==='Administrativa'));$('g-op').hidden=t!=='Operativa';$('g-ad').hidden=t!=='Administrativa'}
   $('t-op').onclick=function(){tipo('Operativa')};$('t-ad').onclick=function(){tipo('Administrativa')};
   vista(1);
-  api('GET','/api/operativo/estado').then(pinta).catch(function(e){err(e.message)});
+  api('GET','/api/operativo/estado').then(function(j){pinta(j);if(AUTO){history.replaceState(null,'','/operativo');if(!j.conectado&&j.puede_conectar)manda('/api/operativo/conectar','conectarte')}}).catch(function(e){err(e.message)});
 })();
 </script></body></html>
