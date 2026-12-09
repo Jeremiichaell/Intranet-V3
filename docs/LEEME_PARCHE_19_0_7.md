@@ -36,6 +36,12 @@ Se instala **encima del 19.0.6**. Copiar `app/` y `tests/` sobre `backend/` y re
 - El No. de empleado acepta de **3 a 12 dígitos** (antes 3 a 7) en altas, edición y la carga por Excel (campañas nuevas, Liderazgo y alta de campaña). Cambia `app/campanas/validar.py`, `app/campanas/plantilla.py`, `app/bitacora/validar.py` y `app/frontend/dashboard.html`.
 - Ojo: es el mismo número del checador; el biométrico debe aceptar ese PIN.
 
+## 7 · El contador del supervisor arranca al abrir el dash
+- Al abrir el dash, el supervisor (y Dirección) queda **conectado solo**, entre o no al modo operativo: el contador empieza desde ahí. Si hoy ya cerró su jornada no se reabre. En home con foto y ubicación sigue pidiéndolas como antes.
+- Quien ya checó en el biométrico (en sitio) **puede conectarse aunque no tenga home programado** (antes salía «sin conexión» y no dejaba).
+- Al cerrar sesión se registra la salida también para Dirección.
+- Cambian `app/routers/operativo.py`, `app/frontend/dashboard.html` y `tests/test_parche_19_0_6.py`.
+
 ## Marcha atrás
 Reponer `app/campanas/validar.py`, `app/campanas/plantilla.py`, `app/bitacora/validar.py`, `app/routers/asistencia.py` y `app/routers/facturas.py` (del 19.0.6), borrar `app/asistencia/extemporaneo.py` y `app/operativo/facturas.py`, reponer `app/facturas/motor.py` y `app/operativo/store.py` y reponer `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html` y `tests/test_parche_19_0_6.py` del 19.0.6.
 

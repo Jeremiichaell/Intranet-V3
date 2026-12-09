@@ -65,6 +65,14 @@ def _fac_ctx(s: Dict[str, Any]) -> Dict[str, Any]:
     return ctx
 
 
+def _puede_conectar(s: Dict[str, Any], fecha: str) -> bool:
+    """Se conecta quien tiene home programado o quien ya checó en el biométrico (en sitio); Dirección siempre (parche 19.0.7)."""
+    if not _exige(s) or store.prog_de(s["correo"], fecha):
+        return True
+    from app.routers.checadas import biometrico_del_dia
+    return bool(biometrico_del_dia(s["correo"], fecha))
+
+
 def _estado(s: Dict[str, Any]) -> Dict[str, Any]:
     t = store.ahora_local()
     fecha, hora = t.date().isoformat(), store.hhmm(t)
@@ -74,7 +82,7 @@ def _estado(s: Dict[str, Any]) -> Dict[str, Any]:
     return {"nombre": s.get("nombre") or s["correo"], "correo": s["correo"], "fecha": fecha, "hora": hora, "conectado": abierta,
             "desde": d["ses"][-1]["a"] if abierta else None, "sesiones": d["ses"], "actividades": acts, "tipos": store.TIPOS, "sugerencias": store.SUGERENCIAS_ADMIN,
             "min_conectado": store.minutos_en(d["ses"], hora), "min_actividades": sum(max(0, store.a_min(a["fin"]) - store.a_min(a["ini"])) for a in acts),
-            "programado": store.prog_de(s["correo"], fecha), "regla": _exige(s), "evidencia": _pide_evidencia(s, fecha), "biometrico": store.evidencia_activa() and not _solo_conexion(s) and not _pide_evidencia(s, fecha), "puede_conectar": (not _exige(s)) or bool(store.prog_de(s["correo"], fecha)), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value, "registra_actividades": not _solo_conexion(s), "facturas": _fac_estado(s),
+            "programado": store.prog_de(s["correo"], fecha), "regla": _exige(s), "evidencia": _pide_evidencia(s, fecha), "biometrico": store.evidencia_activa() and not _solo_conexion(s) and not _pide_evidencia(s, fecha), "puede_conectar": _puede_conectar(s, fecha), "proximos": store.prog_proximos(s["correo"], fecha), "es_direccion": s.get("perfil") == Perfil.DIRECCION.value, "registra_actividades": not _solo_conexion(s), "facturas": _fac_estado(s),
             "resultado": store.resultado(store.prog_de(s["correo"], fecha), d["ses"], fecha, fecha, hora)}
 
 
@@ -130,8 +138,8 @@ def conectar(request: Request, body: Optional[Evidencia] = None):
     s = _yo(request)
     t = store.ahora_local()
     fecha, hora = t.date().isoformat(), store.hhmm(t)
-    if _exige(s) and not store.prog_de(s["correo"], fecha):
-        raise HTTPException(403, "No tienes home programado hoy. Pídele a Dirección que lo programe para poder conectarte.")
+    if not _puede_conectar(s, fecha):
+        raise HTTPException(403, "No tienes home programado hoy ni checada en el biométrico. Pídele a Dirección que programe tu home o checa en sitio para poder conectarte.")
     d = store.dia(s["correo"], fecha)
     if d["ses"] and d["ses"][-1].get("b") is None:
         return _estado(s)                                           # ya estaba conectado

@@ -3782,14 +3782,19 @@
     bo.onclick=function(){var c=document.createElement('canvas'),w=v.videoWidth||640,h=v.videoHeight||480,k=Math.min(1,640/w);c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
       var f=c.toDataURL('image/jpeg',0.72),q=pos;fin(ok,{foto:f,lat:q.latitude,lon:q.longitude,precision:q.accuracy})}
   })}
-  function esSup() { return ((window.__currentSession || {}).perfil) === 'Supervisor'; }
+  function esSup() { var p = (window.__currentSession || {}).perfil; return p === 'Supervisor' || p === 'Dirección'; }      // 19.0.7: Dirección también marca su conexión al abrir y al cerrar el dash
   function salirSesion() { return fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(function () {}).then(function () { window.location.href = '/'; }); }
   function aviso(t) { var d = document.createElement('div'); d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:120;background:#fff;color:#c0392b;border-radius:12px;padding:10px 16px;box-shadow:0 8px 30px rgba(0,0,0,.18);font:600 13px system-ui'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 5000); }
   /* al abrir el dash: si hoy tiene home programado y aún no está conectado, se pide foto y ubicación y queda conectada su jornada */
   function alAbrir() {
     if (!esSup()) return;
     api('GET', '/api/operativo/estado').then(function (j) {
-      if (!(j.evidencia && j.programado && !j.conectado)) return;
+      if (j.conectado) return;
+      if (!j.evidencia) {      // sin foto que pedir (ya checó en biométrico, Dirección o sin regla): el contador arranca solo al abrir el dash, entre o no al modo operativo; si ya cerró hoy su jornada no se reabre
+        if (!(j.sesiones || []).length && j.puede_conectar) api('POST', '/api/operativo/conectar').catch(function () {});
+        return;
+      }
+      if (!j.programado) return;
       (function pide() {
         evid('iniciar tu jornada en home', true).then(function (ev) { return api('POST', '/api/operativo/conectar', ev); })
           .catch(function (e) { if (e && e.message === '__logout') { salirSesion(); return Promise.reject(e); } aviso(e && e.message || 'No se pudo registrar.'); return pide(); });

@@ -108,3 +108,18 @@ def test_el_numero_de_empleado_acepta_hasta_12_digitos():
         return VC.validar_personal([f], VC.Contexto(dt.date(2026, 12, 8), {}, {}, campana={"posiciones": [], "multi": False}))[0]
     assert not val("50100087")["er"] and not val("501000871234")["er"]      # 8 y 12 dígitos
     assert val("5010008712345")["er"] and val("12")["er"] and val("50A")["er"]
+
+
+def test_el_supervisor_en_sitio_se_conecta_sin_home_programado_y_el_dash_arranca_el_contador(monkeypatch):
+    """Con la regla de home programado, quien ya checó en el biométrico (en sitio) puede conectarse; el dash lo conecta solo al abrir (también Dirección)."""
+    import os
+    from app.routers import checadas
+    from tests.test_parche_19_0_6 import cl
+    monkeypatch.setenv("OPERATIVO_HOME_PROGRAMADO", "1")
+    s = cl()
+    assert s.get("/api/operativo/estado").json()["puede_conectar"] is False and s.post("/api/operativo/conectar").status_code == 403
+    monkeypatch.setattr(checadas, "biometrico_del_dia", lambda correo, fecha: True)
+    assert s.get("/api/operativo/estado").json()["puede_conectar"] is True
+    assert s.post("/api/operativo/conectar").json()["conectado"] is True
+    html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "api('POST', '/api/operativo/conectar').catch" in html and "p === 'Supervisor' || p === 'Dirección'" in html

@@ -282,7 +282,7 @@ def test_los_cuadros_de_edicion_se_quedan_fijos_y_bloquean_el_scroll_de_fondo():
 def test_el_dash_pide_foto_y_ubicacion_al_abrir_en_home_y_al_cerrar_sesion():
     html = open(os.path.join(os.path.dirname(__file__), "..", "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert "evid('iniciar tu jornada en home', true)" in html and "evid('cerrar tu jornada en home', false)" in html
-    assert "j.evidencia && j.programado && !j.conectado" in html and "ev.stopImmediatePropagation(); antesDeSalir()" in html
+    assert "if (!j.programado) return;" in html and "if (j.conectado) return;" in html and "ev.stopImmediatePropagation(); antesDeSalir()" in html
 
 
 def test_las_incidencias_del_menu_de_la_celda_van_en_orden_alfabetico():
