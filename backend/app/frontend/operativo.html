@@ -197,6 +197,8 @@
   function tipo(t){TIPO=t;$('t-op').className=t==='Operativa'?'on':'';$('t-ad').className=t==='Administrativa'?'on':'';$('t-op').setAttribute('aria-checked',String(t==='Operativa'));$('t-ad').setAttribute('aria-checked',String(t==='Administrativa'));$('g-op').hidden=t!=='Operativa';$('g-ad').hidden=t!=='Administrativa';fxVis()}
   $('t-op').onclick=function(){tipo('Operativa')};$('t-ad').onclick=function(){tipo('Administrativa')};
   vista(1);
+  setInterval(function(){if(document.hidden||$('b-con').hidden||!$('b-con').disabled)return;      /* sin poder conectarse (aún no llega su checada): se vuelve a revisar y, si ya puede y no pide foto, arranca solo */
+    api('GET','/api/operativo/estado').then(function(j){pinta(j);if(!j.conectado&&j.puede_conectar&&!j.evidencia&&!(j.sesiones||[]).length)manda('/api/operativo/conectar','conectarte')}).catch(function(){})},60000);
   api('GET','/api/operativo/estado').then(function(j){pinta(j);if(AUTO){history.replaceState(null,'','/operativo');if(!j.conectado&&j.puede_conectar)manda('/api/operativo/conectar','conectarte')}}).catch(function(e){err(e.message)});
 })();
 </script></body></html>

@@ -28,6 +28,7 @@ Al buscar una factura (ejecutivos de IR y Janet) quedaba «Trabajando» y **obli
 - La lista de incidencias va en **orden alfabético** y «Guardia de fin de semana (en casa)» ahora se llama «Guardia home office».
 - «Quitar home programado» y «Quitar horario extemporáneo» ya no están en la lista de incidencias: son botones («Quitar home programado», «Quitar jornada extemporánea») que solo aparecen si ese día ya tiene esa programación. La guardia (G/GP) solo se ofrece en sábado y domingo.
 - **Turnos de madrugada (22:00 a 06:00):** las checadas de después de la medianoche son la **salida del turno del día anterior**, no una entrada del día nuevo. Antes, quien entraba el 8 a las 22:00 y checaba a las 00:00 del 9 recibía una asistencia el 9 que todavía no le tocaba (hoy entra a las 22:00). Aplica a quien tiene horario de madrugada y a quien tiene una jornada extemporánea que cruza la medianoche.
+- **Supervisores que salían «Sin conexión» con el aviso «No tienes home programado»:** la causa era que su checada de hoy (RH aún no evalúa el día en curso) no se veía como biométrico. Ahora sí, y además el dash revisa cada 90 s (y el modo operativo cada 60 s) y el contador arranca solo en cuanto llega su checada, sin foto ni ubicación.
 - Quien checa en el biométrico el mismo día ya no recibe la petición de foto: la checada de hoy (aún sin evaluar por RH) ahora cuenta.
 - Cambian además `app/routers/asistencia.py`, `app/asistencia/registro.py`, `app/operativo/store.py` y `tests/test_parche_19_0_6.py`, `test_parche_19_0_7.py`.
 

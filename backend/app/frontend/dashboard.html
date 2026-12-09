@@ -3787,7 +3787,7 @@
   function salirSesion() { return fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(function () {}).then(function () { window.location.href = '/'; }); }
   function aviso(t) { var d = document.createElement('div'); d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:120;background:#fff;color:#c0392b;border-radius:12px;padding:10px 16px;box-shadow:0 8px 30px rgba(0,0,0,.18);font:600 13px system-ui'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 5000); }
   /* al abrir el dash: si hoy tiene home programado y aún no está conectado, se pide foto y ubicación y queda conectada su jornada */
-  function alAbrir() {
+  function alAbrir(soloAuto) {
     if (!esSup()) return;
     api('GET', '/api/operativo/estado').then(function (j) {
       if (j.conectado) return;
@@ -3795,7 +3795,7 @@
         if (!(j.sesiones || []).length && j.puede_conectar) api('POST', '/api/operativo/conectar').catch(function () {});
         return;
       }
-      if (!j.programado) return;
+      if (soloAuto || !j.programado) return;      // el reintento periódico solo conecta sin foto (la foto se pide al abrir el dash)
       (function pide() {
         evid('iniciar tu jornada en home', true).then(function (ev) { return api('POST', '/api/operativo/conectar', ev); })
           .catch(function (e) { if (e && e.message === '__logout') { salirSesion(); return Promise.reject(e); } aviso(e && e.message || 'No se pudo registrar.'); return pide(); });
@@ -3813,6 +3813,7 @@
   }
   window.addEventListener('DOMContentLoaded', function () {
     setTimeout(alAbrir, 400);
+    setInterval(function () { if (!document.hidden) alAbrir(true); }, 90000);      /* si al abrir aún no llegaba su checada del biométrico, en cuanto llega el contador arranca solo */
     var b = document.getElementById('logoutBtn');
     if (b) b.addEventListener('click', function (ev) { if (!esSup()) return; ev.stopImmediatePropagation(); antesDeSalir().then(function (ok) { if (ok) salirSesion(); }); }, true);
   });
