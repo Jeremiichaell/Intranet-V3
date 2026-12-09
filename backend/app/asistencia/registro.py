@@ -140,6 +140,20 @@ def _cache_con_guardias(camp: str) -> Dict[str, Any]:
     return rc._con_guardias(camp, cstore.load_cache(camp), nums)
 
 
+def _hhmm_min(h: str) -> int:
+    return int(h[:2]) * 60 + int(h[3:5])
+
+
+def tarde(e: int, sc: Optional[Dict[str, Any]]) -> bool:
+    """True si la entrada `e` (minutos) pasa del minuto 11 del horario `sc`. Si el turno cruza la medianoche, llegar pasada la medianoche es tarde (no 12 h antes)."""
+    if not sc:
+        return False
+    d = e - sc["ent"]
+    if sc.get("cruza") and d < -720:
+        d += 1440
+    return d > RET_MIN
+
+
 def codigos(camp: str, num: str, nombre: str, desde: str, hasta: str, hoy: Optional[dt.date] = None, ahora_min: Optional[int] = None,
             cache: Optional[Dict[str, Any]] = None, ds: Optional[Dict[str, Any]] = None, hor: Optional[Dict[str, Any]] = None) -> Dict[str, Dict[str, Any]]:
     """{fecha: {c: código, e: entrada, s: salida, g: guardia}} entre `desde` y `hasta` (incluidos) con la regla del dashboard. Solo días con código."""
@@ -188,9 +202,12 @@ def codigos(camp: str, num: str, nombre: str, desde: str, hasta: str, hoy: Optio
                 x = dict(x or {}, e=e0)
         if primero and ds_ >= primero and ds_ <= hoy_s and not (cur in PROT or cur in ("G", "GP") or ds_ in man):
             sc = _al_dia(hor, ds_)
+            ex = ((cache.get("ext") or {}).get(num) or {}).get(ds_)
+            if ex:                                                           # jornada extemporánea programada: ese día el horario es el suyo (presencial o home), no el de su plantilla
+                sc = {"ent": _hhmm_min(ex["ini"]), "cruza": _hhmm_min(ex["fin"]) < _hhmm_min(ex["ini"])}
             calc = None
             if x and x.get("e") is not None:
-                calc = "A" if x.get("g") else ("R" if (sc and x["e"] - sc["ent"] > RET_MIN) else "A")
+                calc = "A" if x.get("g") else ("R" if tarde(x["e"], sc) else "A")
             elif x and "Falta" in (x.get("i") or []):
                 calc = "FI"
             elif sc and d.weekday() < 5 and (ds_ < hoy_s or ahora_min >= sc["ent"] + FALTA_MIN):

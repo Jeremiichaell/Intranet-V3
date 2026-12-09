@@ -326,6 +326,7 @@ class Programa(BaseModel):
     tipo: str = "dia"
     ini: str = ""
     fin: str = ""
+    modo: str = "presencial"                    # solo para tipo "ext": presencial (checador) o home (dash)
 
 
 @router.post("/api/operativo/programar")
@@ -347,12 +348,14 @@ def programar(body: Programa, request: Request):
             raise HTTPException(422, "Escribe la hora de inicio y la de fin.")
         if store.a_min(body.fin) == store.a_min(body.ini) or (body.tipo == "horas" and store.a_min(body.fin) < store.a_min(body.ini)):
             raise HTTPException(422, "Escribe la hora de inicio y una de fin posterior." if body.tipo == "horas" else "La hora de fin debe ser distinta de la de inicio (si termina de madrugada, se toma como el día siguiente).")
+    if body.tipo == "ext" and body.modo not in ("presencial", "home"):
+        raise HTTPException(422, "Elige si la jornada extemporánea es presencial o home office.")
     validos = {p["correo"] for p in _supervisores()}
     correos = [c.strip().lower() for c in body.correos]
     if any(c not in validos for c in correos):
         raise HTTPException(422, "Alguien de la lista no es supervisor.")
     fechas = [(dt.date.fromisoformat(a) + dt.timedelta(days=i)).isoformat() for i in range(n)]
-    cambios = store.programar(correos, fechas, body.tipo, body.ini if body.tipo in ("horas", "ext") else "", body.fin if body.tipo in ("horas", "ext") else "", s.get("nombre") or s["correo"], t.isoformat(timespec="minutes"))
+    cambios = store.programar(correos, fechas, body.tipo, body.ini if body.tipo in ("horas", "ext") else "", body.fin if body.tipo in ("horas", "ext") else "", s.get("nombre") or s["correo"], t.isoformat(timespec="minutes"), body.modo)
     return {"cambios": cambios, "dias": len(fechas), "supervisores": len(correos)}
 
 

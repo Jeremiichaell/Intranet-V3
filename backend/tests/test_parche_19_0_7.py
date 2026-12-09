@@ -20,7 +20,7 @@ def test_el_supervisor_programa_horario_extemporaneo_el_mismo_dia_y_se_quita_la_
     assert a["days"].get("2026-11-03") != "FI"
     assert _ext(sup).json()["cambios"] == 0                                  # ya estaba así
     d = extemporaneo.dias_de("conekta", "2026-11-01", {NUM: NOMBRE})
-    assert d[(NUM, "2026-11-03")] == {"ini": "22:00", "fin": "23:59", "noct": 119}
+    assert d[(NUM, "2026-11-03")] == {"ini": "22:00", "fin": "23:59", "modo": "presencial", "noct": 119}
     assert _ext(sup, ini="22:00", fin="22:00").status_code == 400            # misma hora de inicio y fin: error (fin menor = madrugada, día siguiente)
     q = _ext(sup, quitar=True)
     assert q.json()["cambios"] == 1 and extemporaneo.dias_de("conekta", "2026-11-01", {NUM: NOMBRE}) == {}

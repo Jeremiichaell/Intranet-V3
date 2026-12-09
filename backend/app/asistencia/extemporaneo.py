@@ -59,13 +59,14 @@ def minutos_nocturnos(ini: int, fin: int) -> int:
 
 
 def programar(camp: str, who: str, nombres: List[str], desde: str, hasta: Optional[str], ini: str, fin: str, quitar: bool, ds: Optional[Dict[str, Any]],
-              plantilla: Dict[str, Dict[str, str]], hoy: Optional[dt.date] = None) -> Dict[str, Any]:
+              plantilla: Dict[str, Dict[str, str]], hoy: Optional[dt.date] = None, modo: str = "presencial") -> Dict[str, Any]:
     """Programa (o quita) el horario extemporáneo de esos agentes en el rango. Devuelve {cambios, agentes, dias, fi_quitadas}."""
     hoy = hoy or home.hoy_local()
     if len(nombres) > home.MAX_AGENTES:
         raise ValueError("Demasiados agentes en una sola captura.")
     if not quitar and not (_HORA.match(ini or "") and _HORA.match(fin or "") and _min(fin) != _min(ini)):
         raise ValueError("Escribe la hora de inicio y la de fin (si termina de madrugada, se toma como el día siguiente).")
+    modo = "home" if modo == "home" else "presencial"            # presencial: la asistencia sale del checador; home: de su conexión en el dash
     dias = home._rango(desde, hasta or desde, hoy)
     nums = home._resuelve(camp, nombres, ds, plantilla)
     cambios = 0
@@ -78,9 +79,9 @@ def programar(camp: str, who: str, nombres: List[str], desde: str, hasta: Option
                     if dia.pop(num, None) is not None:
                         cambios += 1
                 else:
-                    nuevo = {"n": nom, "ini": ini, "fin": fin, "por": who, "en": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+                    nuevo = {"n": nom, "ini": ini, "fin": fin, "modo": modo, "por": who, "en": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
                     ant = dia.get(num)
-                    if not ant or (ant.get("ini"), ant.get("fin")) != (ini, fin):
+                    if not ant or (ant.get("ini"), ant.get("fin"), ant.get("modo") or "presencial") != (ini, fin, modo):
                         dia[num] = nuevo
                         cambios += 1
         d["dias"] = {f: v for f, v in d["dias"].items() if v}
@@ -112,5 +113,5 @@ def dias_de(camp: str, desde: str, nums: Dict[str, str]) -> Dict[tuple, Dict[str
             continue
         for num, x in v.items():
             if num in nums:
-                out[(num, f)] = {"ini": x["ini"], "fin": x["fin"], "noct": minutos_nocturnos(_min(x["ini"]), _min(x["fin"]))}
+                out[(num, f)] = {"ini": x["ini"], "fin": x["fin"], "modo": x.get("modo") or "presencial", "noct": minutos_nocturnos(_min(x["ini"]), _min(x["fin"]))}
     return out

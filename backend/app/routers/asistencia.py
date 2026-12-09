@@ -357,6 +357,7 @@ class ExtIn(BaseModel):
     ini: str = Field(default="", max_length=5)
     fin: str = Field(default="", max_length=5)
     quitar: bool = False
+    modo: str = Field(default="presencial", max_length=12)
 
 
 @router.post("/{campana}/extemporaneo")
@@ -368,7 +369,7 @@ async def extemporaneo_programar(campana: str, body: ExtIn, request: Request):
         raise HTTPException(status_code=403, detail="Tu perfil no puede programar un horario extemporáneo.")
     _exigir_supervisor_de(campana, session)
     try:
-        r = await asyncio.to_thread(extemporaneo.programar, campana, _who(session), body.agentes, body.desde, body.hasta, body.ini, body.fin, body.quitar, store.load(campana), _plantilla(campana))
+        r = await asyncio.to_thread(extemporaneo.programar, campana, _who(session), body.agentes, body.desde, body.hasta, body.ini, body.fin, body.quitar, store.load(campana), _plantilla(campana), None, body.modo)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     log.info("asistencia %s: %s %s horario extemporáneo de %s agente(s) (%s a %s)", campana, _who(session), "quitó" if body.quitar else "programó", r["agentes"], body.desde, body.hasta or body.desde)

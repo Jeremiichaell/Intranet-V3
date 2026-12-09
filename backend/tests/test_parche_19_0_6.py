@@ -403,4 +403,4 @@ def test_horario_extemporaneo_se_programa_y_menciona_las_horas_nocturnas():
     assert ostore.prog_de(SUP, "2026-12-09")["tipo"] == "ext"
     assert ch._dias_extemporaneos("2026-12-01", {}) == {}
     html = open(os.path.join(os.path.dirname(ch.__file__), "..", "frontend", "dashboard.html"), encoding="utf-8").read()
-    assert "['HE', 'Horario extemporáneo (programar)']" in html and "se pagan como horas nocturnas" in html and "ext: x.ext || null" in html
+    assert "['HE', 'Jornada extemporánea presencial (checador)']" in html and "se pagan como horas nocturnas" in html and "ext: x.ext || null" in html

@@ -130,6 +130,7 @@ def _con_guardias(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dic
     for (num, fecha), ext in ext_dias.items():    # parche 19.0.7: horario extemporáneo programado (fuera de su jornada habitual); se menciona el pago de horas nocturnas
         if fecha in days.get(num, {}):
             days[num][fecha] = dict(days[num][fecha], ext=ext)
+        cache.setdefault("ext", {}).setdefault(num, {})[fecha] = ext      # 19.0.8: ese día el horario es el extemporáneo (no el de su plantilla) para medir asistencia/retardo/falta
     for (num, fecha), rec in gp.items():
         days.setdefault(num, {})[fecha] = rec                   # guardia presencial: sale del checador (la marca el supervisor con GP)
     for (num, fecha), rec in ck.items():
@@ -195,7 +196,7 @@ def _dias_extemporaneos(desde: str, nums: Dict[str, str]) -> Dict[tuple, Dict[st
             num = mapping.clean_num(por_correo.get(correo.lower()))
             if num and num in nums and p.get("tipo") == "ext":
                 a, b = ostore.a_min(p["ini"]), ostore.a_min(p["fin"])
-                out[(num, fecha)] = {"ini": p["ini"], "fin": p["fin"], "noct": _minutos_nocturnos(a, b)}
+                out[(num, fecha)] = {"ini": p["ini"], "fin": p["fin"], "modo": p.get("modo") or "presencial", "noct": _minutos_nocturnos(a, b)}
     return out
 
 
@@ -220,7 +221,11 @@ def _bio_del_dia(cache: Dict[str, Any], num: str, fecha: str) -> Optional[tuple]
         return None
     x = ((cache.get("days") or {}).get(num) or {}).get(fecha) or {}
     if x.get("e") is None or x.get("g"):
-        return None
+        hoy = cache.get("hoy") or {}                                # el día en curso aún no lo evalúa RH: sus checadas están en `hoy` (si no, quien acaba de checar entraría pidiendo foto)
+        p = ((hoy.get("p") or {}).get(num) or []) if hoy.get("fecha") == fecha else []
+        if not p:
+            return None
+        return p[0], (p[-1] if len(p) > 1 and p[-1] - p[0] >= 5 else None)
     return x["e"], x.get("s")
 
 
@@ -357,13 +362,13 @@ def _public(camp: str) -> Dict[str, Any]:
                 else:
                     d["aut_old"] = True                # los minutos cambiaron después de autorizar: vuelve a quedar pendiente
             out[fecha] = d
-        agentes.append({"num": pid(num), "nombre": nombre(num), "dias": out})
+        agentes.append({"num": pid(num), "nombre": nombre(num), "dias": out, **({"ext": cache["ext"][num]} if (cache.get("ext") or {}).get(num) else {})})
     hoy = cache.get("hoy")
     if hoy:
         hoy = {"fecha": hoy.get("fecha"), "p": {pid(n): v for n, v in (hoy.get("p") or {}).items() if n in nums}}
         for n in (cache.get("hoy") or {}).get("p", {}):         # alguien que solo tiene checadas de hoy (aún sin días evaluados)
             if n in nums and not any(a["num"] == pid(n) for a in agentes):
-                agentes.append({"num": pid(n), "nombre": nombre(n), "dias": {}})
+                agentes.append({"num": pid(n), "nombre": nombre(n), "dias": {}, **({"ext": cache["ext"][n]} if (cache.get("ext") or {}).get(n) else {})})
     sem = [dict(w, num=pid(w["num"])) for w in mapping.semanales_efectivos(cache, ef_min(ef)) if w["num"] in nums]
     return {"version": store.version(camp), "estado": _estado(camp), "disponible": bool(agentes),
             "desde": cache.get("desde"), "hasta": cache.get("hasta"), "agentes": agentes, "hoy": hoy, "semanales": sem}

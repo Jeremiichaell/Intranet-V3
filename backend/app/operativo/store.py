@@ -152,7 +152,7 @@ PROG = "__prog__"           # {fecha: {correo: {"tipo": "dia"|"horas", "ini": "H
 MAX_DIAS_RANGO = 31
 
 
-def programar(correos: List[str], fechas: List[str], tipo: str, ini: str, fin: str, por: str, en: str) -> int:
+def programar(correos: List[str], fechas: List[str], tipo: str, ini: str, fin: str, por: str, en: str, modo: str = "") -> int:
     n = 0
     with _LOCK:
         todo = _leer()
@@ -161,6 +161,8 @@ def programar(correos: List[str], fechas: List[str], tipo: str, ini: str, fin: s
             for c in correos:
                 c = c.strip().lower()
                 nuevo = {"tipo": tipo, "ini": ini, "fin": fin, "por": por, "en": en}
+                if tipo == "ext":
+                    nuevo["modo"] = "home" if modo == "home" else "presencial"
                 if (p.setdefault(f, {})).get(c) != nuevo:
                     p[f][c] = nuevo
                     n += 1

@@ -15078,15 +15078,25 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var e = CHK.on && CHK.estado; if (!e || !e.mensaje) return '';
     return '<div class="att-foot" style="margin-top:12px;"><b>Sistema de asistencia:</b> <span class="att-psync">' + syncLbl() + '</span></div>';
   }
+  function extSched(ex, d) {      /* jornada extemporánea programada ese día: su horario es el programado (entrada = inicio; si termina de madrugada, cruza la medianoche) */
+    var e = ex && ex[d]; if (!e || !e.ini) return null;
+    var a = hmMin(e.ini), b = hmMin(e.fin); return a == null ? null : { ent: a, sal: b == null ? a + JORNADA : (b <= a ? b + 1440 : b), cruza: b != null && b <= a, ext: 1 };
+  }
   function fromApi(env) {
     var recs = {}, first = null, last = null, today = todayIso(), hoy = (env.hoy && env.hoy.fecha === today && env.hoy.p) || {}, n = 0, dashX = false;
     (env.agentes || []).forEach(function (ag) {
       if (esNoOperativo(ag.nombre)) return;                 // Checadas y horas extra son solo del equipo operativo (líder de proyecto y supervisor no entran)
-      var rec = recs['n:' + ag.num] = { num: ag.num, name: ag.nombre, days: {} };
+      var rec = recs['n:' + ag.num] = { num: ag.num, name: ag.nombre, days: {}, ext: ag.ext || null };
       Object.keys(ag.dias || {}).forEach(function (d) {
         var x = ag.dias[d];
         rec.days[d] = finalizeDay({ ent: x.e, sal: x.s, off: true, x: x.x || 0, xs: x.xs || 'rh', r: x.r || 0, sa: x.sa || 0, inc: x.i || [], aut: x.aut || null, aut_old: !!x.aut_old, g: !!x.g, gj: !!x.gj, gd: !!x.gd, gp: !!x.gp, gret: x.gret || null, gpa: x.gpa || null, gev: x.gev || null, gdv: !!x.gdv, gsa: !!x.gsa, gest: !!x.gest, gen: !!x.gen, gcor: !!x.gcor, pres: x.pres || null, rem: x.rem || null, gop: !!x.gop, act: x.act || null, ext: x.ext || null });
         if (x.xs === 'dash') dashX = true;
+        var sc0 = x.e != null && !x.g ? extSched(ag.ext, d) || schedAt(schedFor(ag.num, ag.nombre), d) : null;      /* el retardo de RH se mide contra el horario que ellos tienen (9:00 por defecto); si el horario del dash es otro (ej. madrugada 22:00–06:00) se recalcula contra ese */
+        if (sc0 && sc0.ent != null && x.r !== undefined) {
+          var df = x.e - sc0.ent; if ((sc0.cruza || (sc0.sal != null && sc0.sal < sc0.ent)) && df < -720) df += 1440;      /* turno que cruza la medianoche: llegar pasada la medianoche es tarde, no 12 h temprano */
+          var rd = rec.days[d]; rd.r = df > RET_MIN ? df : 0;
+          if (rd.r === 0 && rd.inc) rd.inc = rd.inc.filter(function (t) { return t !== 'Retardo'; });
+        }
       });
       var hp = hoy[ag.num];                                 // /asistencia no evalúa el día en curso: se usan las checadas de hoy
       if (hp && hp.length && !rec.days[today]) rec.days[today] = finalizeDay({ ent: hp[0], sal: null, pun: hp });
@@ -15371,7 +15381,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     return '<div class="att-sd-f" style="margin:0;padding:0;border:0"><div class="att-ed-row"><label>Salió a las <input type="time" class="att-sd-h" value="' + esc(hs) + '"></label></div>' +
       '<input type="text" class="att-sd-m" maxlength="200" placeholder="Motivo de la salida (obligatorio)" aria-label="Motivo de la salida anticipada"><div class="att-sd-b"><button type="button" class="att-btn primary sm" data-sd="save">Guardar nota</button><button type="button" class="att-btn sm" data-sd="sacancel">Cancelar</button></div><div class="att-sd-e" role="alert"></div></div>';
   }
-  var INC_CODES = [['AM', 'Asistencia (puesta a mano)'], ['RM', 'Retardo (puesto a mano)'], ['D', 'Descanso'], ['V', 'Vacaciones'], ['VU', 'Vacación urgente (permiso especial)'], ['FJ', 'Falta justificada'], ['FI', 'Falta injustificada'], ['INCG', 'Incapacidad'], ['BAJA', 'Baja (ya no está en el proyecto)'], ['G', 'Guardia de fin de semana (en casa)'], ['GP', 'Guardia presencial (checador)'], ['HO', 'Home office (programar)'], ['HOQ', 'Quitar home programado'], ['HE', 'Horario extemporáneo (programar)'], ['HEQ', 'Quitar horario extemporáneo']];      // HO y HOQ solo en Liderazgo y administración (modo operativo)
+  var INC_CODES = [['AM', 'Asistencia (puesta a mano)'], ['RM', 'Retardo (puesto a mano)'], ['D', 'Descanso'], ['V', 'Vacaciones'], ['VU', 'Vacación urgente (permiso especial)'], ['FJ', 'Falta justificada'], ['FI', 'Falta injustificada'], ['INCG', 'Incapacidad'], ['BAJA', 'Baja (ya no está en el proyecto)'], ['G', 'Guardia de fin de semana (en casa)'], ['GP', 'Guardia presencial (checador)'], ['HO', 'Home office (programar)'], ['HOQ', 'Quitar home programado'], ['HE', 'Jornada extemporánea presencial (checador)'], ['HEH', 'Jornada extemporánea home office (dash)'], ['HEQ', 'Quitar horario extemporáneo']];      // HO y HOQ solo en Liderazgo y administración (modo operativo)
   /* Cada supervisor modifica solo la campaña que supervisa (29-oct-2026): el servidor avisa con puede_editar=false cuando la sesión no es de esa campaña ni de Dirección
      (ver asistencia/permisos.py) y entonces no se ofrecen menú, histórico, autorizar ni corregir. El servidor lo exige igual: esto solo evita botones que darían 403. */
   function soloVac(camp) { return camp === 'lider' && (window.__currentSession || {}).perfil === 'Supervisor'; }      // 19.0.3: el supervisor, en Liderazgo y administración, solo pide SUS vacaciones
@@ -15442,8 +15452,8 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
           var cur = ag.days[d];
           if (PROT[cur] || cur === 'G' || cur === 'GP' || (ag.man && ag.man[d])) continue;
           var x = rec.days[d], code = null;
-          var scd = schedAt(sc, d);
-          if (x && x.ent != null) code = x.g ? 'A' : ((scd && x.ent - scd.ent > RET_MIN) ? 'R' : 'A');      // fin de semana con guardia registrada: asistencia (sin retardo: cuentan todas las horas)
+          var scd = extSched(rec.ext, d) || schedAt(sc, d);
+          if (x && x.ent != null) code = x.g ? 'A' : ((scd && (x.ent - scd.ent + (scd.cruza && x.ent - scd.ent < -720 ? 1440 : 0)) > RET_MIN) ? 'R' : 'A');      // fin de semana con guardia registrada: asistencia (sin retardo: cuentan todas las horas)
           else if (x && (x.inc || []).indexOf('Falta') >= 0) code = 'FI';                                   // falta oficial de RH, aunque no haya horario en la bitácora (FI por defecto; el supervisor la justifica si hubo motivo)
           else if (scd && dowIdx(d) < 5 && (d < today || nowM >= scd.ent + FALTA_MIN)) code = 'FI';
           if (code) { ag.days[d] = code; ag.auto[d] = 1; if (code === 'FI') { ag.rev = ag.rev || {}; ag.rev[d] = 1; } }      // FI calculada: cuenta como injustificada pero se marca por revisar hasta que el supervisor la justifique o la confirme
@@ -15520,7 +15530,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var cod = code ? (man === 'R' ? 'R' : man ? 'A' : code) : '';
     function blk(b) { return b ? clk(b.e) + ' – ' + (b.s != null ? clk(b.s) : 'sin salida') + (b.m ? ' · <b>' + hm(b.m) + ' h</b>' : '') : ''; }
     var mix = !!(p.pres && p.rem), rg = function (b) { return b ? clk(b.e) + ' – ' + (b.s != null ? clk(b.s) : 'sin salida') : ''; };      // día con site y home: cada tramo en su fila, sin repetir entrada y salida generales
-    var rows = (p.ext ? row('Horario extemporáneo', esc(p.ext.ini + '–' + p.ext.fin) + (p.ext.fin < p.ext.ini ? ' (termina al día siguiente)' : '')) + (p.ext.noct ? row('Horas nocturnas', hm(p.ext.noct) + ' h entre las 20:00 y las 06:00: se pagan como horas nocturnas') : '') : '') + row('Horario programado', sch ? esc(schedRange(sch)) + (sch.ci != null ? ' · comida ' + clk(sch.ci) + '–' + clk(sch.cf) : '') : '') +
+    var rows = (p.ext ? row('Jornada extemporánea ' + (p.ext.modo === 'home' ? 'home office' : 'presencial'), esc(p.ext.ini + '–' + p.ext.fin) + (p.ext.fin < p.ext.ini ? ' (termina al día siguiente)' : '')) + (p.ext.noct ? row('Horas nocturnas', hm(p.ext.noct) + ' h entre las 20:00 y las 06:00: se pagan como horas nocturnas') : '') : '') + row('Horario programado', sch ? esc(schedRange(sch)) + (sch.ci != null ? ' · comida ' + clk(sch.ci) + '–' + clk(sch.cf) : '') : '') +
       (mix ? row('Entrada Site', rg(p.pres)) + row('Entrada Home', rg(p.rem)) : '') +
       (mix ? '' : row(p.gop ? 'Entrada Home' : 'Entrada', esc(ent))) +
       row('Comida', p.sc != null && p.rc != null ? clk(p.sc) + '–' + clk(p.rc) + ' (' + (p.rc - p.sc) + ' min)' : '') + (mix ? '' : row(p.gop ? 'Salida Home' : 'Salida', esc(sal))) + sdFichaRow(rec.name, d) +
@@ -15649,7 +15659,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var p = document.createElement('div'); p.className = 'att-ed liquid-glass liquid-glass-concepts'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Cambiar incidencia'); p._src = el;
     p.innerHTML = '<div class="att-ed-h"><b>' + esc(name) + '</b><span>' + esc(dayFull(d)) + '</span>' + sdIco(cur) + '</div>' +
       '<div class="att-ed-now">Ahora: ' + esc(ahora) + '</div>' +
-      '<select class="att-ed-sel" aria-label="Tipo de incidencia"><option value=""' + (sel ? '' : ' selected') + ' disabled>Elige una incidencia…</option>' + INC_CODES.filter(function (c) { return ((c[0] !== 'G' && c[0] !== 'GP') || weekend) && ((c[0] !== 'AM' && c[0] !== 'RM') || d <= todayIso()) && (!/^HOQ?$/.test(c[0]) || (camp === 'lider' && d >= todayIso())) && (!/^HEQ?$/.test(c[0]) || d >= todayIso()); }).sort(function (a, b) { return a[1].localeCompare(b[1], 'es', { sensitivity: 'base' }); }).map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === sel ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select><div class="att-ed-hint" hidden></div>' +
+      '<select class="att-ed-sel" aria-label="Tipo de incidencia"><option value=""' + (sel ? '' : ' selected') + ' disabled>Elige una incidencia…</option>' + INC_CODES.filter(function (c) { return ((c[0] !== 'G' && c[0] !== 'GP') || weekend) && ((c[0] !== 'AM' && c[0] !== 'RM') || d <= todayIso()) && (!/^HOQ?$/.test(c[0]) || (camp === 'lider' && d >= todayIso())) && (!/^HE[HQ]?$/.test(c[0]) || d >= todayIso()); }).sort(function (a, b) { return a[1].localeCompare(b[1], 'es', { sensitivity: 'base' }); }).map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === sel ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select><div class="att-ed-hint" hidden></div>' +
       '<div class="att-ed-row att-ed-hot" hidden><label>Home <select class="att-ed-hotipo"><option value="dia">Todo el día</option><option value="horas">Por horas</option></select></label></div>' +
       '<div class="att-ed-row att-ed-gh"' + (sel === 'G' || sel === 'GP' ? '' : ' hidden') + '><label>Entrada <input type="time" class="att-ed-he" value="' + gE + '"></label><label>Salida <input type="time" class="att-ed-hs" value="' + gS + '"></label></div>' +
       '<input type="text" class="att-ed-mot" maxlength="200" placeholder="Motivo (opcional): IMSS, accidente en el camino…" aria-label="Motivo" value="' + esc(note0) + '">' +
@@ -15684,17 +15694,17 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       var all = p.querySelector('.att-ed-all').checked && sel !== 'VU' && sel !== 'BAJA', to = p.querySelector('.att-ed-to').value || d, err = p.querySelector('.att-ed-err'), ex = {};
       if (to < d) { err.textContent = 'La fecha final no puede ser anterior al día.'; return; }
       if (act === 'save' && /^(HO|HE)Q?$/.test(sel)) {      // home de supervisores (modo operativo): se programa o se quita desde aquí mismo
-        var nm = all ? (st.data ? st.data.agents.map(function (a) { return a.name; }) : [name]) : [name], hh2 = p.querySelector('.att-ed-hotipo'), esHE = sel === 'HE' || sel === 'HEQ', horas = sel === 'HE' || (sel === 'HO' && hh2 && hh2.value === 'horas');
-        if (horas && (!p.querySelector('.att-ed-he').value || !p.querySelector('.att-ed-hs').value || (sel === 'HE' ? p.querySelector('.att-ed-hs').value === p.querySelector('.att-ed-he').value : p.querySelector('.att-ed-hs').value <= p.querySelector('.att-ed-he').value))) { err.textContent = sel === 'HE' ? 'Indica la hora de inicio y la de fin (distintas; si termina de madrugada, se toma como el día siguiente).' : 'Indica la hora de inicio y la de fin (el fin después del inicio).'; return; }
+        var nm = all ? (st.data ? st.data.agents.map(function (a) { return a.name; }) : [name]) : [name], hh2 = p.querySelector('.att-ed-hotipo'), esHE = sel === 'HE' || sel === 'HEH' || sel === 'HEQ', modoHE = sel === 'HEH' ? 'home' : 'presencial', horas = sel === 'HE' || sel === 'HEH' || (sel === 'HO' && hh2 && hh2.value === 'horas');
+        if (horas && (!p.querySelector('.att-ed-he').value || !p.querySelector('.att-ed-hs').value || (esHE ? p.querySelector('.att-ed-hs').value === p.querySelector('.att-ed-he').value : p.querySelector('.att-ed-hs').value <= p.querySelector('.att-ed-he').value))) { err.textContent = esHE ? 'Indica la hora de inicio y la de fin (distintas; si termina de madrugada, se toma como el día siguiente).' : 'Indica la hora de inicio y la de fin (el fin después del inicio).'; return; }
         Array.prototype.forEach.call(p.querySelectorAll('button'), function (x) { x.disabled = true; });
         if (esHE && camp !== 'lider') {      // agentes: horario extemporáneo (también el mismo día; quita la FI de ese día)
-          fetch('/api/asistencia/' + encodeURIComponent(camp) + '/extemporaneo', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ agentes: nm, desde: d, hasta: to, ini: p.querySelector('.att-ed-he').value, fin: p.querySelector('.att-ed-hs').value, quitar: sel === 'HEQ' }) })
+          fetch('/api/asistencia/' + encodeURIComponent(camp) + '/extemporaneo', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ agentes: nm, desde: d, hasta: to, ini: p.querySelector('.att-ed-he').value, fin: p.querySelector('.att-ed-hs').value, quitar: sel === 'HEQ', modo: modoHE }) })
             .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'No se pudo guardar.'); return j; }); })
             .then(function (j) { closeEd(); mailToast('<b>' + (sel === 'HEQ' ? 'Horario extemporáneo quitado' : 'Horario extemporáneo programado') + '</b><span>' + (j.fi_quitadas ? 'Se quitó la falta injustificada de ese día.' : 'Listo.') + '</span>', 4200); if (typeof refreshChecadas === 'function') refreshChecadas(camp); })
             .catch(function (er) { err.textContent = er.message; Array.prototype.forEach.call(p.querySelectorAll('button'), function (x) { x.disabled = false; }); });
           return;
         }
-        var hs0 = hoSt(camp); hs0.desde = d; hs0.hasta = to; hs0.tipo = esHE ? 'ext' : (horas ? 'horas' : 'dia'); hs0.ini = horas ? p.querySelector('.att-ed-he').value : ''; hs0.fin = horas ? p.querySelector('.att-ed-hs').value : '';
+        var hs0 = hoSt(camp); hs0.desde = d; hs0.hasta = to; hs0.tipo = esHE ? 'ext' : (horas ? 'horas' : 'dia'); hs0.modo = modoHE; hs0.ini = horas ? p.querySelector('.att-ed-he').value : ''; hs0.fin = horas ? p.querySelector('.att-ed-hs').value : '';
         hoLider(camp, hs0, nm, /Q$/.test(sel) ? 'quitar' : 'programar', function (ok, msg) { if (ok) { closeEd(); mailToast('<b>' + (esHE ? (sel === 'HEQ' ? 'Horario extemporáneo quitado' : 'Horario extemporáneo programado') : (sel === 'HOQ' ? 'Home quitado' : 'Home programado')) + '</b><span>' + esc(msg) + '</span>', 4200); } else { err.textContent = msg; Array.prototype.forEach.call(p.querySelectorAll('button'), function (x) { x.disabled = false; }); } });
         return;
       }
@@ -15727,8 +15737,8 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
         sel = ev.target.value; p.querySelector('[data-ed-do=save]').disabled = !sel; vacHint(p, sel, d);
         var esHO = sel === 'HO', hh = p.querySelector('.att-ed-hotipo');
         p.querySelector('.att-ed-hot').hidden = !esHO;
-        p.querySelector('.att-ed-gh').hidden = !(sel === 'G' || sel === 'GP' || sel === 'HE' || (esHO && hh && hh.value === 'horas'));
-        if (sel === 'HE') { var hi0 = p.querySelector('.att-ed-hint'); if (hi0) { hi0.hidden = false; hi0.textContent = 'Programa el horario fuera de su jornada habitual (en sitio o en home). Si termina de madrugada (ej. 22:00 a 06:00) se toma como el día siguiente. Las horas entre las 20:00 y las 06:00 se pagan como horas nocturnas y así se menciona en el detalle del día.'; } }
+        p.querySelector('.att-ed-gh').hidden = !(sel === 'G' || sel === 'GP' || sel === 'HE' || sel === 'HEH' || (esHO && hh && hh.value === 'horas'));
+        if (sel === 'HE' || sel === 'HEH') { var hi0 = p.querySelector('.att-ed-hint'); if (hi0) { hi0.hidden = false; hi0.textContent = (sel === 'HEH' ? 'Home office: la asistencia sale de su conexión en el dash (con foto y ubicación) dentro de este horario. ' : 'Presencial: la asistencia sale del checador si llega dentro de este horario (hasta el minuto 11). ') + 'Programa el horario fuera de su jornada habitual. Si termina de madrugada (ej. 22:00 a 06:00) se toma como el día siguiente. Las horas entre las 20:00 y las 06:00 se pagan como horas nocturnas y así se menciona en el detalle del día.'; } }
         if (/^(HO|HE)Q?$/.test(sel)) { var mo0 = p.querySelector('.att-ed-mot'); if (mo0) mo0.hidden = true; }
         placeNear(p, el);
       }
@@ -15956,7 +15966,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
         return Promise.all(correos.reduce(function (acc, c) { return acc.concat(ds.map(function (d) { return fetch('/api/operativo/programar?correo=' + encodeURIComponent(c) + '&fecha=' + d, { method: 'DELETE', credentials: 'same-origin' }); })); }, []))
           .then(function () { return { quitado: true }; });
       }
-      return fetch('/api/operativo/programar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ correos: correos, desde: f, hasta: g, tipo: tipo, ini: h.ini || '20:00', fin: h.fin || '22:00' }) })
+      return fetch('/api/operativo/programar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ correos: correos, desde: f, hasta: g, tipo: tipo, modo: h.modo || 'presencial', ini: h.ini || '20:00', fin: h.fin || '22:00' }) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : 'No se pudo guardar.'); return j; }); });
     }).then(function (j) { h.msg = j.quitado ? (h.tipo === 'ext' ? 'Listo: quitaste el horario extemporáneo.' : 'Listo: quitaste el home programado.') : (j.cambios ? (h.tipo === 'ext' ? 'Listo: horario extemporáneo programado.' : 'Listo: home programado. El supervisor lo verá al abrir el modo operativo.') : 'Ya estaba así: no hubo cambios.'); h.err = false; h.t = 0; })
       .catch(function (er) { h.msg = er.message; h.err = true; })

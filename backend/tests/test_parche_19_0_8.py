@@ -83,3 +83,30 @@ def test_horario_extemporaneo_de_madrugada_se_programa_y_cuenta_las_horas_noctur
     from app.operativo import store
     res = store.resultado({"tipo": "ext", "ini": "22:00", "fin": "06:00"}, [], "2026-12-09", "2026-12-08", "10:00")
     assert res["estado"] == "pendiente" and res["programado"] == 0                                   # no se mide como jornada normal (cruza la medianoche)
+
+
+def test_quien_acaba_de_checar_hoy_no_pide_foto_aunque_rh_no_haya_evaluado_el_dia():
+    """Daniel programa jornada extraordinaria presencial: su checada de hoy está en `hoy` (RH aún no evalúa el día) y cuenta como biométrico."""
+    from app.routers import checadas as ch
+    cache = {"days": {}, "hoy": {"fecha": "2026-12-09", "p": {"300012": [1311]}}}
+    assert ch._bio_del_dia(cache, "300012", "2026-12-09") == (1311, None)
+    assert ch._bio_del_dia(cache, "300012", "2026-12-08") is None and ch._bio_del_dia(cache, "300099", "2026-12-09") is None
+    cache["hoy"]["p"]["300012"] = [1311, 1320]
+    assert ch._bio_del_dia(cache, "300012", "2026-12-09") == (1311, 1320)
+
+
+def test_jornada_extemporanea_presencial_o_home_se_guarda_y_mide_contra_su_horario():
+    """El modo (presencial/home) se guarda; ese día el retardo/asistencia se mide contra el horario programado, no el de plantilla."""
+    from app.asistencia import registro
+    from app.operativo import store
+    from tests.test_parche_19_0_6 import SUP
+    d = cl("jeremy.resendiz@grupocsi.com", "Dirección")
+    assert d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-09", "tipo": "ext", "ini": "22:00", "fin": "06:00", "modo": "home"}).status_code == 200
+    assert store.prog_de(SUP, "2026-12-09")["modo"] == "home"
+    assert d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-09", "tipo": "ext", "ini": "22:00", "fin": "06:00", "modo": "raro"}).status_code == 422
+    assert d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-09", "tipo": "ext", "ini": "22:00", "fin": "06:00"}).status_code == 200      # sin modo: presencial
+    assert store.prog_de(SUP, "2026-12-09")["modo"] == "presencial"
+    sc = {"ent": 22 * 60, "cruza": True}
+    assert registro.tarde(21 * 60 + 51, sc) is False and registro.tarde(22 * 60 + 11, sc) is False and registro.tarde(22 * 60 + 12, sc) is True
+    assert registro.tarde(30, sc) is True                                                      # llegó a las 00:30: es tarde, no 21 h antes
+    assert registro.tarde(21 * 60 + 51, {"ent": 9 * 60}) is True                               # con el horario de plantilla (9:00) saldría tarde: por eso el extemporáneo manda

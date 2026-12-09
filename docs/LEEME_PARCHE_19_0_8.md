@@ -20,6 +20,13 @@ Al buscar una factura (ejecutivos de IR y Janet) quedaba «Trabajando» y **obli
 - Pendiente de revisar: cómo se registra la conexión de quien cruza la medianoche en el modo operativo.
 - Cambian `app/routers/operativo.py`, `app/routers/checadas.py`, `app/operativo/store.py`, `app/asistencia/extemporaneo.py`, `app/frontend/dashboard.html` y `app/frontend/operativo.html`.
 
+## Jornada extemporánea: presencial o home office
+- En Liderazgo y en las campañas, la incidencia ahora tiene **dos opciones**: «Jornada extemporánea presencial (checador)» y «Jornada extemporánea home office (dash)». Se les pone el horario (ej. 22:00 a 06:00).
+- **Presencial:** el checador marca asistencia si llega dentro del horario programado (hasta el minuto 11); después, retardo. **Home office:** la asistencia sale de su conexión en el dash (con foto y ubicación).
+- Ese día el horario que manda es el extemporáneo, no el de plantilla (antes salía «retardo de 771 min» por medirlo contra las 09:00 de RH). El retardo de la ficha también se recalcula contra el horario del dash.
+- Quien checa en el biométrico el mismo día ya no recibe la petición de foto: la checada de hoy (aún sin evaluar por RH) ahora cuenta.
+- Cambian además `app/routers/asistencia.py`, `app/asistencia/registro.py`, `app/operativo/store.py` y `tests/test_parche_19_0_6.py`, `test_parche_19_0_7.py`.
+
 ## Marcha atrás
 Reponer del 19.0.7: `app/routers/checadas.py`, `app/operativo/store.py`, `app/asistencia/extemporaneo.py`, `app/frontend/dashboard.html`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/operativo.py`, `app/operativo/facturas.py`, `app/frontend/operativo.html`, `app/frontend/auxiliares.html` y `tests/test_facturas_motor.py`, `tests/test_parche_19_0_6.py` y `tests/test_parche_19_0_7.py`; borrar `tests/test_parche_19_0_8.py`.
 
