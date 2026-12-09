@@ -75,6 +75,69 @@ def _efectivos(cache: Dict[str, Any], nums: Dict[str, str]) -> Dict[str, Dict[st
 
 
 def _con_guardias(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dict[str, Any]:
+    return _noches(camp, _con_guardias_base(camp, cache, nums), nums)
+
+
+def _noches(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dict[str, Any]:
+    """Turno de madrugada (ej. 22:00–06:00): las checadas de después de la medianoche son la SALIDA del turno del día anterior, no una entrada del día nuevo.
+    Sin esto, quien entró el 8 a las 22:00 «vuelve a checar» a las 00:00 del 9 y se le cuenta una asistencia que todavía no le toca (hoy entra a las 22:00).
+    La salida queda como minutos del día siguiente (> 1440). No toca el caché de disco: se arma al leer."""
+    try:
+        days, ext, hoy = cache.get("days") or {}, cache.get("ext") or {}, cache.get("hoy") or {}
+        cand = {n for n, dd in days.items() if n in nums and any(x.get("e") is not None and x["e"] < 600 for x in dd.values())}
+        cand |= {n for n, v in (hoy.get("p") or {}).items() if n in nums and v and min(v) < 600}
+        if not cand:
+            return cache
+        from app.asistencia import registro
+        cache = copy.deepcopy(cache)
+        days, hoy = cache.setdefault("days", {}), cache.get("hoy") or {}
+        previo = lambda f: (dt.date.fromisoformat(f) - dt.timedelta(days=1)).isoformat()      # noqa: E731
+        for n in cand:
+            hor = registro.horario(camp, n)
+
+            def fin_noche(f0: str) -> Optional[int]:                # hora de fin (min) del turno que EMPEZÓ ese día, si cruza la medianoche
+                ex = (ext.get(n) or {}).get(f0)
+                if ex:
+                    a, b = registro._hhmm_min(ex["ini"]), registro._hhmm_min(ex["fin"])
+                else:
+                    sc = registro._al_dia(hor, f0)
+                    a, b = (sc["ent"], sc["sal"]) if sc else (None, None)
+                return b if (a is not None and b is not None and b < a) else None
+
+            dd = days.setdefault(n, {})
+            for f1 in sorted(dd):
+                x, f0 = dd[f1], previo(f1)
+                d0, fin = dd.get(f0), fin_noche(f0)
+                if fin is None or not d0 or d0.get("e") is None or d0["e"] < 720 or x.get("e") is None or x["e"] >= fin + 180:
+                    continue
+                corte = fin + 180
+                s_ = x["s"] if (x.get("s") is not None and x["s"] < corte) else x["e"]
+                d0["s"], d0["j"] = max(s_, x["e"]) + 1440, max(s_, x["e"]) + 1440 - d0["e"]
+                d0["i"] = [t for t in (d0.get("i") or []) if t != "Checada incompleta"]
+                if x.get("s") is not None and x["s"] >= corte:       # lo que sigue es su propio turno de ese día: su entrada
+                    x["e"], x["s"] = x["s"], None
+                else:
+                    x.update(e=None, s=None, j=0, r=0, sa=0)
+                x["i"] = [t for t in (x.get("i") or []) if t not in ("Retardo", "Checada incompleta", "Jornada incompleta", "Salida anticipada")]
+                if x.get("e") is None and not x["i"] and not x.get("g"):
+                    del dd[f1]
+            p = (hoy.get("p") or {}).get(n)
+            f0 = previo(hoy["fecha"]) if hoy.get("fecha") else None
+            if p and f0 and fin_noche(f0) is not None and dd.get(f0) and dd[f0].get("e") is not None and dd[f0]["e"] >= 720:
+                corte = fin_noche(f0) + 180
+                tempranas = [m for m in p if m < corte]
+                if tempranas:
+                    dd[f0]["s"] = max(tempranas) + 1440
+                    dd[f0]["j"] = dd[f0]["s"] - dd[f0]["e"]
+                    dd[f0]["i"] = [t for t in (dd[f0].get("i") or []) if t != "Checada incompleta"]
+                    hoy["p"][n] = [m for m in p if m >= corte]
+        return cache
+    except Exception:                                           # noqa: BLE001  (si algo falla, el dash sigue con los datos tal cual)
+        log.exception("checadas %s: no se pudieron acomodar los turnos de madrugada", camp)
+        return cache
+
+
+def _con_guardias_base(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dict[str, Any]:
     """Copia del caché con los registros de guardia de fin de semana (base de datos del dash) puestos como días normales con g=1.
     No se guarda en el caché de disco: se arma al leer, así una corrección del supervisor se ve al instante."""
     try:

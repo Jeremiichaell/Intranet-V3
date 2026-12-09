@@ -110,3 +110,22 @@ def test_jornada_extemporanea_presencial_o_home_se_guarda_y_mide_contra_su_horar
     assert registro.tarde(21 * 60 + 51, sc) is False and registro.tarde(22 * 60 + 11, sc) is False and registro.tarde(22 * 60 + 12, sc) is True
     assert registro.tarde(30, sc) is True                                                      # llegó a las 00:30: es tarde, no 21 h antes
     assert registro.tarde(21 * 60 + 51, {"ent": 9 * 60}) is True                               # con el horario de plantilla (9:00) saldría tarde: por eso el extemporáneo manda
+
+
+def test_turno_de_madrugada_las_checadas_de_despues_de_medianoche_son_la_salida_del_dia_anterior(monkeypatch):
+    """Entra el 8 a las 21:51 y checa a las 00:00 del 9: no es una asistencia del 9 (hoy entra a las 22:00), es la salida del turno del 8."""
+    from app.asistencia import registro
+    from app.routers import checadas as ch
+    monkeypatch.setattr(registro, "horario", lambda camp, num: {"ent": 22 * 60, "sal": 6 * 60, "hist": []})
+    cache = {"days": {"900": {"2026-12-08": {"e": 21 * 60 + 51, "s": None, "j": 0, "r": 771, "sa": 0, "x": 0, "i": ["Retardo", "Checada incompleta"]},
+                              "2026-12-09": {"e": 0, "s": 6 * 60 + 2, "j": 0, "r": 0, "sa": 0, "x": 0, "i": []}}}}
+    r = ch._noches("conekta", cache, {"900": "Agente"})
+    assert "2026-12-09" not in r["days"]["900"]                                   # el 9 no cuenta hasta que entre a las 22:00
+    d8 = r["days"]["900"]["2026-12-08"]
+    assert d8["s"] == 6 * 60 + 2 + 1440 and d8["j"] == 6 * 60 + 2 + 1440 - (21 * 60 + 51) and "Checada incompleta" not in d8["i"]
+    assert cache["days"]["900"]["2026-12-09"]["e"] == 0                           # el caché original no se toca
+    cache2 = {"days": {"900": {"2026-12-08": {"e": 21 * 60 + 51, "s": None, "j": 0, "r": 0, "sa": 0, "x": 0, "i": []}}}, "hoy": {"fecha": "2026-12-09", "p": {"900": [0, 360]}}}
+    r2 = ch._noches("conekta", cache2, {"900": "Agente"})
+    assert r2["hoy"]["p"]["900"] == [] and r2["days"]["900"]["2026-12-08"]["s"] == 360 + 1440
+    monkeypatch.setattr(registro, "horario", lambda camp, num: {"ent": 9 * 60, "sal": 18 * 60, "hist": []})
+    assert ch._noches("conekta", cache, {"900": "Agente"}) == cache               # horario normal: no se mueve nada

@@ -14670,7 +14670,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
   var TOL = 15;            // tolerancia en minutos para marcar una EXTRA (decisión de Jeremy, 24-oct-2026; igual que ASISTENCIA_EXTRA_TOL_MIN del servidor)
   var TOL_CORTA = 0;       // la jornada incompleta sigue estricta (los 15 min son solo para extras)
   function hm(m) { m = Math.round(Math.abs(m)); return Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2); }
-  function clk(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
+  function clk(m) { m = ((m % 1440) + 1440) % 1440; return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }      /* una salida de madrugada llega como minutos del día siguiente (> 1440): 06:00 se guarda como 1800 */
   /* Horario programado por agente: viene de la hoja Agentes de la bitácora (columnas Hora de Entrada / Hora de Salida /
      Inicio y Fin de Comida) -> backend -> window.__periodData.agentes_horarios. Sin esos datos simplemente no se muestra. */
   function hmMin(t) { var m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; }
