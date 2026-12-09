@@ -129,3 +129,27 @@ def test_turno_de_madrugada_las_checadas_de_despues_de_medianoche_son_la_salida_
     assert r2["hoy"]["p"]["900"] == [] and r2["days"]["900"]["2026-12-08"]["s"] == 360 + 1440
     monkeypatch.setattr(registro, "horario", lambda camp, num: {"ent": 9 * 60, "sal": 18 * 60, "hist": []})
     assert ch._noches("conekta", cache, {"900": "Agente"}) == cache               # horario normal: no se mueve nada
+
+
+def test_folios_de_intercos_solo_llevan_las_tipificaciones_de_jan(base, tmp_path, monkeypatch):
+    """Intercos: Factura enviada y No envía mesa de control cierran; Pendiente emisión de re-fac/cancelación (Diana/OM) sigue abierta; cualquier otra se rechaza. Las demás facturas no cambian."""
+    motor, t = _prepara(tmp_path, monkeypatch)
+    d = motor._cargar("getnetonboarding")
+    d["facturas"]["F-100"]["proc"] = "Intercos"
+    motor._guardar("getnetonboarding", d)
+    e = motor.estado("getnetonboarding", "F-100", t["v"])
+    assert [o["nombre"] for o in e["opciones"]] == ["Factura enviada", "No envía mesa de control", "Pendiente emisión de re-fac y/o cancelación (Diana/OM)"]
+    assert [o["cierra"] for o in e["opciones"]] == [True, True, False]
+    assert motor.estado("getnetonboarding", "F-200", t["v"])["opciones"] is None                    # Facturas: catálogo completo
+    try:
+        motor.registrar("getnetonboarding", "F-100", "Legal", "1", "Mario", t["v"], "no aplica para intercos")
+        assert False, "debió rechazar"
+    except ValueError as ex:
+        assert "Intercos" in str(ex)
+    r = motor.registrar("getnetonboarding", "F-100", "Pendiente emisión de re-fac y/o cancelación (Diana/OM)", "1", "Mario", t["v"], "Se canceló la factura")
+    assert r["cerrada"] is False
+    r = motor.registrar("getnetonboarding", "F-100", "No envía mesa de control", "1", "Mario", t["v"], "Tiene folio Iscala, no se envía")
+    assert r["cerrada"] is True and r["movs"][-1]["cierra"] is True
+    r = motor.registrar("getnetonboarding", "F-200", "Legal", "1", "Mario", t["v"], "va a legal, sin cambios")
+    assert r["cerrada"] is False
+    assert motor.registrar("getnetonboarding", "F-100", "Factura enviada", "1", "Mario", t["v"], "ya se envió")["cerrada"] is True

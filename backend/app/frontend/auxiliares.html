@@ -1512,7 +1512,7 @@
     var l = m.querySelector('.fx-l'), q = m.querySelector('.fx-q');
     function lista() {
       var t = sa(q.value.trim()), h = '', gr = '', n = 0;
-      CAT.forEach(function (c, i) {
+      ((FAC && FAC.opciones) || CAT).forEach(function (c, i) {      /* Intercos: solo las tipificaciones de Jan */
         if (t && sa(c.nombre).indexOf(t) < 0) return;
         var g = c.cierra ? 'c' : 'p'; if (g !== gr) { gr = g; h += '<div class="fx-g ' + (g === 'c' ? 'ok' : 'pe') + '">' + (g === 'c' ? 'Cierran la factura' : 'Siguen pendientes') + '</div>'; }
         h += '<div class="fx-o' + (c.nombre === $('fx-est').value ? ' on' : '') + '" data-v="' + esc(c.nombre) + '" role="option">' + esc(c.nombre) + '</div>'; n++;
@@ -1529,7 +1529,7 @@
     l.addEventListener('click', function (e) { var o = e.target.closest('.fx-o'); if (!o) return; $('fx-est').value = o.getAttribute('data-v'); cierraMenu(); chip(); });
     setTimeout(function () { q.focus(); }, 30);
   }
-  function chip() { estLabel(); var n = $('fx-est').value; if (!n) { $('fx-chip').innerHTML = ''; return; } var c = CAT.filter(function (x) { return x.nombre === n; })[0] || {}; $('fx-chip').innerHTML = c.cierra ? '<span class="fx-chip ok">Cierra la factura · se detiene el reloj</span>' : '<span class="fx-chip pe">Sigue pendiente</span> <span class="fine">Espera a: ' + esc(c.dueno || '') + '</span>'; }
+  function chip() { estLabel(); var n = $('fx-est').value; if (!n) { $('fx-chip').innerHTML = ''; return; } var c = ((FAC && FAC.opciones) || CAT).filter(function (x) { return x.nombre === n; })[0] || {}; $('fx-chip').innerHTML = c.cierra ? '<span class="fx-chip ok">Cierra la factura · se detiene el reloj</span>' : '<span class="fx-chip pe">Sigue pendiente</span> <span class="fine">Espera a: ' + esc(c.dueno || '') + '</span>'; }
   function pinta() {
     if (!FAC) return; var f = FAC, el = (Date.now() - T0) / 1000;
     $('fx-res').hidden = false; $('fx-nf').hidden = true;
@@ -1538,7 +1538,7 @@
     $('fx-tl').innerHTML = f.movs.map(function (m, i) { var ult = i === f.movs.length - 1, vivo = m.corre; return '<div class="fx-m' + (m.cierra ? ' cierra' : '') + (vivo ? ' corre' : '') + '"><i></i><div><b>' + esc(m.est) + '</b><small>' + esc(m.nombre || '') + ' · ' + fecha(m.cuando) + (m.reabre ? ' · se reabrió' : '') + (m.medio ? ' · ' + esc(m.medio) : '') + '</small>' + (m.com ? '<small>' + esc(m.com) + '</small>' : '') + '</div><div class="t">' + (vivo ? 'lleva ' + dur(m.dur_s + el) : esc(m.dur)) + '</div></div>'; }).join('');
     if ((f.consultas || []).length) $('fx-tot').textContent += ' · ' + f.consultas.length + ' consulta' + (f.consultas.length > 1 ? 's' : '') + ' sin tipificar (última de ' + (f.consultas[f.consultas.length - 1].nombre || '—') + ')';
     var tl = $('fx-tl'); tl.scrollTop = tl.scrollHeight;
-    if (f.actual && f.actual !== 'Sin acción') $('fx-est').value = f.actual; else if (!FAC._tocada) { $('fx-est').value = ''; } chip();
+    if (f.actual && f.actual !== 'Sin acción' && (!f.opciones || f.opciones.some(function (o) { return o.nombre === f.actual; }))) $('fx-est').value = f.actual; else if (!FAC._tocada) { $('fx-est').value = ''; } chip();
   }
   function lista() {}
   function refresca() { return api('/api/mis-facturas/estado').then(function (r) { lista(r.pendientes || []); $('fx-sub').textContent = r.campana + (r.zonas && r.zonas.length ? ' · zona ' + r.zonas.join(', ') : ''); }); }

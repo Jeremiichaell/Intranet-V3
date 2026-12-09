@@ -99,8 +99,24 @@ def comentario_valido(t: str) -> bool:
     return len(letras) >= 3
 
 
-def cierra(est: str) -> bool:
+# Intercos (reglas de Jan, 19.0.8): al ejecutivo solo le salen estas tipificaciones (además de «Sin acción», con la que nace la factura).
+# «Factura enviada» = ya se envió, proceso cerrado. «No envía mesa de control» = tienen una escala (Iscala) que no se envía: se cierra con esa categoría.
+# «Pendiente emisión de re-fac y/o cancelación (Diana/OM)» = se canceló la factura: sigue abierta. «Sin acción» = aún no se envía.
+INTERCOS_CIERRAN = ("Factura enviada", "No envía mesa de control")
+INTERCOS_OPCIONES = ("Factura enviada", "No envía mesa de control", "Pendiente emisión de re-fac y/o cancelación (Diana/OM)")
+
+
+def cierra(est: str, proc: str = "") -> bool:
+    if proc == "Intercos" and est in INTERCOS_OPCIONES + (INICIAL,):
+        return est in INTERCOS_CIERRAN
     return bool(_POR_NOMBRE.get(est, (False, ""))[0])
+
+
+def opciones_de(proc: str = "") -> Optional[List[Dict[str, Any]]]:
+    """Las tipificaciones que se ofrecen para una factura de ese proceso (None = el catálogo completo). Primero las que cierran."""
+    if proc != "Intercos":
+        return None
+    return [{"nombre": n, "cierra": cierra(n, proc), "dueno": dueno(n)} for n in sorted(INTERCOS_OPCIONES, key=lambda n: (not cierra(n, proc), _sin_acentos(n)))]
 
 
 def dueno(est: str) -> str:
@@ -455,7 +471,7 @@ def plantilla_proceso(proceso: str, equipo: Optional[List[str]] = None) -> Tuple
         lista = [(n, "Sí") for n in ESTATUS_COMPLEMENTOS]
         colst = "Status "
     else:
-        lista = [(n, "Sí" if c else "No") for n, c, _d in CATALOGO if n != INICIAL]
+        lista = [(n, "Sí" if cierra(n, "Intercos") else "No") for n in sorted(INTERCOS_OPCIONES, key=lambda n: (not cierra(n, "Intercos"), _sin_acentos(n)))]      # Intercos: solo las tipificaciones de Jan
         colst = "Status Resguardo / Contabilidad"
     for n, r in lista:
         cat.append([n, r])
@@ -592,7 +608,7 @@ def cargar_lote(slug: str, filas: List[Dict[str, str]], archivo: str, autor: str
                         d["facturas"][doc]["ag"] = emp
                     d["movs"].append({"doc": doc, "est": est_f, "cuando": iso, "ag": emp, "nombre": nom, "auto": not emp, "lote": lid, "fuente": "tracker",
                                       "com": (f.get("nota") or "Estatus actualizado desde el tracker de Mesa de control.")[:1000], "medio": "",
-                                      "inicio": ant["cuando"], "previo": ant["est"], "reabre": bool(cierra(ant["est"]) and not cierra(est_f))})
+                                      "inicio": ant["cuando"], "previo": ant["est"], "reabre": bool(cierra(ant["est"], proceso) and not cierra(est_f, proceso))})
                     actualizadas += 1
                 else:
                     repetidas += 1
@@ -631,7 +647,7 @@ def _movs_de(d: Dict[str, Any], doc: str) -> List[Dict[str, Any]]:
     return sorted([m for m in d["movs"] if m["doc"] == doc], key=lambda m: m["cuando"])
 
 
-def _historial(movs: List[Dict[str, Any]], ahora: dt.datetime) -> Dict[str, Any]:
+def _historial(movs: List[Dict[str, Any]], ahora: dt.datetime, proc: str = "") -> Dict[str, Any]:
     """Cada movimiento dura hasta el siguiente; el último sigue corriendo mientras la factura esté pendiente. Tiempo corrido (fines de semana incluidos)."""
     out = []
     for i, m in enumerate(movs):
@@ -639,14 +655,14 @@ def _historial(movs: List[Dict[str, Any]], ahora: dt.datetime) -> Dict[str, Any]
         if i + 1 < len(movs):
             seg: Optional[float] = (_t(movs[i + 1]["cuando"]) - ini).total_seconds()
             corre = False
-        elif cierra(m["est"]):
+        elif cierra(m["est"], proc):
             seg, corre = None, False
         else:
             seg, corre = (ahora - ini).total_seconds(), True
-        out.append(dict(m, dur_s=seg, dur=texto_duracion(seg), corre=corre, cierra=cierra(m["est"]), dueno=dueno(m["est"])))
+        out.append(dict(m, dur_s=seg, dur=texto_duracion(seg), corre=corre, cierra=cierra(m["est"], proc), dueno=dueno(m["est"])))
     total = None
     if movs:
-        fin = _t(movs[-1]["cuando"]) if cierra(movs[-1]["est"]) else ahora
+        fin = _t(movs[-1]["cuando"]) if cierra(movs[-1]["est"], proc) else ahora
         total = (fin - _t(movs[0]["cuando"])).total_seconds()
     ult = out[-1] if out else None
     return {"movs": out, "actual": ult["est"] if ult else None, "cerrada": bool(ult and ult["cierra"]), "desde": ult["cuando"] if ult else None,
@@ -668,7 +684,7 @@ def estado(slug: str, doc: str, ahora: dt.datetime) -> Optional[Dict[str, Any]]:
         f = c[0] if len(c) == 1 else None
     if not f:
         return None
-    return dict(f, **_historial(_movs_de(d, f["doc"]), ahora), consultas=[c for c in d.get("consultas", []) if c["doc"] == f["doc"]][-10:])
+    return dict(f, opciones=opciones_de(f.get("proc") or ""), **_historial(_movs_de(d, f["doc"]), ahora, f.get("proc") or ""), consultas=[c for c in d.get("consultas", []) if c["doc"] == f["doc"]][-10:])
 
 
 def crear_nueva(slug: str, doc: str, ag: str, nombre: str, zona: str, ahora: dt.datetime) -> Dict[str, Any]:
@@ -706,10 +722,12 @@ def registrar(slug: str, doc: str, est: str, ag: str, nombre: str, ahora: dt.dat
         iso = ahora.isoformat(timespec="seconds")
         if not f:
             raise ValueError("Esa factura no está cargada. Márcala como nueva primero.")
+        if f.get("proc") == "Intercos" and est not in INTERCOS_OPCIONES:
+            raise ValueError("Las facturas de Intercos solo llevan: " + ", ".join(INTERCOS_OPCIONES) + ".")
         previos = _movs_de(d, doc)
         ant = previos[-1] if previos else None
         d["movs"].append({"doc": doc, "est": est, "cuando": iso, "ag": str(ag), "nombre": nombre, "auto": False, "com": comentarios.strip()[:1000], "medio": medio if medio in MEDIOS else "",
-                          "inicio": ant["cuando"] if ant else iso, "previo": ant["est"] if ant else "", "reabre": bool(ant and cierra(ant["est"]) and not cierra(est))})
+                          "inicio": ant["cuando"] if ant else iso, "previo": ant["est"] if ant else "", "reabre": bool(ant and cierra(ant["est"], f.get("proc") or "") and not cierra(est, f.get("proc") or ""))})
         if ag:
             f["ag"] = str(ag)
         _guardar(slug, d)
@@ -800,7 +818,7 @@ def sincronizar_produccion(slug: str) -> int:
         if not movs:
             continue
         ult = movs[-1]
-        cerrada = cierra(ult["est"])
+        cerrada = cierra(ult["est"], f.get("proc") or "")
         est = "Resuelto" if cerrada else ("Pendiente" if dueno(ult["est"]) == "Mesa de control" else "Escalado")
         fl = f.get("fecha_lote") or f["carga"][:10]
         ll = f["carga"] if fl == f["carga"][:10] else f"{fl}T23:59:00"                               # un lote de otro día pertenece al mes de esa fecha
@@ -831,7 +849,7 @@ def pendientes(slug: str, ahora: dt.datetime, zonas: Optional[List[str]] = None,
         if not movs:
             continue
         ult = movs[-1]
-        if cierra(ult["est"]):
+        if cierra(ult["est"], f.get("proc") or ""):
             continue
         seg = (ahora - _t(ult["cuando"])).total_seconds()
         orig = (ahora - _t(movs[0]["cuando"])).total_seconds()
@@ -914,7 +932,7 @@ def bitacora_xlsx(slug: str, nombre_camp: str, ahora: dt.datetime, zonas: Option
     for m in d["movs"]:
         por_doc[m["doc"]].append(m)
     for doc in docs:
-        h = _historial(sorted(por_doc[doc], key=lambda m: m["cuando"]), ahora)
+        h = _historial(sorted(por_doc[doc], key=lambda m: m["cuando"]), ahora, d["facturas"][doc].get("proc") or "")
         hist[doc] = h
         for m in h["movs"]:
             if not m.get("auto"):

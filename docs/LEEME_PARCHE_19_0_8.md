@@ -32,6 +32,11 @@ Al buscar una factura (ejecutivos de IR y Janet) quedaba «Trabajando» y **obli
 - Quien checa en el biométrico el mismo día ya no recibe la petición de foto: la checada de hoy (aún sin evaluar por RH) ahora cuenta.
 - Cambian además `app/routers/asistencia.py`, `app/asistencia/registro.py`, `app/operativo/store.py` y `tests/test_parche_19_0_6.py`, `test_parche_19_0_7.py`.
 
+## Intercos: tipificaciones y reglas de Jan
+- Cada folio que viene de la **carga de Intercos** solo ofrece (al ejecutivo y a Janet) estas tipificaciones, en el panel de facturas y en la plantilla de carga: **Factura enviada** (ya se envió: proceso cerrado), **No envía mesa de control** (tienen una escala de Iscala que no se envía: se cierra el proceso con esa categoría) y **Pendiente emisión de re-fac y/o cancelación (Diana/OM)** (se canceló la factura: sigue abierta). «Sin acción» es el estado de arranque (aún no se envía).
+- Cierran: Factura enviada y No envía mesa de control. El servidor rechaza cualquier otra tipificación sobre un folio de Intercos. Las facturas de las zonas (DF, MY, MI) y Complementos no cambian.
+- Cambian `app/facturas/motor.py`, `app/frontend/auxiliares.html`, `app/frontend/operativo.html`.
+
 ## Marcha atrás
 Reponer del 19.0.7: `app/routers/checadas.py`, `app/operativo/store.py`, `app/asistencia/extemporaneo.py`, `app/frontend/dashboard.html`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/operativo.py`, `app/operativo/facturas.py`, `app/frontend/operativo.html`, `app/frontend/auxiliares.html` y `tests/test_facturas_motor.py`, `tests/test_parche_19_0_6.py` y `tests/test_parche_19_0_7.py`; borrar `tests/test_parche_19_0_8.py`.
 
