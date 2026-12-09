@@ -15382,7 +15382,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     return '<div class="att-sd-f" style="margin:0;padding:0;border:0"><div class="att-ed-row"><label>Salió a las <input type="time" class="att-sd-h" value="' + esc(hs) + '"></label></div>' +
       '<input type="text" class="att-sd-m" maxlength="200" placeholder="Motivo de la salida (obligatorio)" aria-label="Motivo de la salida anticipada"><div class="att-sd-b"><button type="button" class="att-btn primary sm" data-sd="save">Guardar nota</button><button type="button" class="att-btn sm" data-sd="sacancel">Cancelar</button></div><div class="att-sd-e" role="alert"></div></div>';
   }
-  var INC_CODES = [['AM', 'Asistencia (puesta a mano)'], ['BAJA', 'Baja (ya no está en el proyecto)'], ['D', 'Descanso'], ['FI', 'Falta injustificada'], ['FJ', 'Falta justificada'], ['G', 'Guardia home office'], ['GP', 'Guardia presencial (checador)'], ['HO', 'Home office (programar)'], ['INCG', 'Incapacidad'], ['HEH', 'Jornada extemporánea home office (dash)'], ['HE', 'Jornada extemporánea presencial (checador)'], ['HOQ', 'Quitar home programado'], ['HEQ', 'Quitar horario extemporáneo'], ['RM', 'Retardo (puesto a mano)'], ['VU', 'Vacación urgente (permiso especial)'], ['V', 'Vacaciones']];      // HO y HOQ solo en Liderazgo y administración (modo operativo)
+  var INC_CODES = [['AM', 'Asistencia (puesta a mano)'], ['BAJA', 'Baja (ya no está en el proyecto)'], ['D', 'Descanso'], ['FI', 'Falta injustificada'], ['FJ', 'Falta justificada'], ['G', 'Guardia home office'], ['GP', 'Guardia presencial (checador)'], ['HO', 'Home office (programar)'], ['INCG', 'Incapacidad'], ['HEH', 'Jornada extemporánea home office (dash)'], ['HE', 'Jornada extemporánea presencial (checador)'], ['RM', 'Retardo (puesto a mano)'], ['VU', 'Vacación urgente (permiso especial)'], ['V', 'Vacaciones']];      // HO y HOQ solo en Liderazgo y administración (modo operativo)
   /* Cada supervisor modifica solo la campaña que supervisa (29-oct-2026): el servidor avisa con puede_editar=false cuando la sesión no es de esa campaña ni de Dirección
      (ver asistencia/permisos.py) y entonces no se ofrecen menú, histórico, autorizar ni corregir. El servidor lo exige igual: esto solo evita botones que darían 403. */
   function soloVac(camp) { return camp === 'lider' && (window.__currentSession || {}).perfil === 'Supervisor'; }      // 19.0.3: el supervisor, en Liderazgo y administración, solo pide SUS vacaciones
@@ -15657,6 +15657,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var ag = st.data && st.data.agents.filter(function (a) { return normName(a.name) === normName(name); })[0], note0 = (ag && ag.notes && ag.notes[d]) || '', gh0 = ag && ag.gh && ag.gh[d], sc = ag ? schedFor(ag.num, ag.name) : null;
     var gE = gh0 ? clk(gh0[0]) : (sc ? clk(sc.ent) : '09:00'), gS = gh0 ? clk(gh0[1]) : (sc ? clk(sc.sal) : '18:00'), weekend = dowIdx(d) >= 5;
     var ahora = cur === 'AM' ? 'Asistencia puesta a mano' : cur === 'RM' ? 'Retardo puesto a mano' : (cur ? ST[cur] + (own ? ' · capturada' : ' · calculada con las checadas') : 'Sin registro');
+    var numAg = ag && ag.num, qHome = camp === 'lider' && d >= todayIso() && hoDe(camp, { name: name, num: numAg }, d), qExt = d >= todayIso() && extProg(camp, st, name, numAg, d);
     var p = document.createElement('div'); p.className = 'att-ed liquid-glass liquid-glass-concepts'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Cambiar incidencia'); p._src = el;
     p.innerHTML = '<div class="att-ed-h"><b>' + esc(name) + '</b><span>' + esc(dayFull(d)) + '</span>' + sdIco(cur) + '</div>' +
       '<div class="att-ed-now">Ahora: ' + esc(ahora) + '</div>' +
@@ -15666,7 +15667,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       '<input type="text" class="att-ed-mot" maxlength="200" placeholder="Motivo (opcional): IMSS, accidente en el camino…" aria-label="Motivo" value="' + esc(note0) + '">' +
       '<div class="att-ed-row"><label>Hasta <input type="date" class="att-ed-to" value="' + d + '" min="' + d + '" max="' + addDays(d, 61) + '"></label>' +
       '<label><input type="checkbox" class="att-ed-all"> Todo el equipo</label></div>' +
-      sdBox(camp, name, d, cur, sc, el) + '<div class="att-ed-act">' + (own && cur ? '<button type="button" class="att-btn sm" data-ed-do="del" title="Quita lo capturado y el día vuelve a lo que digan las checadas">Quitar</button>' : '') + '<span class="sp"></span><button type="button" class="att-btn sm" data-ed-do="cancel">Cancelar</button><button type="button" class="att-btn primary sm" data-ed-do="save"' + (sel ? '' : ' disabled') + '>Guardar</button></div>' +
+      sdBox(camp, name, d, cur, sc, el) + '<div class="att-ed-act">' + (own && cur ? '<button type="button" class="att-btn sm" data-ed-do="del" title="Quita lo capturado y el día vuelve a lo que digan las checadas">Quitar</button>' : '') + (qHome ? '<button type="button" class="att-btn sm" data-ed-do="qprog" data-kind="HOQ">Quitar home programado</button>' : '') + (qExt ? '<button type="button" class="att-btn sm" data-ed-do="qprog" data-kind="HEQ">Quitar jornada extemporánea</button>' : '') + '<span class="sp"></span><button type="button" class="att-btn sm" data-ed-do="cancel">Cancelar</button><button type="button" class="att-btn primary sm" data-ed-do="save"' + (sel ? '' : ' disabled') + '>Guardar</button></div>' +
       '<div class="att-ed-err" role="alert"></div>' + '<div class="att-ed-note">Cada registro o cambio se avisa por correo a Ramsés y a Jeremy' + (SRV.on && camp === SRV.camp && !(st.base && st.base.example) ? '.' : ' (en el demo no se envía).') + '</div>';
     p.addEventListener('click', function (ev) {
       var t = ev.target.closest('[data-sd]'); if (!t) return;
@@ -15694,7 +15695,8 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       if (act === 'cancel') { closeEd(); return; }
       var all = p.querySelector('.att-ed-all').checked && sel !== 'VU' && sel !== 'BAJA', to = p.querySelector('.att-ed-to').value || d, err = p.querySelector('.att-ed-err'), ex = {};
       if (to < d) { err.textContent = 'La fecha final no puede ser anterior al día.'; return; }
-      if (act === 'save' && /^(HO|HE)Q?$/.test(sel)) {      // home de supervisores (modo operativo): se programa o se quita desde aquí mismo
+      if (act === 'qprog') { sel = b.getAttribute('data-kind'); act = 'save'; }      // «Quitar home programado» / «Quitar jornada extemporánea»: botones que solo salen si ese día ya tiene la programación
+      if (act === 'save' && /^(HO|HOQ|HE|HEH|HEQ)$/.test(sel)) {      // home de supervisores (modo operativo): se programa o se quita desde aquí mismo
         var nm = all ? (st.data ? st.data.agents.map(function (a) { return a.name; }) : [name]) : [name], hh2 = p.querySelector('.att-ed-hotipo'), esHE = sel === 'HE' || sel === 'HEH' || sel === 'HEQ', modoHE = sel === 'HEH' ? 'home' : 'presencial', horas = sel === 'HE' || sel === 'HEH' || (sel === 'HO' && hh2 && hh2.value === 'horas');
         if (horas && (!p.querySelector('.att-ed-he').value || !p.querySelector('.att-ed-hs').value || (esHE ? p.querySelector('.att-ed-hs').value === p.querySelector('.att-ed-he').value : p.querySelector('.att-ed-hs').value <= p.querySelector('.att-ed-he').value))) { err.textContent = esHE ? 'Indica la hora de inicio y la de fin (distintas; si termina de madrugada, se toma como el día siguiente).' : 'Indica la hora de inicio y la de fin (el fin después del inicio).'; return; }
         Array.prototype.forEach.call(p.querySelectorAll('button'), function (x) { x.disabled = true; });
@@ -15929,6 +15931,13 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var dd = hoSt(camp).dias[d]; if (!dd) return false;
     var k = normName(ag.name);
     for (var i = 0; i < dd.length; i++) { if (dd[i].tipo !== 'ext' && ((ag.num && String(dd[i].num) === String(ag.num)) || normName(dd[i].nombre) === k)) return true; }
+    return false;
+  }
+  function extProg(camp, st, name, num, d) {      /* ¿ese día ya tiene jornada extemporánea programada? (Liderazgo: la lista de programados; campañas: el horario que trae el servidor) */
+    var k = normName(name), i;
+    if (camp === 'lider') { var dd = hoSt(camp).dias[d] || []; for (i = 0; i < dd.length; i++) { if (dd[i].tipo === 'ext' && ((num && String(dd[i].num) === String(num)) || normName(dd[i].nombre) === k)) return true; } return false; }
+    var recs = (st.punch && st.punch.recs) || {}, ks = Object.keys(recs);
+    for (i = 0; i < ks.length; i++) { var rc = recs[ks[i]]; if (rc.ext && rc.ext[d] && ((num && String(rc.num) === String(num)) || normName(rc.name) === k)) return true; }
     return false;
   }
   function hoManana() { var n = new Date(Date.now() + 86400000); return n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2); }
