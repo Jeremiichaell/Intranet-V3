@@ -222,8 +222,8 @@ def validar_personal(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[st
             rol = None
         if not v["emp"]:
             er.append("Falta el No. de empleado")
-        elif not re.match(r"^\d{3,7}$", v["emp"]):
-            er.append("No. de empleado: solo dígitos (de 3 a 7)")
+        elif not re.match(r"^\d{3,12}$", v["emp"]):
+            er.append("No. de empleado: solo dígitos (de 3 a 12)")
         elif ctx.lider and v["emp"] in ctx.lideres:
             er.append("Ese No. de empleado ya aparece en Liderazgo y administración: " + ctx.lideres[v["emp"]])
         elif v["emp"] in ctx.conekta and not (ctx.lider and not agentes_mod.es_elegible(ctx.conekta[v["emp"]])):         # en Liderazgo sí pueden estar el líder de proyecto y el supervisor de Conekta (no son agentes)

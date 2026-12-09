@@ -461,8 +461,8 @@ def validar_altas(filas: List[Dict[str, Any]], ctx: Contexto) -> List[Dict[str, 
         er, av = o["er"], o["av"]
         if not v["emp"]:
             er.append("Falta el No. de empleado")
-        elif not re.match(r"^\d{3,7}$", v["emp"]):
-            er.append("No. de empleado: solo dígitos (de 3 a 7)")
+        elif not re.match(r"^\d{3,12}$", v["emp"]):
+            er.append("No. de empleado: solo dígitos (de 3 a 12)")
         elif v["emp"] in ctx.agentes and v["emp"] not in ctx.reingresables:
             er.append("No. de empleado ya existe: " + ctx.agentes[v["emp"]]["n"])
         elif v["emp"] in seen:

@@ -17464,7 +17464,7 @@ function aplicar(){
   function validarAlta(v,ctx){
     var er=[],av=[],bad=function(k,t){er.push({k:k,t:t})}, emp=tc(v.emp), pat=tc(v.pat), mat=tc(v.mat), nom=tc(v.nom), empOk=false;
     if(!emp)bad('emp','Falta el No. de empleado');
-    else if(!/^\d{3,7}$/.test(emp))bad('emp','Solo dígitos (de 3 a 7)');
+    else if(!/^\d{3,12}$/.test(emp))bad('emp','Solo dígitos (de 3 a 12)');
     else if(AG[emp]&&!REING[emp])bad('emp','Ya existe: '+AG[emp].n);
     else if(ctx&&ctx.seen&&ctx.seen[emp])bad('emp','Repetido en el archivo (fila '+ctx.seen[emp]+')');
     else empOk=true;
@@ -17593,7 +17593,7 @@ function enviarAltas(items,arch,det){return window.__crgApi('POST','/api/bitacor
         var f=SI.f;
         h=cabA('Añadir empleado','Altas de personal')+
           '<div class="fm">'+
-            fld('emp','No. de empleado',inp('emp','Ej. 91234','inputmode="numeric" maxlength="7"'))+
+            fld('emp','No. de empleado',inp('emp','Ej. 91234','inputmode="numeric" maxlength="12"'))+
             fld('pos','Posición','<select data-f="pos"><option'+(f.pos==='Experts/SMB'?' selected':'')+'>Experts/SMB</option><option'+(f.pos==='Tech Champs'?' selected':'')+'>Tech Champs</option></select>')+
             fld('pat','Apellido paterno',inp('pat'))+fld('mat','Apellido materno <small>(opcional)</small>',inp('mat'))+
             fld('nom','Nombre(s)',inp('nom'),'w')+
@@ -17662,7 +17662,7 @@ function enviarAltas(items,arch,det){return window.__crgApi('POST','/api/bitacor
   function procesarM(nombre,filas,nota){
     SM.file=nombre;SM.fase='revisando';pintarA();
     setTimeout(function(){var ctx={seen:{}};
-      SM.res=filas.map(function(raw,i){var v={};SPEC.altas.cols.forEach(function(c,j){v[c.k]=tc(raw[j])});var o=validarAlta(v,ctx);o.n=raw.rn||i+2;o.v=v;if(o.empOk)ctx.seen[v.emp]=o.n;else if(/^\d{3,7}$/.test(v.emp)&&!AG[v.emp]&&!ctx.seen[v.emp])ctx.seen[v.emp]=o.n;return o});
+      SM.res=filas.map(function(raw,i){var v={};SPEC.altas.cols.forEach(function(c,j){v[c.k]=tc(raw[j])});var o=validarAlta(v,ctx);o.n=raw.rn||i+2;o.v=v;if(o.empOk)ctx.seen[v.emp]=o.n;else if(/^\d{3,12}$/.test(v.emp)&&!AG[v.emp]&&!ctx.seen[v.emp])ctx.seen[v.emp]=o.n;return o});
       SM.todas=false;SM.nota=nota||'';SM.fase='resumen';pintarA()},1100);
   }
   function leerM(f){
@@ -19415,7 +19415,7 @@ body.dyn-scope #headerPeriodPicker,body.dyn-scope #scopeFlagBadge{display:none !
           (hoja ? '<div class="note w2">' + ico('info') + '<span>Viene de la hoja Agentes de la bitácora. Aquí puedes corregir su nombre, su No. de empleado y su horario; su posición y su fecha de ingreso se cambian en la bitácora. La hoja conserva su nombre original' + (p.alias ? ' («' + esc(p.alias) + '»)' : '') + ' para que Calidad y Producción lo sigan encontrando; en los KPIs y tickets por agente puede seguir apareciendo ese nombre.</span></div>' : '') +
           (dest.length && !hoja ? fld(E.er, 'campana', 'Campaña', '<select data-f="campana"><option value="">' + esc(o.titulo) + ' (se queda aquí)</option>' + dest.map(function (c) { return '<option value="' + esc(c.slug) + '"' + (d.campana === c.slug ? ' selected' : '') + '>Pasar a ' + esc(c.nombre) + '</option>'; }).join('') + '</select>', 'w') : '') +
           (dd ? '<div class="note w2">' + ico('info') + '<span>Pasa de <b>' + esc(o.titulo) + '</b> a <b>' + esc(dd.nombre) + '</b>. Conserva su No. de empleado; lo que ya checó antes se queda en el historial de ' + esc(o.titulo) + ' y de hoy en adelante su asistencia se cuenta en ' + esc(dd.nombre) + '. Se registra en el Historial de cargas de las dos campañas y se deshace junto.</span></div>' : '') +
-          fld(E.er, 'emp', 'No. de empleado <small>(3 a 7 dígitos)</small>', '<input data-f="emp" value="' + esc(d.emp) + '" inputmode="numeric" maxlength="7" autocomplete="off"' + (o.empFijo ? ' disabled' : '') + '>') +
+          fld(E.er, 'emp', 'No. de empleado <small>(3 a 12 dígitos)</small>', '<input data-f="emp" value="' + esc(d.emp) + '" inputmode="numeric" maxlength="12" autocomplete="off"' + (o.empFijo ? ' disabled' : '') + '>') +
           '<div class="f"><span>Rol</span><input value="' + esc(o.rolTxt || (ROLES[o.rol] || o.rol)) + '" disabled></div>' +
           fld(E.er, 'pat', 'Apellido paterno', '<input data-f="pat" value="' + esc(d.pat) + '" maxlength="40" autocomplete="off">') +
           fld(E.er, 'mat', 'Apellido materno <small>(opcional)</small>', '<input data-f="mat" value="' + esc(d.mat) + '" maxlength="40" autocomplete="off">') +
@@ -19478,7 +19478,7 @@ body.dyn-scope #headerPeriodPicker,body.dyn-scope #scopeFlagBadge{display:none !
       if (a !== 'guardar') return;
       lee(); E.msg = ''; E.er = {};
       var d = E.d, cuerpo = {emp: String(p.emp)}, n = 0, dd = destDef();
-      if (d.emp.trim() !== String(O.emp)) { if (!/^\d{3,7}$/.test(d.emp.trim())) E.er.emp = 'De 3 a 7 dígitos'; else { cuerpo.nuevo_emp = d.emp.trim(); n++; } }
+      if (d.emp.trim() !== String(O.emp)) { if (!/^\d{3,12}$/.test(d.emp.trim())) E.er.emp = 'De 3 a 12 dígitos'; else { cuerpo.nuevo_emp = d.emp.trim(); n++; } }
       if (!d.pat.trim()) E.er.pat = 'Falta el apellido paterno';
       if (!d.nom.trim()) E.er.nom = 'Falta el nombre';
       if (!hoja && !d.ing) E.er.ing = 'Falta la fecha de ingreso';
@@ -19601,7 +19601,7 @@ body.dyn-scope #headerPeriodPicker,body.dyn-scope #scopeFlagBadge{display:none !
       var d = A.d, esAg = d.rol === 'Agente', h;
       if (A.fase === 'form') {
         h = cab('Dar de alta personal', c.nombre) + '<div class="fm">' +
-          fld(A.er, 'emp', 'No. de empleado <small>(3 a 7 dígitos; es su PIN del biométrico)</small>', '<input data-f="emp" value="' + esc(d.emp) + '" inputmode="numeric" maxlength="7" autocomplete="off">') +
+          fld(A.er, 'emp', 'No. de empleado <small>(3 a 12 dígitos; es su PIN del biométrico)</small>', '<input data-f="emp" value="' + esc(d.emp) + '" inputmode="numeric" maxlength="12" autocomplete="off">') +
           fld(A.er, 'rol', 'Rol', '<select data-f="rol">' + ['Agente', 'Team Leader', 'Supervisor'].map(function (r) { return '<option' + (d.rol === r ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>') +
           fld(A.er, 'pat', 'Apellido paterno', '<input data-f="pat" value="' + esc(d.pat) + '" maxlength="40" autocomplete="off">') +
           fld(A.er, 'mat', 'Apellido materno <small>(opcional)</small>', '<input data-f="mat" value="' + esc(d.mat) + '" maxlength="40" autocomplete="off">') +
@@ -19641,7 +19641,7 @@ body.dyn-scope #headerPeriodPicker,body.dyn-scope #scopeFlagBadge{display:none !
       lee(); A.msg = '';
       if (a === 'rev') {
         A.er = {}; var d = A.d;
-        if (!/^\d{3,7}$/.test(d.emp.trim())) A.er.emp = 'De 3 a 7 dígitos';
+        if (!/^\d{3,12}$/.test(d.emp.trim())) A.er.emp = 'De 3 a 12 dígitos';
         if (!d.pat.trim()) A.er.pat = 'Falta el apellido paterno';
         if (!d.nom.trim()) A.er.nom = 'Falta el nombre';
         if (!d.ing) A.er.ing = 'Falta la fecha de ingreso';
@@ -20034,7 +20034,7 @@ body.dyn-scope #headerPeriodPicker,body.dyn-scope #scopeFlagBadge{display:none !
       if (A.fase === 'form') {
         h = U.cab('Añadir persona', 'Liderazgo y administración') + '<div class="fm">' +
           U.fld(A.er, 'rol', 'Rol', '<select data-f="rol">' + ['team_leader', 'supervisor', 'administrativo'].map(function (r) { return '<option value="' + r + '"' + (d.rol === r ? ' selected' : '') + '>' + ROLN2[r] + '</option>'; }).join('') + '</select>') +
-          U.fld(A.er, 'emp', 'No. de empleado <small>(3 a 7 dígitos; es su PIN del biométrico)</small>', '<input data-f="emp" value="' + esc(d.emp) + '" inputmode="numeric" maxlength="7" autocomplete="off">') +
+          U.fld(A.er, 'emp', 'No. de empleado <small>(3 a 12 dígitos; es su PIN del biométrico)</small>', '<input data-f="emp" value="' + esc(d.emp) + '" inputmode="numeric" maxlength="12" autocomplete="off">') +
           U.fld(A.er, 'pat', 'Apellido paterno', '<input data-f="pat" value="' + esc(d.pat) + '" maxlength="40" autocomplete="off">') +
           U.fld(A.er, 'mat', 'Apellido materno <small>(opcional)</small>', '<input data-f="mat" value="' + esc(d.mat) + '" maxlength="40" autocomplete="off">') +
           U.fld(A.er, 'nom', 'Nombre(s)', '<input data-f="nom" value="' + esc(d.nom) + '" maxlength="60" autocomplete="off">', 'w') +
@@ -20057,7 +20057,7 @@ body.dyn-scope #headerPeriodPicker,body.dyn-scope #scopeFlagBadge{display:none !
       if (a === 'listo') { W.cierra(); if (despues) despues(); return; }
       if (a !== 'ok') return;
       lee(); A.msg = ''; A.er = {}; var d = A.d;
-      if (!/^\d{3,7}$/.test(d.emp.trim())) A.er.emp = 'De 3 a 7 dígitos';
+      if (!/^\d{3,12}$/.test(d.emp.trim())) A.er.emp = 'De 3 a 12 dígitos';
       if (!d.pat.trim()) A.er.pat = 'Falta el apellido paterno';
       if (!d.nom.trim()) A.er.nom = 'Falta el nombre';
       if (!d.ing) A.er.ing = 'Falta la fecha de ingreso';

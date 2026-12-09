@@ -38,7 +38,7 @@ def instrucciones(c: Optional[Dict[str, Any]]) -> List[str]:
         "Layout de personal de una campaña",
         "",
         "Una fila por persona. Las filas de ejemplo (100001 a 100003) se borran antes de cargar.",
-        "No. de Empleado: de 3 a 7 dígitos y único en todo el dashboard (es el mismo número del checador). Un Team Leader o Supervisor puede estar en otra campaña con el mismo número.",
+        "No. de Empleado: de 3 a 12 dígitos y único en todo el dashboard (es el mismo número del checador). Un Team Leader o Supervisor puede estar en otra campaña con el mismo número.",
         "Apellido Paterno y Nombre(s) son obligatorios; el Apellido Materno es opcional. Solo letras.",
         "Fecha de Ingreso: AAAA-MM-DD o DD/MM/AAAA (si falta se toma el inicio de operación de la campaña).",
         "Campaña: ya viene llena; no la cambies.",

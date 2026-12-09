@@ -32,9 +32,13 @@ Se instala **encima del 19.0.6**. Copiar `app/` y `tests/` sobre `backend/` y re
 - Solo se acepta si el turno dura 12 h o menos; algo como 18:00 a 09:00 sigue marcando error por posible captura equivocada. Misma hora de entrada y salida sigue siendo error.
 - Cambia `app/campanas/validar.py`.
 
+## 6 · Número de empleado de hasta 12 dígitos
+- El No. de empleado acepta de **3 a 12 dígitos** (antes 3 a 7) en altas, edición y la carga por Excel (campañas nuevas, Liderazgo y alta de campaña). Cambia `app/campanas/validar.py`, `app/campanas/plantilla.py`, `app/bitacora/validar.py` y `app/frontend/dashboard.html`.
+- Ojo: es el mismo número del checador; el biométrico debe aceptar ese PIN.
+
 ## Marcha atrás
-Reponer `app/campanas/validar.py`, `app/routers/asistencia.py` y `app/routers/facturas.py` (del 19.0.6), borrar `app/asistencia/extemporaneo.py` y `app/operativo/facturas.py`, reponer `app/facturas/motor.py` y `app/operativo/store.py` y reponer `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html` y `tests/test_parche_19_0_6.py` del 19.0.6.
+Reponer `app/campanas/validar.py`, `app/campanas/plantilla.py`, `app/bitacora/validar.py`, `app/routers/asistencia.py` y `app/routers/facturas.py` (del 19.0.6), borrar `app/asistencia/extemporaneo.py` y `app/operativo/facturas.py`, reponer `app/facturas/motor.py` y `app/operativo/store.py` y reponer `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html` y `tests/test_parche_19_0_6.py` del 19.0.6.
 
 ## Archivos
 `app/routers/operativo.py`, `app/routers/checadas.py`, `app/frontend/operativo.html`, `app/frontend/dashboard.html`, `tests/test_parche_19_0_6.py`.
-Nuevos: `app/asistencia/extemporaneo.py`, `app/operativo/facturas.py`, `tests/test_parche_19_0_7.py`. Además cambian `app/campanas/validar.py`, `app/routers/asistencia.py`, `app/routers/facturas.py`, `app/facturas/motor.py` y `app/operativo/store.py`.
+Nuevos: `app/asistencia/extemporaneo.py`, `app/operativo/facturas.py`, `tests/test_parche_19_0_7.py`. Además cambian `app/campanas/validar.py`, `app/campanas/plantilla.py`, `app/bitacora/validar.py`, `app/routers/asistencia.py`, `app/routers/facturas.py`, `app/facturas/motor.py` y `app/operativo/store.py`.

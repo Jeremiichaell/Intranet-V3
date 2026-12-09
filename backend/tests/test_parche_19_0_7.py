@@ -98,3 +98,13 @@ def test_alta_de_personal_acepta_turno_de_madrugada_10pm_a_6am():
     assert val(ci="07:00", cf="08:00")["er"]                                         # fuera del turno
     assert val(sal="22:00")["er"]                                                    # misma hora: sigue mal
     assert not val(ent="09:00", sal="18:00")["er"]                                   # el turno de día no cambia
+
+
+def test_el_numero_de_empleado_acepta_hasta_12_digitos():
+    import datetime as dt
+    from app.campanas import validar as VC
+    def val(emp):
+        f = {"_fila": 2, "emp": emp, "pat": "Luna", "mat": "", "nom": "Marta", "rol": "Agente", "ing": "2026-12-09", "ent": "09:00", "sal": "18:00"}
+        return VC.validar_personal([f], VC.Contexto(dt.date(2026, 12, 8), {}, {}, campana={"posiciones": [], "multi": False}))[0]
+    assert not val("50100087")["er"] and not val("501000871234")["er"]      # 8 y 12 dígitos
+    assert val("5010008712345")["er"] and val("12")["er"] and val("50A")["er"]
