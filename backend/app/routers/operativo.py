@@ -343,8 +343,10 @@ def programar(body: Programa, request: Request):
     if body.tipo not in ("dia", "horas", "ext"):
         raise HTTPException(422, "Elige si es todo el día, por horas o horario extemporáneo.")
     if body.tipo in ("horas", "ext"):
-        if not (_HORA.match(body.ini) and _HORA.match(body.fin)) or store.a_min(body.fin) <= store.a_min(body.ini):
-            raise HTTPException(422, "Escribe la hora de inicio y una de fin posterior.")
+        if not (_HORA.match(body.ini) and _HORA.match(body.fin)):
+            raise HTTPException(422, "Escribe la hora de inicio y la de fin.")
+        if store.a_min(body.fin) == store.a_min(body.ini) or (body.tipo == "horas" and store.a_min(body.fin) < store.a_min(body.ini)):
+            raise HTTPException(422, "Escribe la hora de inicio y una de fin posterior." if body.tipo == "horas" else "La hora de fin debe ser distinta de la de inicio (si termina de madrugada, se toma como el día siguiente).")
     validos = {p["correo"] for p in _supervisores()}
     correos = [c.strip().lower() for c in body.correos]
     if any(c not in validos for c in correos):

@@ -398,7 +398,7 @@ def test_horario_extemporaneo_se_programa_y_menciona_las_horas_nocturnas():
     d = cl("jeremy.resendiz@grupocsi.com", "Dirección")
     r = d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-09", "tipo": "ext", "ini": "19:00", "fin": "22:00"})
     assert r.status_code == 200 and r.json()["cambios"] == 1
-    assert d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-09", "tipo": "ext", "ini": "22:00", "fin": "19:00"}).status_code == 422
+    assert d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-09", "tipo": "ext", "ini": "19:00", "fin": "19:00"}).status_code == 422
     from app.operativo import store as ostore
     assert ostore.prog_de(SUP, "2026-12-09")["tipo"] == "ext"
     assert ch._dias_extemporaneos("2026-12-01", {}) == {}

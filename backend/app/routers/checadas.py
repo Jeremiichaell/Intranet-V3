@@ -172,8 +172,11 @@ def _dias_operativo(desde: str, nums: Dict[str, str]) -> Dict[tuple, Dict[str, A
 
 
 def _minutos_nocturnos(ini: int, fin: int) -> int:
-    """Minutos entre las 20:00 y las 06:00 (jornada nocturna) dentro de [ini, fin) del mismo día."""
-    return max(0, min(fin, 1440) - max(ini, 1200)) + max(0, min(fin, 360) - ini)
+    """Minutos entre las 20:00 y las 06:00 (jornada nocturna) dentro de [ini, fin); si fin <= ini, el horario termina al día siguiente."""
+    if fin <= ini:                                                  # horario de madrugada (ej. 22:00–06:00): termina al día siguiente
+        fin += 1440
+    ov = lambda a, b: max(0, min(fin, b) - max(ini, a))
+    return ov(0, 360) + ov(1200, 1800)
 
 
 def _dias_extemporaneos(desde: str, nums: Dict[str, str]) -> Dict[tuple, Dict[str, Any]]:

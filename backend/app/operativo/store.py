@@ -211,7 +211,7 @@ def resultado(prog: Optional[Dict[str, Any]], ses: List[Dict[str, Any]], fecha: 
     total = minutos_en(ses, ahora_hhmm if fecha == hoy else "23:59")
     if not prog:
         return {"estado": "sin_programar", "programado": 0, "real": total, "extra": 0}
-    if prog["tipo"] == "dia":
+    if prog["tipo"] == "dia" or (prog["tipo"] == "ext" and a_min(prog["fin"]) < a_min(prog["ini"])):         # «todo el día» y el horario extemporáneo de madrugada (22:00–06:00, cruza la medianoche): se mide solo que se conecte
         est = "cumplio" if total > 0 else ("pendiente" if fecha >= hoy else "no_se_conecto")
         return {"estado": est, "programado": 0, "real": total, "extra": 0}
     a, b = a_min(prog["ini"]), a_min(prog["fin"])

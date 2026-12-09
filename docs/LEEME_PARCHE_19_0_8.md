@@ -13,8 +13,15 @@ Al buscar una factura (ejecutivos de IR y Janet) quedaba «Trabajando» y **obli
 - La factura **no recibe un movimiento nuevo**: su historial y su estatus no cambian. En la ficha se ve «N consultas sin tipificar (última de …)».
 - Si alguien busca **otra factura** teniendo una abierta sin tipificar, la anterior queda como consulta (antes se perdía ese tiempo). Si vuelve a buscar la **misma**, el reloj sigue donde iba.
 
+## Horario extemporáneo de madrugada
+- Al programar un **horario extemporáneo** (supervisores en Liderazgo y agentes en Asistencia) ya se acepta uno que cruza la medianoche, por ejemplo **22:00 a 06:00**: si el fin es menor que el inicio, se toma como el **día siguiente**. Misma hora de inicio y fin sigue siendo error.
+- Las **horas nocturnas** (20:00 a 06:00) se cuentan bien cruzando la medianoche (22:00–06:00 = 8 h) y el detalle del día dice «termina al día siguiente». En el modo operativo se ve «(día siguiente)».
+- El **home por horas** sigue dentro del mismo día. Para estos horarios el cumplimiento solo mide que se conecte (no horas).
+- Pendiente de revisar: cómo se registra la conexión de quien cruza la medianoche en el modo operativo.
+- Cambian `app/routers/operativo.py`, `app/routers/checadas.py`, `app/operativo/store.py`, `app/asistencia/extemporaneo.py`, `app/frontend/dashboard.html` y `app/frontend/operativo.html`.
+
 ## Marcha atrás
-Reponer del 19.0.7: `app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/operativo.py`, `app/operativo/facturas.py`, `app/frontend/operativo.html`, `app/frontend/auxiliares.html` y `tests/test_facturas_motor.py`; borrar `tests/test_parche_19_0_8.py`.
+Reponer del 19.0.7: `app/routers/checadas.py`, `app/operativo/store.py`, `app/asistencia/extemporaneo.py`, `app/frontend/dashboard.html`, `app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/operativo.py`, `app/operativo/facturas.py`, `app/frontend/operativo.html`, `app/frontend/auxiliares.html` y `tests/test_facturas_motor.py`, `tests/test_parche_19_0_6.py` y `tests/test_parche_19_0_7.py`; borrar `tests/test_parche_19_0_8.py`.
 
 ## Archivos
-`app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/operativo.py`, `app/operativo/facturas.py`, `app/frontend/operativo.html`, `app/frontend/auxiliares.html`, `tests/test_facturas_motor.py`, `tests/test_parche_19_0_8.py` (nuevo).
+`app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/operativo.py`, `app/operativo/facturas.py`, `app/frontend/operativo.html`, `app/frontend/auxiliares.html`, `app/routers/checadas.py`, `app/operativo/store.py`, `app/asistencia/extemporaneo.py`, `app/frontend/dashboard.html`, `tests/test_facturas_motor.py`, `tests/test_parche_19_0_6.py`, `tests/test_parche_19_0_7.py`, `tests/test_parche_19_0_8.py` (nuevo).

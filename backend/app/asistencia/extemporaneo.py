@@ -51,8 +51,11 @@ def _min(h: str) -> int:
 
 
 def minutos_nocturnos(ini: int, fin: int) -> int:
-    """Minutos entre las 20:00 y las 06:00 dentro de [ini, fin) del mismo día."""
-    return max(0, min(fin, 1440) - max(ini, 1200)) + max(0, min(fin, 360) - ini)
+    """Minutos entre las 20:00 y las 06:00 dentro de [ini, fin); si fin <= ini, el horario termina al día siguiente."""
+    if fin <= ini:                                                  # horario de madrugada (ej. 22:00–06:00): termina al día siguiente
+        fin += 1440
+    ov = lambda a, b: max(0, min(fin, b) - max(ini, a))
+    return ov(0, 360) + ov(1200, 1800)
 
 
 def programar(camp: str, who: str, nombres: List[str], desde: str, hasta: Optional[str], ini: str, fin: str, quitar: bool, ds: Optional[Dict[str, Any]],
@@ -61,8 +64,8 @@ def programar(camp: str, who: str, nombres: List[str], desde: str, hasta: Option
     hoy = hoy or home.hoy_local()
     if len(nombres) > home.MAX_AGENTES:
         raise ValueError("Demasiados agentes en una sola captura.")
-    if not quitar and not (_HORA.match(ini or "") and _HORA.match(fin or "") and _min(fin) > _min(ini)):
-        raise ValueError("Escribe la hora de inicio y una de fin posterior.")
+    if not quitar and not (_HORA.match(ini or "") and _HORA.match(fin or "") and _min(fin) != _min(ini)):
+        raise ValueError("Escribe la hora de inicio y la de fin (si termina de madrugada, se toma como el día siguiente).")
     dias = home._rango(desde, hasta or desde, hoy)
     nums = home._resuelve(camp, nombres, ds, plantilla)
     cambios = 0

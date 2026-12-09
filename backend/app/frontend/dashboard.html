@@ -15520,7 +15520,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var cod = code ? (man === 'R' ? 'R' : man ? 'A' : code) : '';
     function blk(b) { return b ? clk(b.e) + ' – ' + (b.s != null ? clk(b.s) : 'sin salida') + (b.m ? ' · <b>' + hm(b.m) + ' h</b>' : '') : ''; }
     var mix = !!(p.pres && p.rem), rg = function (b) { return b ? clk(b.e) + ' – ' + (b.s != null ? clk(b.s) : 'sin salida') : ''; };      // día con site y home: cada tramo en su fila, sin repetir entrada y salida generales
-    var rows = (p.ext ? row('Horario extemporáneo', esc(p.ext.ini + '–' + p.ext.fin)) + (p.ext.noct ? row('Horas nocturnas', hm(p.ext.noct) + ' h entre las 20:00 y las 06:00: se pagan como horas nocturnas') : '') : '') + row('Horario programado', sch ? esc(schedRange(sch)) + (sch.ci != null ? ' · comida ' + clk(sch.ci) + '–' + clk(sch.cf) : '') : '') +
+    var rows = (p.ext ? row('Horario extemporáneo', esc(p.ext.ini + '–' + p.ext.fin) + (p.ext.fin < p.ext.ini ? ' (termina al día siguiente)' : '')) + (p.ext.noct ? row('Horas nocturnas', hm(p.ext.noct) + ' h entre las 20:00 y las 06:00: se pagan como horas nocturnas') : '') : '') + row('Horario programado', sch ? esc(schedRange(sch)) + (sch.ci != null ? ' · comida ' + clk(sch.ci) + '–' + clk(sch.cf) : '') : '') +
       (mix ? row('Entrada Site', rg(p.pres)) + row('Entrada Home', rg(p.rem)) : '') +
       (mix ? '' : row(p.gop ? 'Entrada Home' : 'Entrada', esc(ent))) +
       row('Comida', p.sc != null && p.rc != null ? clk(p.sc) + '–' + clk(p.rc) + ' (' + (p.rc - p.sc) + ' min)' : '') + (mix ? '' : row(p.gop ? 'Salida Home' : 'Salida', esc(sal))) + sdFichaRow(rec.name, d) +
@@ -15685,7 +15685,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       if (to < d) { err.textContent = 'La fecha final no puede ser anterior al día.'; return; }
       if (act === 'save' && /^(HO|HE)Q?$/.test(sel)) {      // home de supervisores (modo operativo): se programa o se quita desde aquí mismo
         var nm = all ? (st.data ? st.data.agents.map(function (a) { return a.name; }) : [name]) : [name], hh2 = p.querySelector('.att-ed-hotipo'), esHE = sel === 'HE' || sel === 'HEQ', horas = sel === 'HE' || (sel === 'HO' && hh2 && hh2.value === 'horas');
-        if (horas && (!p.querySelector('.att-ed-he').value || !p.querySelector('.att-ed-hs').value || p.querySelector('.att-ed-hs').value <= p.querySelector('.att-ed-he').value)) { err.textContent = 'Indica la hora de inicio y la de fin (el fin después del inicio).'; return; }
+        if (horas && (!p.querySelector('.att-ed-he').value || !p.querySelector('.att-ed-hs').value || (sel === 'HE' ? p.querySelector('.att-ed-hs').value === p.querySelector('.att-ed-he').value : p.querySelector('.att-ed-hs').value <= p.querySelector('.att-ed-he').value))) { err.textContent = sel === 'HE' ? 'Indica la hora de inicio y la de fin (distintas; si termina de madrugada, se toma como el día siguiente).' : 'Indica la hora de inicio y la de fin (el fin después del inicio).'; return; }
         Array.prototype.forEach.call(p.querySelectorAll('button'), function (x) { x.disabled = true; });
         if (esHE && camp !== 'lider') {      // agentes: horario extemporáneo (también el mismo día; quita la FI de ese día)
           fetch('/api/asistencia/' + encodeURIComponent(camp) + '/extemporaneo', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ agentes: nm, desde: d, hasta: to, ini: p.querySelector('.att-ed-he').value, fin: p.querySelector('.att-ed-hs').value, quitar: sel === 'HEQ' }) })
@@ -15728,7 +15728,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
         var esHO = sel === 'HO', hh = p.querySelector('.att-ed-hotipo');
         p.querySelector('.att-ed-hot').hidden = !esHO;
         p.querySelector('.att-ed-gh').hidden = !(sel === 'G' || sel === 'GP' || sel === 'HE' || (esHO && hh && hh.value === 'horas'));
-        if (sel === 'HE') { var hi0 = p.querySelector('.att-ed-hint'); if (hi0) { hi0.hidden = false; hi0.textContent = 'Programa el horario fuera de su jornada habitual (en sitio o en home). Las horas entre las 20:00 y las 06:00 se pagan como horas nocturnas y así se menciona en el detalle del día.'; } }
+        if (sel === 'HE') { var hi0 = p.querySelector('.att-ed-hint'); if (hi0) { hi0.hidden = false; hi0.textContent = 'Programa el horario fuera de su jornada habitual (en sitio o en home). Si termina de madrugada (ej. 22:00 a 06:00) se toma como el día siguiente. Las horas entre las 20:00 y las 06:00 se pagan como horas nocturnas y así se menciona en el detalle del día.'; } }
         if (/^(HO|HE)Q?$/.test(sel)) { var mo0 = p.querySelector('.att-ed-mot'); if (mo0) mo0.hidden = true; }
         placeNear(p, el);
       }

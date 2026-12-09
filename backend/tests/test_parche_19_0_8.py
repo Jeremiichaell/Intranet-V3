@@ -65,3 +65,21 @@ def test_el_agente_regresa_a_en_linea_sin_tipificar_y_la_bitacora_trae_consultas
     ws = openpyxl.load_workbook(io.BytesIO(b))["Consultas"]
     fila = [x.value for x in ws[2]]
     assert fila[2:5] == ["Mario Pérez Díaz", "F-100", 8.0]
+
+
+def test_horario_extemporaneo_de_madrugada_se_programa_y_cuenta_las_horas_nocturnas():
+    """Daniel entra de 22:00 a 06:00 del día siguiente: se permite programarlo; solo igual hora de inicio y fin es error."""
+    from app.asistencia import extemporaneo
+    from app.routers import checadas as ch
+    from tests.test_parche_19_0_6 import SUP
+    assert extemporaneo.minutos_nocturnos(22 * 60, 6 * 60) == 480 and ch._minutos_nocturnos(22 * 60, 6 * 60) == 480
+    assert extemporaneo.minutos_nocturnos(19 * 60, 22 * 60) == 120 and ch._minutos_nocturnos(9 * 60, 18 * 60) == 0
+    assert ch._minutos_nocturnos(0, 360) == 360 and ch._minutos_nocturnos(23 * 60, 2 * 60) == 180
+    d = cl("jeremy.resendiz@grupocsi.com", "Dirección")
+    r = d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-09", "tipo": "ext", "ini": "22:00", "fin": "06:00"})
+    assert r.status_code == 200 and r.json()["cambios"] == 1
+    assert d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-09", "tipo": "ext", "ini": "22:00", "fin": "22:00"}).status_code == 422
+    assert d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-09", "tipo": "horas", "ini": "22:00", "fin": "06:00"}).status_code == 422      # el home por horas sigue dentro del día
+    from app.operativo import store
+    res = store.resultado({"tipo": "ext", "ini": "22:00", "fin": "06:00"}, [], "2026-12-09", "2026-12-08", "10:00")
+    assert res["estado"] == "pendiente" and res["programado"] == 0                                   # no se mide como jornada normal (cruza la medianoche)
