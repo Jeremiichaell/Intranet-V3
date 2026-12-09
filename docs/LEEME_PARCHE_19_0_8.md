@@ -42,3 +42,6 @@ Reponer del 19.0.7: `app/routers/checadas.py`, `app/operativo/store.py`, `app/as
 
 ## Archivos
 `app/facturas/motor.py`, `app/routers/facturas.py`, `app/routers/operativo.py`, `app/operativo/facturas.py`, `app/frontend/operativo.html`, `app/frontend/auxiliares.html`, `app/routers/checadas.py`, `app/operativo/store.py`, `app/asistencia/extemporaneo.py`, `app/frontend/dashboard.html`, `tests/test_facturas_motor.py`, `tests/test_parche_19_0_6.py`, `tests/test_parche_19_0_7.py`, `tests/test_parche_19_0_8.py` (nuevo).
+
+## Tipificador de facturas: el estatus elegido ya no se regresa solo
+El panel de facturas se repintaba cada 30 s y le devolvía al agente el último estatus guardado (por ejemplo «Factura enviada») mientras redactaba el comentario. Ahora, una vez que el agente elige un estatus, se respeta sin límite de tiempo hasta que guarde o regrese la factura. Aplica en el modo operativo y en Auxiliares. Archivos: `app/frontend/operativo.html`, `app/frontend/auxiliares.html`.

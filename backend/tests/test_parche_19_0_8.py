@@ -153,3 +153,13 @@ def test_folios_de_intercos_solo_llevan_las_tipificaciones_de_jan(base, tmp_path
     r = motor.registrar("getnetonboarding", "F-200", "Legal", "1", "Mario", t["v"], "va a legal, sin cambios")
     assert r["cerrada"] is False
     assert motor.registrar("getnetonboarding", "F-100", "Factura enviada", "1", "Mario", t["v"], "ya se envió")["cerrada"] is True
+
+
+def test_el_repintado_cada_30s_no_pisa_el_estatus_elegido():
+    """El panel de facturas se repinta cada 30 s: si el agente ya eligió un estatus, no se le regresa al último guardado."""
+    import pathlib
+    base = pathlib.Path(__file__).resolve().parents[1] / "app" / "frontend"
+    for nombre in ("operativo.html", "auxiliares.html"):
+        t = (base / nombre).read_text(encoding="utf-8")
+        assert "FAC._tocada=true" in t.replace(" ", "")
+        assert "!f._tocada" in t
