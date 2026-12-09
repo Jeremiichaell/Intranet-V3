@@ -1,0 +1,67 @@
+"""Parche 19.0.8: «Regresar» en el panel de facturas (agente IR y Janet): sin tipificar, el tiempo queda como consulta."""
+import datetime as dt
+import io
+
+import openpyxl
+
+from tests.test_campanas import base, crear  # noqa: F401
+from tests.test_guardia import entorno  # noqa: F401
+from tests.test_parche_19_0_6 import cl, reloj  # noqa: F401
+
+
+def _prepara(tmp_path, monkeypatch):
+    from app.auxiliares import store as ax
+    from app.facturas import motor
+    from app.operativo import store as ostore
+    monkeypatch.setattr(motor.astore, "data_dir", lambda: str(tmp_path))
+    t = {"v": dt.datetime(2026, 12, 8, 9, 30)}
+    monkeypatch.setattr(ax, "ahora", lambda: t["v"])
+    monkeypatch.setattr(ostore, "ahora_local", lambda: t["v"])
+    monkeypatch.setattr("app.routers.facturas._ahora", lambda: t["v"])
+    monkeypatch.setattr(motor, "es_mesa_ir", lambda n: True)
+    assert crear().status_code == 200
+    motor.fijar_config("getnetonboarding", True, None)
+    f, _ = motor.leer_lote(b"Document,Cust_Name,Zona,Estatus\nF-100,ACME,DF,Legal\nF-200,FORD,MY,Legal\n", "x.csv")
+    motor.cargar_lote("getnetonboarding", f, "x.csv", "janet@x.com", "", t["v"], "2026-12-08", {}, "tracker")
+    return motor, t
+
+
+def test_janet_solo_consulta_y_regresa_sin_tipificar(base, tmp_path, monkeypatch):
+    motor, t = _prepara(tmp_path, monkeypatch)
+    j = cl()
+    assert j.post("/api/operativo/facturas/buscar", json={"doc": "F-100"}).json()["encontrada"] is True
+    t["v"] = dt.datetime(2026, 12, 8, 9, 42)
+    r = j.post("/api/operativo/facturas/regresar")
+    assert r.status_code == 200
+    a = r.json()["actividades"][0]
+    assert (a["tipo"], a["ref"], a["ini"], a["fin"], a["est"]) == ("Operativa", "F-100", "09:30", "09:42", "Consulta")
+    assert j.get("/api/operativo/estado").json()["facturas"]["trabajando"] is None
+    e = motor.estado("getnetonboarding", "F-100", t["v"])
+    assert len(e["movs"]) == 1 and len(e["consultas"]) == 1 and e["consultas"][0]["seg"] == 720      # la factura no recibió una tipificación nueva
+    assert j.post("/api/operativo/facturas/regresar").status_code == 200                              # sin nada abierto no pasa nada
+    assert len(j.get("/api/operativo/estado").json()["actividades"]) == 1
+
+
+def test_buscar_otra_factura_deja_la_anterior_como_consulta_y_misma_factura_no_reinicia_el_reloj(base, tmp_path, monkeypatch):
+    motor, t = _prepara(tmp_path, monkeypatch)
+    j = cl()
+    j.post("/api/operativo/facturas/buscar", json={"doc": "F-100"})
+    t["v"] = dt.datetime(2026, 12, 8, 9, 35)
+    j.post("/api/operativo/facturas/buscar", json={"doc": "F-100"})                                   # volver a buscar la misma: el reloj sigue
+    t["v"] = dt.datetime(2026, 12, 8, 9, 40)
+    j.post("/api/operativo/facturas/buscar", json={"doc": "F-200"})                                   # cambia de factura: la anterior queda como consulta
+    e = motor.estado("getnetonboarding", "F-100", t["v"])
+    assert len(e["consultas"]) == 1 and e["consultas"][0]["seg"] == 600
+
+
+def test_el_agente_regresa_a_en_linea_sin_tipificar_y_la_bitacora_trae_consultas(base, tmp_path, monkeypatch):
+    from app.facturas import motor
+    motor_, t = _prepara(tmp_path, monkeypatch)
+    motor_.abrir_trabajo("getnetonboarding", "300011", "F-100", t["v"], "Mario Pérez Díaz")
+    t["v"] = dt.datetime(2026, 12, 8, 9, 38)
+    c = motor_.regresar_trabajo("getnetonboarding", "300011", "Mario Pérez Díaz", t["v"])
+    assert c["seg"] == 480 and motor_.trabajo_de("getnetonboarding", "300011") is None
+    b, _n = motor_.bitacora_xlsx("getnetonboarding", "Getnet", t["v"], None, "", {})
+    ws = openpyxl.load_workbook(io.BytesIO(b))["Consultas"]
+    fila = [x.value for x in ws[2]]
+    assert fila[2:5] == ["Mario Pérez Díaz", "F-100", 8.0]

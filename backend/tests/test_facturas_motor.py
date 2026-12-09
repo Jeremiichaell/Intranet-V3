@@ -246,7 +246,7 @@ def test_cada_excel_dice_de_que_zona_es():
     reg("ir", "DF-1", "Factura enviada", "400002", "Mario", D + dt.timedelta(hours=1))
     b, nombre = motor.bitacora_xlsx("ir", "Ingersoll Rand Mesa de Facturación", D + dt.timedelta(hours=2), ["DF"], mes="2026-11")
     wb = openpyxl.load_workbook(io.BytesIO(b))
-    assert wb.sheetnames == ["Resumen", "Concentrado", "Tiempo por fase"] and "_DF_" in nombre and "Facturacion" in nombre
+    assert wb.sheetnames == ["Resumen", "Concentrado", "Tiempo por fase", "Consultas"] and "_DF_" in nombre and "Facturacion" in nombre
     r = {}
     for fila in wb["Resumen"].iter_rows(values_only=True):
         if fila and fila[0] and fila[0] not in r:

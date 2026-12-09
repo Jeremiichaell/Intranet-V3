@@ -46,15 +46,37 @@ def estado(ctx: Dict[str, Any], ahora: dt.datetime) -> Dict[str, Any]:
 
 
 def buscar(ctx: Dict[str, Any], doc: str, ahora: dt.datetime) -> Dict[str, Any]:
-    motor.abrir_trabajo(ctx["slug"], ctx["emp"], doc, _ahora(ahora))                        # aquí empieza a correr el tiempo
+    motor.abrir_trabajo(ctx["slug"], ctx["emp"], doc, _ahora(ahora), ctx["nombre"])                        # aquí empieza a correr el tiempo
     r = motor.estado(ctx["slug"], doc, _ahora(ahora))
     return {"encontrada": bool(r), "factura": r}
 
 
 def nueva(ctx: Dict[str, Any], doc: str, ahora: dt.datetime) -> Dict[str, Any]:
-    motor.abrir_trabajo(ctx["slug"], ctx["emp"], doc, _ahora(ahora))
+    motor.abrir_trabajo(ctx["slug"], ctx["emp"], doc, _ahora(ahora), ctx["nombre"])
     zonas = motor.zonas_de(ctx["slug"], ctx["emp"])
     return {"ok": True, "factura": motor.crear_nueva(ctx["slug"], doc, ctx["emp"], ctx["nombre"], zonas[0] if zonas else "", _ahora(ahora))}
+
+
+def _tramo(desde: Optional[str], ahora: dt.datetime) -> Tuple[str, str]:
+    """Inicio y fin (HH:MM) del tiempo corrido; mínimo un minuto."""
+    fin = store.hhmm(ahora)
+    ini = store.hhmm(dt.datetime.fromisoformat(desde)) if desde and desde[:10] == ahora.date().isoformat() else fin
+    if store.a_min(fin) <= store.a_min(ini):
+        ini = store.hhmm(ahora - dt.timedelta(minutes=1)) if store.a_min(fin) > 0 else "00:00"
+        if store.a_min(fin) <= store.a_min(ini):
+            fin = "00:01"
+    return ini, fin
+
+
+def regresar(ctx: Dict[str, Any], correo: str, ahora: dt.datetime) -> None:
+    """«Regresar»: no tipifica; el tiempo con la factura queda como actividad Operativa de consulta."""
+    ahora = _ahora(ahora)
+    desde = motor.trabajo_desde(ctx["slug"], ctx["emp"])
+    c = motor.regresar_trabajo(ctx["slug"], ctx["emp"], ctx["nombre"], ahora)
+    if not c:
+        return
+    ini, fin = _tramo(desde, ahora)
+    store.actividad(correo, ahora.date().isoformat(), "Operativa", c["doc"], "", ini, fin, "Consulta: no se registró una nueva tipificación.", store.hhmm(ahora), {"est": "Consulta", "medio": ""})
 
 
 def guardar(ctx: Dict[str, Any], correo: str, doc: str, est: str, comentarios: str, medio: str, ahora: dt.datetime) -> Dict[str, Any]:
@@ -63,12 +85,7 @@ def guardar(ctx: Dict[str, Any], correo: str, doc: str, est: str, comentarios: s
     desde = motor.trabajo_desde(ctx["slug"], ctx["emp"])
     r = motor.registrar(ctx["slug"], doc, est, ctx["emp"], ctx["nombre"], ahora, comentarios, medio)      # ValueError si algo no cuadra: no se pierde el tiempo corrido
     motor.cerrar_trabajo(ctx["slug"], ctx["emp"])
-    fin = store.hhmm(ahora)
-    ini = store.hhmm(dt.datetime.fromisoformat(desde)) if desde and desde[:10] == ahora.date().isoformat() else fin
-    if store.a_min(fin) <= store.a_min(ini):
-        ini = store.hhmm(ahora - dt.timedelta(minutes=1)) if store.a_min(fin) > 0 else "00:00"
-        if store.a_min(fin) <= store.a_min(ini):
-            fin = "00:01"
+    ini, fin = _tramo(desde, ahora)
     store.actividad(correo, ahora.date().isoformat(), "Operativa", doc.strip(), "", ini, fin, comentarios.strip(), store.hhmm(ahora), {"est": est, "medio": medio if medio in motor.MEDIOS else ""})
     return r
 

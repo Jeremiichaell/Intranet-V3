@@ -259,6 +259,13 @@ def fac_mov(body: FacMov, request: Request):
     return {"ok": True, "factura": r, "estado": _estado(s)}
 
 
+@router.post("/api/operativo/facturas/regresar")
+def fac_regresar(request: Request):
+    s = _yo(request)
+    fac.regresar(_fac_ctx(s), s["correo"], store.ahora_local())
+    return _estado(s)
+
+
 @router.get("/api/operativo/bitacora.xlsx")
 def bitacora_xlsx(request: Request):
     s = _yo(request)

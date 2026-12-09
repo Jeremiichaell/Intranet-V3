@@ -224,7 +224,7 @@ def buscar_ag(body: BuscarIn, request: Request):
     if not body.doc.strip():
         raise HTTPException(422, "Escribe o pega la factura.")
     _trabajando(c["num"])
-    motor.abrir_trabajo(slug, c["num"], body.doc, _ahora())
+    motor.abrir_trabajo(slug, c["num"], body.doc, _ahora(), c.get("nombre", ""))
     r = motor.estado(slug, body.doc, _ahora())
     return {"encontrada": bool(r), "factura": r}
 
@@ -249,6 +249,15 @@ def mov_ag(body: MovIn, request: Request):
     return {"ok": True, "factura": r}
 
 
+@router.post("/api/mis-facturas/regresar")
+def regresar_ag(request: Request):
+    """Solo estaba consultando: vuelve a «En línea» sin tipificar y ese tiempo se guarda como consulta (parche 19.0.8)."""
+    c, slug, d = _yo(request)
+    r = motor.regresar_trabajo(slug, c["num"], c.get("nombre", ""), _ahora())
+    _en_linea(c["num"])
+    return {"ok": True, "consulta": r}
+
+
 class NuevaIn(BaseModel):
     doc: str = Field(min_length=1, max_length=80)
 
@@ -258,7 +267,7 @@ def nueva_ag(body: NuevaIn, request: Request):
     c, slug, d = _yo(request)
     zonas = motor.zonas_de(slug, c["num"])
     _trabajando(c["num"])
-    motor.abrir_trabajo(slug, c["num"], body.doc, _ahora())
+    motor.abrir_trabajo(slug, c["num"], body.doc, _ahora(), c.get("nombre", ""))
     try:
         r = motor.crear_nueva(slug, body.doc, c["num"], c.get("nombre", ""), zonas[0] if zonas else "", _ahora())
     except ValueError as e:

@@ -58,7 +58,7 @@
    <div class="fx-row"><input id="fx-doc" placeholder="Pega la factura (ej. DF-0020053)" autocomplete="off" aria-label="Factura"><button type="button" class="btn primary" id="fx-bus">Buscar</button></div>
    <p class="err" id="fx-err" hidden></p>
    <p class="fx-chip ok" id="fx-ok-msg" hidden style="margin:10px 0 0"></p>
-   <div id="fx-nf" hidden style="margin-top:12px"><p class="fine" id="fx-nf-t" style="margin:0 0 10px"></p><button type="button" class="btn primary" id="fx-nueva">Marcarla como nueva</button></div>
+   <div id="fx-nf" hidden style="margin-top:12px"><p class="fine" id="fx-nf-t" style="margin:0 0 10px"></p><button type="button" class="btn primary" id="fx-nueva">Marcarla como nueva</button> <button type="button" class="btn ghost" id="fx-reg2">Regresar</button></div>
    <div id="fx-res" hidden>
     <div class="fx-grid" id="fx-info"></div>
     <div class="sec">Historial de esta factura</div><div id="fx-tot" class="muted" style="font-size:12px"></div>
@@ -68,8 +68,8 @@
      <div class="fx-2"><label>Estatus actual<button type="button" id="fx-estb" class="fx-sel" aria-haspopup="listbox">Elige el estatus…</button><select id="fx-est" hidden></select></label><label>Tipo de contacto<select id="fx-med"></select></label></div>
      <div id="fx-chip"></div>
      <label>Comentarios <b style="color:#B94723">(obligatorio)</b><textarea id="fx-com" rows="2" placeholder="Qué pasó y qué sigue"></textarea></label>
-     <div class="fx-row" style="gap:10px"><button type="button" class="btn primary" id="fx-ok">Guardar</button></div>
-     <p class="fine" style="margin:0">El inicio y el fin se calculan solos: corre desde que buscas la factura hasta que la guardas.</p>
+     <div class="fx-row" style="gap:10px"><button type="button" class="btn primary" id="fx-ok">Guardar</button><button type="button" class="btn ghost" id="fx-reg">Regresar</button></div>
+     <p class="fine" style="margin:0">El inicio y el fin se calculan solos: corre desde que buscas la factura hasta que la guardas. Si solo consultabas, pulsa «Regresar»: no hace falta tipificar y ese tiempo queda como consulta.</p>
     </div>
    </div>
   </div>
@@ -177,7 +177,7 @@
     $('fx-info').innerHTML=[['Cliente',f.cliente],['Folio iScala · moneda',(f.folio||'—')+' · '+(f.moneda||'—')],['PO',f.po],['Categoría',f.categoria],['Vendedor',f.vendedor],['Zona',f.zona]].map(function(k){return '<div class="fx-k"><span>'+k[0]+'</span><b>'+esc(k[1]||'—')+'</b></div>'}).join('');
     $('fx-tot').textContent=f.fuera_de_lote?'No venía en ningún lote: se empieza a rastrear desde hoy.':(f.movs.length+' movimientos · '+(f.cerrada?'cerrada · duró '+f.total:'lleva '+fdur((f.total_s||0)+el)+' en total'));
     $('fx-tl').innerHTML=f.movs.map(function(m){var vivo=m.corre;return '<div class="fx-m'+(m.cierra?' cierra':'')+(vivo?' corre':'')+'"><i></i><div><b>'+esc(m.est)+'</b><small>'+esc(m.nombre||'')+' · '+ffecha(m.cuando)+(m.reabre?' · se reabrió':'')+(m.medio?' · '+esc(m.medio):'')+'</small>'+(m.com?'<small>'+esc(m.com)+'</small>':'')+'</div><div class="t">'+(vivo?'lleva '+fdur(m.dur_s+el):esc(m.dur))+'</div></div>'}).join('');
-    var tl=$('fx-tl');tl.scrollTop=tl.scrollHeight;
+    if((f.consultas||[]).length)$('fx-tot').textContent+=' · '+f.consultas.length+' consulta'+(f.consultas.length>1?'s':'')+' sin tipificar (última de '+(f.consultas[f.consultas.length-1].nombre||'—')+')';var tl=$('fx-tl');tl.scrollTop=tl.scrollHeight;
     if(f.actual&&f.actual!=='Sin acción')$('fx-est').value=f.actual;else $('fx-est').value='';fchip()}
   function fxPinta(j){var f=j.facturas,on=!!f&&j.registra_actividades!==false;FXON=on;fxVis();if(!on)return;
     if(!CAT.length){CAT=f.catalogo;$('fx-est').innerHTML='<option value=""></option>'+CAT.map(function(c){return '<option>'+esc(c.nombre)+'</option>'}).join('');$('fx-med').innerHTML='<option value="">—</option>'+(f.medios||[]).map(function(m){return '<option>'+esc(m)+'</option>'}).join('')}
@@ -190,6 +190,8 @@
   $('fx-nueva').onclick=function(){ferr('');api('POST','/api/operativo/facturas/nueva',{doc:$('fx-doc').value.trim()}).then(function(r){FAC=r.factura;T0=Date.now();$('fx-doc').value=FAC.doc;fpinta()}).catch(function(e){ferr(e.message)})};
   $('fx-ok').onclick=function(){if(!FAC)return;ferr('');if(((($('fx-com').value||'').match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g))||[]).length<3){ferr('Escribe un comentario con palabras: qué pasó y qué sigue. No basta con números o signos.');return}if(!$('fx-est').value){ferr('Elige el estatus actual de la factura.');return}
     var b=$('fx-ok');b.disabled=true;api('POST','/api/operativo/facturas/mov',{doc:FAC.doc,est:$('fx-est').value,comentarios:$('fx-com').value,medio:$('fx-med').value}).then(function(r){fxLimpia();var a=$('fx-ok-msg');a.textContent='Guardado. Quedó en tu récord de hoy con el tiempo calculado.';a.hidden=false;setTimeout(function(){a.hidden=true},6000);pinta(r.estado)}).catch(function(e){ferr(e.message)}).then(function(){b.disabled=false})};
+  function fxRegresa(){ferr('');api('POST','/api/operativo/facturas/regresar').then(function(r){fxLimpia();var a=$('fx-ok-msg');a.textContent='Listo: ese tiempo quedó en tu récord como consulta.';a.hidden=false;setTimeout(function(){a.hidden=true},6000);pinta(r)}).catch(function(e){ferr(e.message)})}
+  $('fx-reg').onclick=fxRegresa;$('fx-reg2').onclick=fxRegresa;
   setInterval(function(){if(FAC&&!document.hidden)fpinta()},30000);
 
   function tipo(t){TIPO=t;$('t-op').className=t==='Operativa'?'on':'';$('t-ad').className=t==='Administrativa'?'on':'';$('t-op').setAttribute('aria-checked',String(t==='Operativa'));$('t-ad').setAttribute('aria-checked',String(t==='Administrativa'));$('g-op').hidden=t!=='Operativa';$('g-ad').hidden=t!=='Administrativa';fxVis()}

@@ -668,7 +668,7 @@ def estado(slug: str, doc: str, ahora: dt.datetime) -> Optional[Dict[str, Any]]:
         f = c[0] if len(c) == 1 else None
     if not f:
         return None
-    return dict(f, **_historial(_movs_de(d, f["doc"]), ahora))
+    return dict(f, **_historial(_movs_de(d, f["doc"]), ahora), consultas=[c for c in d.get("consultas", []) if c["doc"] == f["doc"]][-10:])
 
 
 def crear_nueva(slug: str, doc: str, ag: str, nombre: str, zona: str, ahora: dt.datetime) -> Dict[str, Any]:
@@ -718,11 +718,37 @@ def registrar(slug: str, doc: str, est: str, ag: str, nombre: str, ahora: dt.dat
 
 
 # ------------------------------------------------------------------ factura que el ejecutivo tiene abierta (estado «Trabajando»)
-def abrir_trabajo(slug: str, num: str, doc: str, ahora: dt.datetime) -> None:
+def _consulta(d: Dict[str, Any], t: Dict[str, Any], num: str, nombre: str, hasta: dt.datetime) -> Dict[str, Any]:
+    """Tiempo con una factura abierta SIN tipificarla: queda como consulta (parche 19.0.8)."""
+    ini = _t(t["desde"])
+    c = {"doc": t["doc"], "ag": str(num), "nombre": nombre or t.get("nombre", ""), "desde": t["desde"], "hasta": hasta.isoformat(timespec="seconds"), "seg": max(0, int((hasta - ini).total_seconds()))}
+    d.setdefault("consultas", []).append(c)
+    return c
+
+
+def abrir_trabajo(slug: str, num: str, doc: str, ahora: dt.datetime, nombre: str = "") -> None:
+    """Abre la factura que consulta o trabaja. Si ya tenía otra abierta sin tipificar, ese tiempo queda como consulta; si es la misma, el reloj sigue donde iba."""
     with _LOCK:
         d = _cargar(slug)
-        d.setdefault("trabajo", {})[str(num)] = {"doc": doc.strip(), "desde": ahora.isoformat(timespec="seconds")}
+        prev = d.setdefault("trabajo", {}).get(str(num))
+        if prev and prev["doc"] == doc.strip():
+            return
+        if prev:
+            _consulta(d, prev, num, prev.get("nombre", "") or nombre, ahora)
+        d["trabajo"][str(num)] = {"doc": doc.strip(), "desde": ahora.isoformat(timespec="seconds"), "nombre": nombre}
         _guardar(slug, d)
+
+
+def regresar_trabajo(slug: str, num: str, nombre: str, ahora: dt.datetime) -> Optional[Dict[str, Any]]:
+    """«Regresar»: cierra la factura abierta sin pedir tipificación; el tiempo queda como consulta. None si no había ninguna abierta."""
+    with _LOCK:
+        d = _cargar(slug)
+        t = d.get("trabajo", {}).pop(str(num), None)
+        if not t:
+            return None
+        c = _consulta(d, t, num, nombre or t.get("nombre", ""), ahora)
+        _guardar(slug, d)
+    return c
 
 
 def cerrar_trabajo(slug: str, num: str) -> None:
@@ -968,6 +994,17 @@ def bitacora_xlsx(slug: str, nombre_camp: str, ahora: dt.datetime, zonas: Option
         for i in range(1, w.max_column + 1):
             w.column_dimensions[get_column_letter(i)].width = 22
         w.freeze_panes = "A2"
+    wc = wb.create_sheet("Consultas")
+    wc.append(["Fecha y hora (inicio)", "Fecha y hora (fin)", "Quién consultó", "Document", "Minutos"])
+    for c in sorted(d.get("consultas", []), key=lambda x: x["desde"]):
+        if c["doc"] in docs and (not mes or c["desde"][:7] == mes):
+            wc.append([c["desde"].replace("T", " "), c["hasta"].replace("T", " "), nombres.get(c["ag"]) or c.get("nombre") or c["ag"], c["doc"], round(c["seg"] / 60, 1)])
+    for cell in wc[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="1F3A5F")
+    for i in range(1, 6):
+        wc.column_dimensions[get_column_letter(i)].width = 24
+    wc.freeze_panes = "A2"
     proteger_libro(wb)
     b = io.BytesIO()
     wb.save(b)
