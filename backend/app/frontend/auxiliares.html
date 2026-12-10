@@ -984,8 +984,10 @@
     var fm=$('a-tk-fm');fm.hidden=!!(o.completo&&!EDIT[o.tk]);
     if(DETTK!==o.tk){DETTK=o.tk;$('a-tk-seg').value=o.seg||'';$('a-tk-tpw').hidden=!CATG.length;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o.sub);$('a-tk-llego').value=o.llego||'';
       $('a-tk-com').value='';msg('a-tk-fme','');msg('a-tk-come','');tkHist(o.tk)}}
+  /* El navegador devuelve a los campos lo último que se escribió al recargar. Un campo creado por código no se restaura, así que la hora se recrea vacía. */
+  (function(){var v=$('a-tk-llego'),n=document.createElement('input');n.type='time';n.id='a-tk-llego';n.autocomplete='off';n.setAttribute('autocomplete','off');n.name='llego_'+Date.now();v.parentNode.replaceChild(n,v)})();
   function tkLimpia(){DETTK=null;$('a-tk-llego').value='';$('a-tk-seg').value='';$('a-tk-com').value=''}
-  window.addEventListener('pageshow',tkLimpia);setTimeout(tkLimpia,300);
+  window.addEventListener('pageshow',tkLimpia);window.addEventListener('load',tkLimpia);setTimeout(tkLimpia,300);setTimeout(tkLimpia,1500);
   function tkAhora(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};return p(d.getHours())+':'+p(d.getMinutes())}
   function tkDur(seg){var m=Math.floor(Math.max(0,seg)/60),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return d?d+' d'+(h?' '+h+' h':''):(h?h+' h'+(mi?' '+mi+' min':''):mi+' min')}
   function tkMv(m){return '<div class="fx-m'+(m.cierra?' cierra':'')+(m.corre?' corre':'')+'"><i></i><div><b>'+esc(m.estatus||m.que)+'</b><small>'+esc(m.nombre)+' · '+esc(m.cuando)+(m.estatus&&m.que!==m.estatus?' · '+esc(m.que):'')+'</small>'+(m.detalle?'<small>'+esc(m.detalle)+'</small>':'')+'</div><div class="t">'+(m.dur_s==null?'':(m.corre?'lleva '+tkDur(m.dur_s):tkDur(m.dur_s)))+'</div></div>'}
