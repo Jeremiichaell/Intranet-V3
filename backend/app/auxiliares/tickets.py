@@ -323,7 +323,7 @@ def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, s
                 raise store.Conflicto("Contesta las preguntas del ticket: segmento (SMB o Enterprise), tipo (subcategoría) y hora en que llegó.")
             _pon_tipo(s, t, elegido, segmento, now, hora)
             tp = s.get(Tipo, t.id)
-            detalle = " · ".join(x for x in [tp.segmento, tp.categoria, tp.sub, ("llegó a las " + store.local(tp.llego).strftime("%H:%M")) if tp.llego else None] if x)
+            detalle = " · ".join(x for x in [tp.segmento, tp.categoria, tp.sub, ("llegó a las " + store.local(tp.llego).strftime("%I:%M %p").lstrip("0")) if tp.llego else None] if x)
         elif que == "comentario":
             detalle = re.sub(r"\s+", " ", str(texto or "")).strip()
             if len(re.findall(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]", detalle)) < 3:

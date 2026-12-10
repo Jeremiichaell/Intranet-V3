@@ -75,6 +75,7 @@
   .note{margin-top:10px}.note textarea{width:100%;font:inherit;font-size:13.5px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:10px 12px;min-height:64px;background:#fff;color:#1c1e26}
   .note small{color:var(--ink2);font-size:11.5px}
   .fine{font-size:11.5px;line-height:1.55;color:var(--ink3);margin:14px 0 0}
+  .tkhora{display:flex;gap:8px}.tkhora input{flex:1 1 60%;min-width:0}.tkhora select{flex:0 0 38%;min-width:0}
   .tkf{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.tkf select,.tkdlg select{flex:1 1 100%;width:100%;min-width:0;font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:11px 12px;background:#fff;color:#1c1e26}.tkdet{margin-top:12px;border-top:1px dashed rgba(20,30,60,.18);padding-top:10px}.tkfm,.tkcm{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.tkfm label,.tkcm label{font-size:12.5px;font-weight:700;color:var(--ink2)}.tkfm select,.tkfm input,.tkcm textarea{font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:10px 12px;background:#fff;color:#1c1e26;width:100%;box-sizing:border-box}.tkrow{display:grid;grid-template-columns:minmax(120px,1fr) 2.2fr;gap:10px;align-items:end}.tkq{display:flex;flex-direction:column;gap:6px;min-width:0}.tkfm .btn,.tkcm .btn{width:auto;align-self:flex-start}.tkhist summary,.tkbh summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--ink2);padding:4px 0}.tkbh{margin-top:14px}.tkmvs{margin-top:8px}.tkmv{padding:7px 0 7px 12px;border-left:2px solid rgba(20,30,60,.16);margin-left:4px}.tkmv b{font-size:13px;display:block}.tkmv small{display:block;font-size:12px;color:var(--ink2)}.tkmv.c{border-left-color:var(--brand)}.tkdlg{border:0;border-radius:16px;padding:18px;max-width:420px;width:92%}.tkdlg h3{margin:0 0 10px;font-size:16px}.tkdlg .tkacts{margin-top:12px}.tkti{margin:0 0 8px;font-size:13px}.tkti b{font-weight:700}.tkf input{flex:1;min-width:0;font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:11px 12px;background:#fff;color:#1c1e26}
   .tkf .btn{width:auto;white-space:nowrap}
   .tkh2{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}.tkh2 h2{margin:0;font-size:18px}
@@ -974,7 +975,7 @@
     Object.keys(g).forEach(function(k){h+='<optgroup label="'+esc(k)+'">'+g[k].map(function(x){return '<option value="'+esc(x)+'"'+(x===val?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</optgroup>'});sel.innerHTML=h}
   function tkCat(){if(CATP)return;CATP=true;
     api('GET','/api/auxiliares/tickets/catalogo').then(function(r){CATG=r.catalogo||[];DETTK=null}).catch(function(){CATP=false})}
-  function tkTipo(o){var ps=[];if(o.seg)ps.push('<b>'+esc(o.seg)+'</b>');if(o.catg)ps.push(esc(o.catg));if(o.sub)ps.push(esc(o.sub));if(o.llego)ps.push('llegó a las '+esc(o.llego));
+  function tkTipo(o){var ps=[];if(o.seg)ps.push('<b>'+esc(o.seg)+'</b>');if(o.catg)ps.push(esc(o.catg));if(o.sub)ps.push(esc(o.sub));if(o.llego)ps.push('llegó a las '+esc(tkH12(o.llego)));
     return '<p class="fine tkti">'+(ps.length?'Tipo: '+ps.join(' · ')+' ':'<b>Faltan los datos del ticket.</b> ')+(o.completo?tkLnk(o,'tipo','Cambiar'):'')+'</p>'}
   function tkPinta(h){var det=$('a-tk-det'),l=$('a-tk-list');if(det.contains(document.activeElement))return;          /* mientras escribe o elige, la lista no se repinta */
     $('a-tk-hold').appendChild(det);l.innerHTML=h;tkPonDet()}
@@ -982,13 +983,21 @@
     if(!o||!slot){return}
     slot.appendChild(det);
     var fm=$('a-tk-fm');fm.hidden=!!(o.completo&&!EDIT[o.tk]);
-    if(DETTK!==o.tk){DETTK=o.tk;$('a-tk-seg').value=o.seg||'';$('a-tk-tpw').hidden=!CATG.length;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o.sub);$('a-tk-llego').value=o.llego||'';
+    if(DETTK!==o.tk){DETTK=o.tk;$('a-tk-seg').value=o.seg||'';$('a-tk-tpw').hidden=!CATG.length;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o.sub);tkLlegoPon(o.llego);
       $('a-tk-com').value='';msg('a-tk-fme','');msg('a-tk-come','');tkHist(o.tk)}}
   /* El navegador devuelve a los campos lo último que se escribió al recargar. Un campo creado por código no se restaura, así que la hora se recrea vacía. */
-  (function(){var v=$('a-tk-llego'),n=document.createElement('input');n.type='text';n.id='a-tk-llego';n.setAttribute('autocomplete','off');n.setAttribute('inputmode','numeric');n.maxLength=5;n.placeholder='hh:mm (24 horas, ej. 14:35)';n.name='llego_'+Date.now();v.parentNode.replaceChild(n,v);
-    n.addEventListener('input',function(){var d=n.value.replace(/[^\d]/g,'').slice(0,4);n.value=d.length>2?d.slice(0,2)+':'+d.slice(2):d})})();
-  function tkHoraOk(v){var m=/^([01]?\d|2[0-3]):?([0-5]\d)$/.exec((v||'').trim());return m?('0'+m[1]).slice(-2)+':'+m[2]:null}
-  function tkLimpia(){DETTK=null;$('a-tk-llego').value='';$('a-tk-seg').value='';$('a-tk-com').value=''}
+  (function(){var v=$('a-tk-llego'),w=document.createElement('div'),n=document.createElement('input'),ap=document.createElement('select');w.className='tkhora';
+    n.type='text';n.id='a-tk-llego';n.setAttribute('autocomplete','off');n.setAttribute('inputmode','numeric');n.maxLength=5;n.placeholder='hh:mm (ej. 2:35)';n.name='llego_'+Date.now();
+    ap.id='a-tk-ampm';ap.setAttribute('autocomplete','off');ap.setAttribute('aria-label','AM o PM');ap.innerHTML='<option value="">AM / PM</option><option value="AM">AM</option><option value="PM">PM</option>';
+    n.addEventListener('input',function(){var d=n.value.replace(/[^\d]/g,'').slice(0,4);n.value=d.length>2?d.slice(0,d.length-2)+':'+d.slice(-2):d});
+    w.appendChild(n);w.appendChild(ap);v.parentNode.replaceChild(w,v)})();
+  /* Hora en 12 h (texto + AM/PM) → "HH:MM" en 24 h para el servidor. '' si no han puesto nada; 'MAL' si está incompleta o inválida. */
+  function tkLlegoVal(){var t=$('a-tk-llego').value.trim(),ap=$('a-tk-ampm').value;if(!t&&!ap)return '';
+    var m=/^(\d{1,2}):?([0-5]\d)$/.exec(t);if(!m||!ap)return 'MAL';var h=+m[1];if(h<1||h>12)return 'MAL';
+    h=h%12+(ap==='PM'?12:0);return ('0'+h).slice(-2)+':'+m[2]}
+  function tkH12(v){var h=+v.slice(0,2);return (h%12||12)+':'+v.slice(3,5)+' '+(h>=12?'PM':'AM')}
+  function tkLlegoPon(v){if(!v){$('a-tk-llego').value='';$('a-tk-ampm').value='';return}var h=+v.slice(0,2);$('a-tk-ampm').value=h>=12?'PM':'AM';$('a-tk-llego').value=(h%12||12)+':'+v.slice(3,5)}
+  function tkLimpia(){DETTK=null;tkLlegoPon('');$('a-tk-seg').value='';$('a-tk-com').value=''}
   window.addEventListener('pageshow',tkLimpia);window.addEventListener('load',tkLimpia);setTimeout(tkLimpia,300);setTimeout(tkLimpia,1500);
   function tkAhora(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};return p(d.getHours())+':'+p(d.getMinutes())}
   function tkDur(seg){var m=Math.floor(Math.max(0,seg)/60),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return d?d+' d'+(h?' '+h+' h':''):(h?h+' h'+(mi?' '+mi+' min':''):mi+' min')}
@@ -999,8 +1008,8 @@
       var c=h.existe?'<div class="muted" style="font-size:12px;margin-bottom:4px">#'+esc(h.ticket)+' · '+esc(h.agente||'')+(h.seg?' · '+esc(h.seg):'')+(h.sub?' · '+esc(h.sub):'')+'</div>':'';
       if(!dest){var t=$('a-tk-ht');if(t)t.textContent=tot}
       e.innerHTML=(cab?c+(tot?'<div class="muted" style="font-size:12px;margin-bottom:4px">'+tot+'</div>':''):'')+(h.movs.length?h.movs.map(tkMv).join(''):'<p class="fine">'+(cab?'Nadie ha tomado ese ticket todavía.':'Sin movimientos todavía.')+'</p>')}).catch(function(){})}
-  function tkGuardaDatos(){var sg=$('a-tk-seg').value,sb=$('a-tk-tps').value,ll=$('a-tk-llego').value;msg('a-tk-fme','');
-    if(!sg){msg('a-tk-fme','Elige si el ticket es SMB o Enterprise.');return}if(CATG.length&&!sb){msg('a-tk-fme','Elige la subcategoría.');return}if(!ll){msg('a-tk-fme','Pon la hora en que llegó el ticket.');return}if(!tkHoraOk(ll)){msg('a-tk-fme','Escribe la hora así: 14:35 (de 00:00 a 23:59).');return}ll=tkHoraOk(ll);
+  function tkGuardaDatos(){var sg=$('a-tk-seg').value,sb=$('a-tk-tps').value,ll=tkLlegoVal();msg('a-tk-fme','');
+    if(!sg){msg('a-tk-fme','Elige si el ticket es SMB o Enterprise.');return}if(CATG.length&&!sb){msg('a-tk-fme','Elige la subcategoría.');return}if(!ll){msg('a-tk-fme','Pon la hora en que llegó el ticket.');return}if(ll==='MAL'){msg('a-tk-fme','Escribe la hora (por ejemplo 2:35) y elige AM o PM.');return}
     var tk=DETTK;api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'tipo',sub:sb||undefined,seg:sg,llego:ll}).then(function(r){EDIT[tk]=false;if(document.activeElement)document.activeElement.blur();accion(Promise.resolve(r),'a-tk-err');tkHist(tk)}).catch(function(e){msg('a-tk-fme',e.message)})}
   function tkGuardaCom(){var tx=$('a-tk-com').value.trim(),tk=DETTK;msg('a-tk-come','');if(!tx){msg('a-tk-come','Escribe el comentario.');return}
     api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'comentario',texto:tx}).then(function(r){$('a-tk-com').value='';if(document.activeElement)document.activeElement.blur();accion(Promise.resolve(r),'a-tk-err');tkHist(tk);toast('Comentario guardado.')}).catch(function(e){msg('a-tk-come',e.message)})}
@@ -1080,9 +1089,9 @@
     if(b.getAttribute('data-act')==='tipo'){var kk=b.getAttribute('data-tk');EDIT[kk]=!EDIT[kk];pinta();return}
     var tk=b.getAttribute('data-tk'),ac=b.getAttribute('data-act'),ox=tkLista().filter(function(x){return x.tk===tk})[0],pr;
     if(ox&&!ox.completo&&(ac==='espera'||ac==='escalado'||ac==='cerrado')){
-      var sg=$('a-tk-seg').value,sb=$('a-tk-tps').value,ll=$('a-tk-llego').value,fa=[];msg('a-tk-fme','');
+      var sg=$('a-tk-seg').value,sb=$('a-tk-tps').value,ll=tkLlegoVal(),fa=[];msg('a-tk-fme','');
       if(DETTK!==tk){return}
-      if(!sg)fa.push('SMB o Enterprise');if(CATG.length&&!sb)fa.push('la subcategoría');if(!ll)fa.push('la hora en que llegó');else if(!tkHoraOk(ll))fa.push('la hora en formato 14:35');else ll=tkHoraOk(ll);
+      if(!sg)fa.push('SMB o Enterprise');if(CATG.length&&!sb)fa.push('la subcategoría');if(!ll)fa.push('la hora en que llegó');else if(ll==='MAL')fa.push('la hora completa (ej. 2:35 y AM o PM)');
       if(fa.length){msg('a-tk-fme','Antes de elegir el estatus, contesta: '+fa.join(', ')+'.');$('a-tk-fm').scrollIntoView({block:'center'});return}
       pr=api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'tipo',sub:sb||undefined,seg:sg,llego:ll}).then(function(){return api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:ac})});
     }else pr=api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:ac});
