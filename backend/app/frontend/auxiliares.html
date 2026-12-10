@@ -749,7 +749,7 @@
           <div id="a-tk-fm" class="tkfm"><b>Contesta antes de continuar</b>
             <div class="tkrow"><div class="tkq"><label for="a-tk-seg">¿SMB o Enterprise?</label><select id="a-tk-seg" autocomplete="off"><option value="">Elige…</option><option value="SMB">SMB</option><option value="Enterprise">Enterprise</option></select></div>
               <div class="tkq" id="a-tk-tpw"><label for="a-tk-tps" id="a-tk-tpsl">¿Qué tipo de ticket es? (subcategoría)</label><select id="a-tk-tps" autocomplete="off"></select></div></div>
-            <label for="a-tk-llego">Hora en que llegó el ticket <span style="font-weight:400">(la hora real en que entró)</span></label><input type="time" id="a-tk-llego" autocomplete="off">
+            <label for="a-tk-llego">Hora en que llegó el ticket <span style="font-weight:400">(la hora real en que entró)</span></label><input type="text" id="a-tk-llego" autocomplete="off" inputmode="numeric" maxlength="5" placeholder="hh:mm (24 horas, ej. 14:35)" value="">
             <p class="err" id="a-tk-fme" hidden></p><button type="button" class="btn primary" id="a-tk-fmok">Guardar</button></div>
           <div class="sec">Historial de este ticket</div><div id="a-tk-ht" class="muted" style="font-size:12px"></div><div class="fx-tl" id="a-tk-hist"></div>
           <div class="tkcm"><label for="a-tk-com">Comentario</label><textarea id="a-tk-com" autocomplete="off" rows="2" maxlength="1000" placeholder="Qué pasó y qué sigue con este ticket"></textarea>
@@ -985,7 +985,9 @@
     if(DETTK!==o.tk){DETTK=o.tk;$('a-tk-seg').value=o.seg||'';$('a-tk-tpw').hidden=!CATG.length;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o.sub);$('a-tk-llego').value=o.llego||'';
       $('a-tk-com').value='';msg('a-tk-fme','');msg('a-tk-come','');tkHist(o.tk)}}
   /* El navegador devuelve a los campos lo último que se escribió al recargar. Un campo creado por código no se restaura, así que la hora se recrea vacía. */
-  (function(){var v=$('a-tk-llego'),n=document.createElement('input');n.type='time';n.id='a-tk-llego';n.autocomplete='off';n.setAttribute('autocomplete','off');n.name='llego_'+Date.now();v.parentNode.replaceChild(n,v)})();
+  (function(){var v=$('a-tk-llego'),n=document.createElement('input');n.type='text';n.id='a-tk-llego';n.setAttribute('autocomplete','off');n.setAttribute('inputmode','numeric');n.maxLength=5;n.placeholder='hh:mm (24 horas, ej. 14:35)';n.name='llego_'+Date.now();v.parentNode.replaceChild(n,v);
+    n.addEventListener('input',function(){var d=n.value.replace(/[^\d]/g,'').slice(0,4);n.value=d.length>2?d.slice(0,2)+':'+d.slice(2):d})})();
+  function tkHoraOk(v){var m=/^([01]?\d|2[0-3]):?([0-5]\d)$/.exec((v||'').trim());return m?('0'+m[1]).slice(-2)+':'+m[2]:null}
   function tkLimpia(){DETTK=null;$('a-tk-llego').value='';$('a-tk-seg').value='';$('a-tk-com').value=''}
   window.addEventListener('pageshow',tkLimpia);window.addEventListener('load',tkLimpia);setTimeout(tkLimpia,300);setTimeout(tkLimpia,1500);
   function tkAhora(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};return p(d.getHours())+':'+p(d.getMinutes())}
@@ -998,7 +1000,7 @@
       if(!dest){var t=$('a-tk-ht');if(t)t.textContent=tot}
       e.innerHTML=(cab?c+(tot?'<div class="muted" style="font-size:12px;margin-bottom:4px">'+tot+'</div>':''):'')+(h.movs.length?h.movs.map(tkMv).join(''):'<p class="fine">'+(cab?'Nadie ha tomado ese ticket todavía.':'Sin movimientos todavía.')+'</p>')}).catch(function(){})}
   function tkGuardaDatos(){var sg=$('a-tk-seg').value,sb=$('a-tk-tps').value,ll=$('a-tk-llego').value;msg('a-tk-fme','');
-    if(!sg){msg('a-tk-fme','Elige si el ticket es SMB o Enterprise.');return}if(CATG.length&&!sb){msg('a-tk-fme','Elige la subcategoría.');return}if(!ll){msg('a-tk-fme','Pon la hora en que llegó el ticket.');return}
+    if(!sg){msg('a-tk-fme','Elige si el ticket es SMB o Enterprise.');return}if(CATG.length&&!sb){msg('a-tk-fme','Elige la subcategoría.');return}if(!ll){msg('a-tk-fme','Pon la hora en que llegó el ticket.');return}if(!tkHoraOk(ll)){msg('a-tk-fme','Escribe la hora así: 14:35 (de 00:00 a 23:59).');return}ll=tkHoraOk(ll);
     var tk=DETTK;api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'tipo',sub:sb||undefined,seg:sg,llego:ll}).then(function(r){EDIT[tk]=false;if(document.activeElement)document.activeElement.blur();accion(Promise.resolve(r),'a-tk-err');tkHist(tk)}).catch(function(e){msg('a-tk-fme',e.message)})}
   function tkGuardaCom(){var tx=$('a-tk-com').value.trim(),tk=DETTK;msg('a-tk-come','');if(!tx){msg('a-tk-come','Escribe el comentario.');return}
     api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'comentario',texto:tx}).then(function(r){$('a-tk-com').value='';if(document.activeElement)document.activeElement.blur();accion(Promise.resolve(r),'a-tk-err');tkHist(tk);toast('Comentario guardado.')}).catch(function(e){msg('a-tk-come',e.message)})}
@@ -1080,7 +1082,7 @@
     if(ox&&!ox.completo&&(ac==='espera'||ac==='escalado'||ac==='cerrado')){
       var sg=$('a-tk-seg').value,sb=$('a-tk-tps').value,ll=$('a-tk-llego').value,fa=[];msg('a-tk-fme','');
       if(DETTK!==tk){return}
-      if(!sg)fa.push('SMB o Enterprise');if(CATG.length&&!sb)fa.push('la subcategoría');if(!ll)fa.push('la hora en que llegó');
+      if(!sg)fa.push('SMB o Enterprise');if(CATG.length&&!sb)fa.push('la subcategoría');if(!ll)fa.push('la hora en que llegó');else if(!tkHoraOk(ll))fa.push('la hora en formato 14:35');else ll=tkHoraOk(ll);
       if(fa.length){msg('a-tk-fme','Antes de elegir el estatus, contesta: '+fa.join(', ')+'.');$('a-tk-fm').scrollIntoView({block:'center'});return}
       pr=api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'tipo',sub:sb||undefined,seg:sg,llego:ll}).then(function(){return api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:ac})});
     }else pr=api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:ac});
