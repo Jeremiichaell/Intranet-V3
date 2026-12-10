@@ -1577,9 +1577,21 @@
   }
 
   html body .tkmrow{display:flex;align-items:center;gap:12px}html body .tkmrow .tkm{flex:1;margin:0}
-  html body .tkmano{flex:0 0 auto;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:#c4502a;background:linear-gradient(160deg,rgba(255,255,255,.9),rgba(255,255,255,.5));border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 1px 0 #fff,0 6px 18px rgba(40,46,80,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .15s ease,box-shadow .2s ease}
-  html body .tkmano:hover{transform:translateY(-1px) scale(1.05);box-shadow:inset 0 1px 0 #fff,0 10px 22px rgba(232,86,42,.28)}html body .tkmano:active{transform:scale(.94)}
-  html body .tkmano.on{color:#fff;background:linear-gradient(160deg,#ff7a4d,#e8562a);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 22px rgba(232,86,42,.38);cursor:default}
+  html body .tkmano{position:relative;isolation:isolate;overflow:visible;flex:0 0 auto;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:#d0522b;
+    background:radial-gradient(120% 120% at 30% 12%,rgba(255,255,255,.98) 0%,rgba(255,255,255,.55) 42%,rgba(255,190,160,.38) 100%);
+    border:1px solid rgba(255,255,255,.95);backdrop-filter:blur(18px) saturate(210%);-webkit-backdrop-filter:blur(18px) saturate(210%);
+    box-shadow:inset 0 2px 3px rgba(255,255,255,.98),inset 0 -7px 12px rgba(255,140,100,.28),inset 0 0 0 1px rgba(255,255,255,.4),0 12px 26px rgba(232,86,42,.24),0 2px 6px rgba(40,46,80,.12);
+    transition:transform .35s cubic-bezier(.3,1.6,.5,1),box-shadow .25s ease}
+  html body .tkmano::before{content:"";position:absolute;z-index:-1;left:14%;right:14%;top:5%;height:44%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,0));opacity:.85;pointer-events:none}
+  html body .tkmano svg{filter:drop-shadow(0 1px 1px rgba(255,255,255,.8));transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+  html body .tkmano:hover{transform:translateY(-2px) scale(1.08);box-shadow:inset 0 2px 3px #fff,inset 0 -7px 12px rgba(255,140,100,.34),0 18px 34px rgba(232,86,42,.34),0 2px 6px rgba(40,46,80,.12)}
+  html body .tkmano:hover svg{transform:rotate(-12deg) scale(1.08)}
+  html body .tkmano:active{transform:scale(.88,.94);box-shadow:inset 0 4px 10px rgba(232,86,42,.3),0 4px 10px rgba(232,86,42,.2);transition-duration:.12s}
+  html body .tkmano.on{color:#fff;cursor:default;background:radial-gradient(120% 120% at 30% 12%,#ffb08c 0%,#ff7a4d 45%,#e8562a 100%);border-color:rgba(255,255,255,.6);
+    box-shadow:inset 0 2px 3px rgba(255,255,255,.7),inset 0 -8px 14px rgba(160,40,10,.35),0 12px 30px rgba(232,86,42,.5)}
+  html body .tkmano.on::before{opacity:.55}html body .tkmano.on svg{filter:drop-shadow(0 1px 2px rgba(140,40,10,.5))}html body .tkmano.on:hover{transform:none}
+  html body .tkmano.on::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid rgba(255,122,77,.7);animation:tkPing 2.2s ease-out infinite;pointer-events:none}
+  @keyframes tkPing{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.5);opacity:0}}
 </style>
 <div class="card tkcol" data-vista="op" id="fx-card" hidden>
   <div class="day-h"><div><h2>Facturas</h2><div class="muted" id="fx-sub"></div></div></div>
