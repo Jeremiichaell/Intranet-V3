@@ -1580,6 +1580,8 @@
   html body .tkmano{position:relative;flex:0 0 auto;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:#c4502a;background:#fff;border:1px solid rgba(255,255,255,.9);
     box-shadow:0 8px 22px rgba(40,46,80,.12),0 1px 3px rgba(40,46,80,.06);transition:transform .3s cubic-bezier(.3,1.6,.5,1),box-shadow .25s ease}
   html body .tkmano svg{width:24px;height:24px;stroke-width:1.7;transform-origin:60% 90%;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+  html body .aux .tkmano:hover,html body .aux .tkmano:not(:disabled):hover{transform:none!important;scale:none!important;box-shadow:0 8px 22px rgba(40,46,80,.12),0 1px 3px rgba(40,46,80,.06)!important}
+  html body .aux .tkmano.on:hover{box-shadow:0 8px 22px rgba(196,80,42,.22),0 0 0 1px rgba(196,80,42,.18)!important}
   html body .tkmano:active{transform:scale(.92);box-shadow:0 3px 10px rgba(40,46,80,.12)}
   html body .tkmano.on{cursor:default;box-shadow:0 8px 22px rgba(196,80,42,.22),0 0 0 1px rgba(196,80,42,.18)}
   html body .tkmano.on svg{fill:rgba(196,80,42,.16);animation:tkSaluda 2.6s ease-in-out infinite}
