@@ -747,12 +747,12 @@
         <p class="err" id="a-tk-err" hidden></p>
         <div id="a-tk-hold" hidden><div id="a-tk-det" class="tkdet">
           <div id="a-tk-fm" class="tkfm"><b>Contesta antes de continuar</b>
-            <div class="tkrow"><div class="tkq"><label for="a-tk-seg">¿SMB o Enterprise?</label><select id="a-tk-seg"><option value="">Elige…</option><option value="SMB">SMB</option><option value="Enterprise">Enterprise</option></select></div>
-              <div class="tkq" id="a-tk-tpw"><label for="a-tk-tps" id="a-tk-tpsl">¿Qué tipo de ticket es? (subcategoría)</label><select id="a-tk-tps"></select></div></div>
-            <label for="a-tk-llego">Hora en que llegó el ticket <span style="font-weight:400">(la hora real en que entró)</span></label><input type="time" id="a-tk-llego">
+            <div class="tkrow"><div class="tkq"><label for="a-tk-seg">¿SMB o Enterprise?</label><select id="a-tk-seg" autocomplete="off"><option value="">Elige…</option><option value="SMB">SMB</option><option value="Enterprise">Enterprise</option></select></div>
+              <div class="tkq" id="a-tk-tpw"><label for="a-tk-tps" id="a-tk-tpsl">¿Qué tipo de ticket es? (subcategoría)</label><select id="a-tk-tps" autocomplete="off"></select></div></div>
+            <label for="a-tk-llego">Hora en que llegó el ticket <span style="font-weight:400">(la hora real en que entró)</span></label><input type="time" id="a-tk-llego" autocomplete="off">
             <p class="err" id="a-tk-fme" hidden></p><button type="button" class="btn primary" id="a-tk-fmok">Guardar</button></div>
           <div class="sec">Historial de este ticket</div><div id="a-tk-ht" class="muted" style="font-size:12px"></div><div class="fx-tl" id="a-tk-hist"></div>
-          <div class="tkcm"><label for="a-tk-com">Comentario</label><textarea id="a-tk-com" rows="2" maxlength="1000" placeholder="Qué pasó y qué sigue con este ticket"></textarea>
+          <div class="tkcm"><label for="a-tk-com">Comentario</label><textarea id="a-tk-com" autocomplete="off" rows="2" maxlength="1000" placeholder="Qué pasó y qué sigue con este ticket"></textarea>
             <p class="err" id="a-tk-come" hidden></p><button type="button" class="btn ghost" id="a-tk-comok">Guardar comentario</button></div>
         </div></div>
         <div id="a-tk-list" class="tkl"></div>
@@ -984,6 +984,8 @@
     var fm=$('a-tk-fm');fm.hidden=!!(o.completo&&!EDIT[o.tk]);
     if(DETTK!==o.tk){DETTK=o.tk;$('a-tk-seg').value=o.seg||'';$('a-tk-tpw').hidden=!CATG.length;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o.sub);$('a-tk-llego').value=o.llego||'';
       $('a-tk-com').value='';msg('a-tk-fme','');msg('a-tk-come','');tkHist(o.tk)}}
+  function tkLimpia(){DETTK=null;$('a-tk-llego').value='';$('a-tk-seg').value='';$('a-tk-com').value=''}
+  window.addEventListener('pageshow',tkLimpia);setTimeout(tkLimpia,300);
   function tkAhora(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};return p(d.getHours())+':'+p(d.getMinutes())}
   function tkDur(seg){var m=Math.floor(Math.max(0,seg)/60),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return d?d+' d'+(h?' '+h+' h':''):(h?h+' h'+(mi?' '+mi+' min':''):mi+' min')}
   function tkMv(m){return '<div class="fx-m'+(m.cierra?' cierra':'')+(m.corre?' corre':'')+'"><i></i><div><b>'+esc(m.estatus||m.que)+'</b><small>'+esc(m.nombre)+' · '+esc(m.cuando)+(m.estatus&&m.que!==m.estatus?' · '+esc(m.que):'')+'</small>'+(m.detalle?'<small>'+esc(m.detalle)+'</small>':'')+'</div><div class="t">'+(m.dur_s==null?'':(m.corre?'lleva '+tkDur(m.dur_s):tkDur(m.dur_s)))+'</div></div>'}
