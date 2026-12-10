@@ -106,17 +106,26 @@ INTERCOS_CIERRAN = ("Factura enviada", "No envía mesa de control")
 INTERCOS_OPCIONES = ("Factura enviada", "No envía mesa de control", "Pendiente emisión de re-fac y/o cancelación (Diana/OM)")
 
 
+# Complementos (19.0.9): al ejecutivo solo le salen estas cuatro (además de «Sin acción», con la que nace lo que se carga sin estatus). Solo «Complemento enviado» cierra.
+COMPLEMENTOS_CIERRAN = ("Complemento enviado",)
+COMPLEMENTOS_OPCIONES = ("Complemento enviado", "Complemento sin ID / entrada", "Error en complemento", "Error en portal")
+_POR_NOMBRE.update({n: (n in COMPLEMENTOS_CIERRAN, "Mesa de control") for n in COMPLEMENTOS_OPCIONES})      # existen para registrarse, pero no se ofrecen en el catálogo de Facturas
+_RESTRINGIDOS = {"Intercos": (INTERCOS_OPCIONES, INTERCOS_CIERRAN), "Complementos": (COMPLEMENTOS_OPCIONES, COMPLEMENTOS_CIERRAN)}
+
+
 def cierra(est: str, proc: str = "") -> bool:
-    if proc == "Intercos" and est in INTERCOS_OPCIONES + (INICIAL,):
-        return est in INTERCOS_CIERRAN
+    r = _RESTRINGIDOS.get(proc)
+    if r and est in r[0] + (INICIAL,):
+        return est in r[1]
     return bool(_POR_NOMBRE.get(est, (False, ""))[0])
 
 
 def opciones_de(proc: str = "") -> Optional[List[Dict[str, Any]]]:
     """Las tipificaciones que se ofrecen para una factura de ese proceso (None = el catálogo completo). Primero las que cierran."""
-    if proc != "Intercos":
+    r = _RESTRINGIDOS.get(proc)
+    if not r:
         return None
-    return [{"nombre": n, "cierra": cierra(n, proc), "dueno": dueno(n)} for n in sorted(INTERCOS_OPCIONES, key=lambda n: (not cierra(n, proc), _sin_acentos(n)))]
+    return [{"nombre": n, "cierra": cierra(n, proc), "dueno": dueno(n)} for n in sorted(r[0], key=lambda n: (not cierra(n, proc), _sin_acentos(n)))]
 
 
 def dueno(est: str) -> str:
@@ -310,8 +319,10 @@ _ALIAS_PROCESO = {
     "Complementos": {"doc": ["numero", "no complemento", "complemento", "documento"], "cliente": ["nombre receptor", "nombre del receptor", "receptor", "cliente"],
                      "estatus": ["status", "estatus"], "nota": ["comentarios"], "ayuda": ["mesa de ayuda"], "serie": ["serie"]},
 }
-_CORREO_PORTAL = {"enviado por correo": "Factura enviada", "correo": "Factura enviada", "enviado por correo ": "Factura enviada", "correo y portal": "Factura enviada Portal",
-                  "portal y correo": "Factura enviada Portal", "subido a portal": "Factura enviada Portal", "portal": "Factura enviada Portal"}      # lo que se anota en Complementos, llevado a los estatus del catálogo
+_CORREO_PORTAL = {"complemento enviado": "Complemento enviado", "enviado": "Complemento enviado", "enviado por correo": "Complemento enviado", "correo": "Complemento enviado", "correo y portal": "Complemento enviado",
+                  "portal y correo": "Complemento enviado", "subido a portal": "Complemento enviado", "portal": "Complemento enviado",
+                  "complemento sin id entrada": "Complemento sin ID / entrada", "sin id entrada": "Complemento sin ID / entrada", "sin id": "Complemento sin ID / entrada",
+                  "error en complemento": "Error en complemento", "error complemento": "Error en complemento", "error en portal": "Error en portal", "error portal": "Error en portal"}      # lo que se anota en Complementos, llevado a sus cuatro estatus (19.0.9)
 _APODOS = {"gaby": "gabriela", "jan": "janet"}
 
 
@@ -393,9 +404,9 @@ def leer_lote(contenido: bytes, nombre: str, proceso: str = "Facturas") -> Tuple
         crudo = g("estatus")
         nota = g("nota")
         if proceso == "Complementos":
-            est = _CORREO_PORTAL.get(_clave(crudo), "") or (estatus_del_catalogo(crudo) if crudo else "")
+            est = _CORREO_PORTAL.get(_clave(crudo), "")
             if not est and _clave(g("ayuda")) == "ok":
-                est = "OK"                                                                          # «OK» de la Mesa de ayuda sin otro estatus: cuenta como resuelto
+                est = "Complemento enviado"                                                         # «OK» de la Mesa de ayuda sin otro estatus: cuenta como resuelto
             if est and crudo and _clave(crudo) != _clave(est):
                 nota = (f"Complemento: {crudo}." + (f" {nota}" if nota else "")).strip()
             if crudo and not est and _clave(crudo) not in ("pendiente",):
@@ -431,7 +442,7 @@ COLUMNAS_PROCESO = {
                      "MESA DE AYUDA", "Quién lo trabajó"],
 }
 HOJA_PLANTILLA = {"Intercos": "Intercos", "Complementos": "Base"}
-ESTATUS_COMPLEMENTOS = ["Enviado por correo", "Correo y portal", "Subido a portal"]
+ESTATUS_COMPLEMENTOS = list(COMPLEMENTOS_OPCIONES)
 
 
 def plantilla_proceso(proceso: str, equipo: Optional[List[str]] = None) -> Tuple[bytes, str]:
@@ -468,7 +479,7 @@ def plantilla_proceso(proceso: str, equipo: Optional[List[str]] = None) -> Tuple
     cat["A1"].font = Font(bold=True)
     cat["B1"].font = Font(bold=True)
     if proceso == "Complementos":
-        lista = [(n, "Sí") for n in ESTATUS_COMPLEMENTOS]
+        lista = [(n, "Sí" if n in COMPLEMENTOS_CIERRAN else "No") for n in ESTATUS_COMPLEMENTOS]
         colst = "Status "
     else:
         lista = [(n, "Sí" if cierra(n, "Intercos") else "No") for n in sorted(INTERCOS_OPCIONES, key=lambda n: (not cierra(n, "Intercos"), _sin_acentos(n)))]      # Intercos: solo las tipificaciones de Jan
@@ -484,9 +495,9 @@ def plantilla_proceso(proceso: str, equipo: Optional[List[str]] = None) -> Tuple
     pasos = [f"Plantilla de carga · proceso {proceso}", "",
              f"1. Pega tu Excel de {proceso} en la hoja «{HOJA_PLANTILLA[proceso]}», debajo de los encabezados y en ese mismo orden. Si subes tu libro completo se lee la hoja «{HOJA_PLANTILLA[proceso]}».",
              "2. La última columna, «Quién lo trabajó» (naranja), dice quién lo hace: Gaby, Mario, Edith o Janet. Con eso cada pieza viaja al perfil de esa persona y a Producción.",
-             (f"3. «{colst.strip()}» es el estatus. Lo que no traiga estatus de los que resuelven queda pendiente. Resuelven: Enviado por correo, Correo y portal y Subido a portal; también cuenta el «OK» de la Mesa de ayuda."
+             (f"3. «{colst.strip()}» es el estatus. Lo que no traiga estatus de los que resuelven queda pendiente. Opciones: Complemento enviado (resuelve), Complemento sin ID / entrada, Error en complemento y Error en portal; también cuenta el «OK» de la Mesa de ayuda como enviado."
               if proceso == "Complementos" else
-              f"3. «{colst}» es el estatus (lista desplegable). Resuelven solo: Factura enviada, Factura enviada Portal, Fac aceptada en proceso de pago (con y sin portal), Pagado, OK, OK refacturado y Factura de venta. El resto queda pendiente."),
+              f"3. «{colst}» es el estatus (lista desplegable). Opciones: Factura enviada y No envía mesa de control (resuelven) y Pendiente emisión de re-fac y/o cancelación (Diana/OM). Lo que no traiga estatus queda en Sin acción."),
              "4. Una pieza que ya estaba no se duplica: si cambió su estatus o quién la trabaja, vale lo último que subes.",
              "5. Sube el archivo desde Historial de cargas, en la tarjeta del proceso."]
     for linea in pasos:
@@ -724,8 +735,8 @@ def registrar(slug: str, doc: str, est: str, ag: str, nombre: str, ahora: dt.dat
         iso = ahora.isoformat(timespec="seconds")
         if not f:
             raise ValueError("Esa factura no está cargada. Márcala como nueva primero.")
-        if f.get("proc") == "Intercos" and est not in INTERCOS_OPCIONES:
-            raise ValueError("Las facturas de Intercos solo llevan: " + ", ".join(INTERCOS_OPCIONES) + ".")
+        if f.get("proc") in _RESTRINGIDOS and est not in _RESTRINGIDOS[f["proc"]][0]:
+            raise ValueError(f"Las piezas de {f['proc']} solo llevan: " + ", ".join(_RESTRINGIDOS[f["proc"]][0]) + ".")
         previos = _movs_de(d, doc)
         ant = previos[-1] if previos else None
         d["movs"].append({"doc": doc, "est": est, "cuando": iso, "ag": str(ag), "nombre": nombre, "auto": False, "com": comentarios.strip()[:1000], "medio": medio if medio in MEDIOS else "",

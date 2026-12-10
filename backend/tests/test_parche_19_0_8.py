@@ -177,3 +177,24 @@ def test_un_folio_que_ya_estaba_cargado_pasa_a_intercos_al_subir_el_layout_de_in
         assert e["actual"] in ("Sin acción", "Legal")
     assert motor.estado("getnetonboarding", "F-300", t["v"])["actual"] == "Sin acción"                 # lo que se carga sin estatus nace «Sin acción»
     assert motor.estado("getnetonboarding", "F-200", t["v"])["opciones"] is None                      # un folio que no viene en ese Excel no cambia
+
+
+def test_complementos_solo_ofrece_sus_cuatro_estatus(base, tmp_path, monkeypatch):
+    """19.0.9: Complemento enviado (cierra), Complemento sin ID / entrada, Error en complemento y Error en portal. Todo lo demás se rechaza; sin estatus = Sin acción."""
+    motor, t = _prepara(tmp_path, monkeypatch)
+    f, _ = motor.leer_lote(b"Numero,Nombre Receptor,Status\nC-1,ACME,\nC-2,ACME,ERROR EN PORTAL\nC-3,ACME,COMPLEMENTO SIN ID / ENTRADA\n", "c.csv", "Complementos")
+    motor.cargar_lote("getnetonboarding", f, "c.csv", "janet@x.com", "", t["v"], "2026-12-09", {}, "tracker", "Complementos")
+    e = motor.estado("getnetonboarding", "C-1", t["v"])
+    assert [o["nombre"] for o in e["opciones"]] == ["Complemento enviado", "Complemento sin ID / entrada", "Error en complemento", "Error en portal"]
+    assert [o["cierra"] for o in e["opciones"]] == [True, False, False, False]
+    assert e["actual"] == "Sin acción"
+    assert motor.estado("getnetonboarding", "C-2", t["v"])["actual"] == "Error en portal" and motor.estado("getnetonboarding", "C-3", t["v"])["actual"] == "Complemento sin ID / entrada"
+    for malo in ("Legal", "Factura enviada"):
+        try:
+            motor.registrar("getnetonboarding", "C-1", malo, "1", "Mario", t["v"], "no es de complementos")
+            assert False, "debió rechazar"
+        except ValueError as ex:
+            assert "Complementos" in str(ex)
+    assert motor.registrar("getnetonboarding", "C-1", "Error en complemento", "1", "Mario", t["v"], "Salió con error")["cerrada"] is False
+    assert motor.registrar("getnetonboarding", "C-1", "Complemento enviado", "1", "Mario", t["v"], "Ya se envió el complemento")["cerrada"] is True
+    assert all(n not in [c["nombre"] for c in motor.catalogo()] for n in motor.COMPLEMENTOS_OPCIONES)      # el catálogo de Facturas no los ofrece

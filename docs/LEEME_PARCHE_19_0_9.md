@@ -28,8 +28,14 @@ El panel de facturas se repintaba cada 30 s y le devolvía al agente el último 
 - Después de instalar, **hay que volver a subir el Excel de Intercos** (Historial de cargas → proceso Intercos): los folios repetidos se actualizan solos y no se duplica nada.
 - Cambia `app/facturas/motor.py`.
 
+## Complementos: solo cuatro estatus
+- En las piezas que vienen de la **carga de Complementos** solo se ofrecen (al ejecutivo y a Janet, en el panel y en la plantilla de carga): **Complemento enviado** (resuelve la pieza), **Complemento sin ID / entrada**, **Error en complemento** y **Error en portal** (siguen abiertas). Lo que se carga sin estatus nace «Sin acción». El servidor rechaza cualquier otro estatus sobre una pieza de Complementos.
+- En el Excel se reconocen esas cuatro; los estatus que ya se usaban («Enviado por correo», «Correo y portal», «Subido a portal») se cargan como **Complemento enviado**, y el «OK» de la Mesa de ayuda sin otro estatus también cuenta como enviado.
+- Igual que con Intercos: **hay que volver a subir el Excel de Complementos** para que las piezas que ya estaban cargadas pasen a estas opciones. El catálogo de Facturas no cambia.
+- Cambian `app/facturas/motor.py`, `tests/test_parche_19_0_5.py` y `tests/test_parche_19_0_8.py`.
+
 ## Archivos
-`app/auxiliares/store.py`, `app/auxiliares/tickets.py`, `app/routers/auxiliares.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html`, `app/frontend/operativo.html`, `tests/test_parche_19_0_8.py`, `tests/test_tickets_tipo.py`.
+`app/auxiliares/store.py`, `app/auxiliares/tickets.py`, `app/routers/auxiliares.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html`, `app/frontend/operativo.html`, `tests/test_parche_19_0_5.py`, `tests/test_parche_19_0_8.py`, `tests/test_tickets_tipo.py`.
 
 ## Marcha atrás
-Reponer del 19.0.8 los 9 archivos de arriba. Las tablas `aux_ticket_tipo` y `aux_ticket_mov` pueden quedarse (el 19.0.8 no las usa).
+Reponer del 19.0.8 los 10 archivos de arriba. Las tablas `aux_ticket_tipo` y `aux_ticket_mov` pueden quedarse (el 19.0.8 no las usa).

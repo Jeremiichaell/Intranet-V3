@@ -278,7 +278,7 @@ def test_intercos_y_complementos_leen_su_hoja_y_suman_a_quien_los_trabajo(tmp_pa
                             ["3", "MM", 13467, "ELECTRO", None, None, "ok", "Mario"], ["4", "MM", 13468, "OTRO", None, None, None, "Edith"]])
     filas, _ = motor.leer_lote(compl, "c.xlsx", "Complementos")
     assert [f["doc"] for f in filas] == ["RR-28847", "RR-28556", "MM-13467", "MM-13468"]
-    assert [f["estatus"] for f in filas] == ["Factura enviada", "Factura enviada Portal", "OK", ""]
+    assert [f["estatus"] for f in filas] == ["Complemento enviado", "Complemento enviado", "Complemento enviado", ""]      # 19.0.9: Complementos tiene solo sus 4 estatus
     motor.cargar_lote("ir", filas, "c.xlsx", "j@x.com", "", dt.datetime(2026, 12, 7, 9), "2026-12-07", eq, "diaria", "Complementos")
     f = motor._cargar("ir")["facturas"]
     assert f["RR-28847"]["ag"] == "9" and f["RR-28556"]["ag"] == "3" and f["MM-13468"]["ag"] == "" and f["RR-28847"]["proc"] == "Complementos"
