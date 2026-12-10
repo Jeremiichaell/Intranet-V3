@@ -107,6 +107,16 @@ class Ticket(Base):
     cambio = Column(DateTime, nullable=False)                         # UTC, último cambio de estado
 
 
+class TicketTipo(Base):
+    """Tipo del ticket (parche 19.0.8): la categoría y la subcategoría de cierre de la bitácora que el agente elige al tomarlo. Tabla aparte para que se cree sola."""
+    __tablename__ = "aux_ticket_tipo"
+    ticket_id = Column(Integer, primary_key=True)                     # aux_ticket.id
+    campana = Column(String(40), nullable=False, index=True)
+    categoria = Column(String(120), nullable=True)
+    sub = Column(String(300), nullable=False)
+    puesto = Column(DateTime, nullable=False)                         # UTC, cuando se eligió o se cambió
+
+
 _lock = threading.Lock()
 _engines: Dict[str, Any] = {}
 

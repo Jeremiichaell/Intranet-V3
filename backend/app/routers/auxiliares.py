@@ -20,13 +20,15 @@ Cada agente marca en SU campaña (app.campanas.store.campana_de); Site exige la 
 """
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import io
 import logging
 import os
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
 from app.access.profiles import Perfil
@@ -334,11 +336,13 @@ def estado(body: EstadoIn, request: Request):
 
 class TicketIn(BaseModel):
     ticket: str = Field(min_length=1, max_length=20)
+    sub: Optional[str] = Field(default=None, max_length=300)
 
 
 class TicketAccionIn(BaseModel):
     ticket: str = Field(min_length=1, max_length=20)
     accion: str = Field(min_length=3, max_length=10)
+    sub: Optional[str] = Field(default=None, max_length=300)
 
 
 class TicketParamsIn(BaseModel):
@@ -362,14 +366,14 @@ def _agente_con_tickets(request: Request) -> Dict[str, Any]:
 @router.post("/api/auxiliares/ticket/iniciar")
 def ticket_iniciar(body: TicketIn, request: Request):
     c = _agente_con_tickets(request)
-    _acc(tickets.tomar, c["num"], body.ticket)
+    _acc(tickets.tomar, c["num"], body.ticket, None, body.sub)
     return _yo(c)
 
 
 @router.post("/api/auxiliares/ticket/accion")
 def ticket_accion(body: TicketAccionIn, request: Request):
     c = _agente_con_tickets(request)
-    _acc(tickets.accion, c["num"], body.ticket, body.accion)
+    _acc(tickets.accion, c["num"], body.ticket, body.accion, None, body.sub)
     return _yo(c)
 
 
@@ -405,6 +409,34 @@ def tickets_en_vivo(camp: str, request: Request):
     if not tickets.activo(camp):
         return {"activo": False}
     return tickets.panel(camp)
+
+
+@router.get("/api/auxiliares/tickets/catalogo")
+def ticket_catalogo(request: Request):
+    """Las subcategorías de la bitácora entre las que el agente elige el tipo de su ticket."""
+    _agente_con_tickets(request)
+    return {"catalogo": tickets.catalogo()}
+
+
+@router.get("/api/auxiliares/{camp}/tickets/concentrado.csv")
+def tickets_concentrado(camp: str, request: Request, desde: Optional[str] = None, hasta: Optional[str] = None):
+    """Concentrado descargable de los tickets que declararon los agentes (con su subcategoría y su estatus). Por omisión, los últimos 31 días."""
+    _supervisor(request, camp)
+    if not tickets.activo(camp):
+        raise HTTPException(404, "Los tickets todavía no están habilitados en esta campaña.")
+    h = store.hoy()
+    try:
+        fin = dt.date.fromisoformat(hasta) if hasta else dt.date.fromisoformat(h)
+        ini = dt.date.fromisoformat(desde) if desde else fin - dt.timedelta(days=31)
+    except ValueError:
+        raise HTTPException(422, "Las fechas van como AAAA-MM-DD.")
+    if ini > fin:
+        raise HTTPException(422, "La fecha de inicio es posterior a la final.")
+    filas = tickets.concentrado(camp, ini.isoformat(), fin.isoformat())
+    buf = io.StringIO()
+    csv.writer(buf).writerows(filas)
+    nombre = f"tickets_{camp}_{ini.isoformat()}_{fin.isoformat()}.csv"
+    return Response(content="\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
 
 
 def _sin_factura_abierta(num: str) -> None:

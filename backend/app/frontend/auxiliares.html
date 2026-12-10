@@ -75,7 +75,7 @@
   .note{margin-top:10px}.note textarea{width:100%;font:inherit;font-size:13.5px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:10px 12px;min-height:64px;background:#fff;color:#1c1e26}
   .note small{color:var(--ink2);font-size:11.5px}
   .fine{font-size:11.5px;line-height:1.55;color:var(--ink3);margin:14px 0 0}
-  .tkf{display:flex;gap:8px;align-items:stretch}.tkf input{flex:1;min-width:0;font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:11px 12px;background:#fff;color:#1c1e26}
+  .tkf{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.tkf select,.tkdlg select{flex:1 1 100%;width:100%;min-width:0;font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:11px 12px;background:#fff;color:#1c1e26}.tkdlg{border:0;border-radius:16px;padding:18px;max-width:420px;width:92%}.tkdlg h3{margin:0 0 10px;font-size:16px}.tkdlg .tkacts{margin-top:12px}.tkti{margin:0 0 8px;font-size:13px}.tkti b{font-weight:700}.tkf input{flex:1;min-width:0;font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:11px 12px;background:#fff;color:#1c1e26}
   .tkf .btn{width:auto;white-space:nowrap}
   .tkh2{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}.tkh2 h2{margin:0;font-size:18px}
   .tkl{display:grid;gap:8px;margin-top:14px}
@@ -739,12 +739,16 @@
       <div class="card tkcol" data-vista="op" id="a-tkcol" hidden>
         <div class="tkh2"><div><h2>Mis tickets</h2><div class="muted" id="a-tk-cnt"></div></div></div>
         <form id="a-tk-form" class="tkf" autocomplete="off">
+          <label class="sr" for="a-tk-sub">Tipo de ticket</label>
+          <select id="a-tk-sub" hidden><option value="">¿Qué tipo de ticket es? (subcategoría)</option></select>
           <label class="sr" for="a-tk-num">Número del ticket</label>
           <input id="a-tk-num" inputmode="numeric" maxlength="12" placeholder="Número del ticket">
           <button class="btn primary" id="a-tk-go" type="submit">Tomar ticket</button>
         </form>
         <p class="fine" id="a-tk-off" hidden style="margin:8px 0 0">Para tomar un ticket vuelve a «En línea».</p>
         <p class="err" id="a-tk-err" hidden></p>
+        <dialog id="a-tk-tpd" class="tkdlg"><h3>Tipo del ticket #<span id="a-tk-tpn"></span></h3><select id="a-tk-tps" aria-label="Tipo de ticket"></select><p class="err" id="a-tk-tpe" hidden></p>
+          <div class="tkacts"><button type="button" class="btn ghost" id="a-tk-tpc">Cancelar</button><button type="button" class="btn primary" id="a-tk-tpok">Guardar tipo</button></div></dialog>
         <div id="a-tk-list" class="tkl"></div>
         <p class="fine" id="a-tk-vacio" hidden>Aún no tomas ningún ticket. Pega el número, pulsa «Tomar ticket» y aparece aquí; puedes llevar varios a la vez y cambiarte entre ellos.</p>
         <div id="a-tk-done-w" hidden><div class="sec">Terminados hoy</div><div class="log" id="a-tk-done"></div></div>
@@ -957,6 +961,13 @@
   var NVC={rojo:'var(--s-tkt)',ambar:'var(--s-aux)',verde:'var(--good)'};
   function tkLnk(o,act,txt){return '<button type="button" class="tklnk" data-act="'+act+'" data-tk="'+esc(o.tk)+'">'+txt+'</button>'}
   function tkBtn(o,act,txt,tipo){return '<button type="button" class="btn '+tipo+'" data-act="'+act+'" data-tk="'+esc(o.tk)+'">'+txt+'</button>'}
+  /* ---- Tipo del ticket (parche 19.0.8): la subcategoría de la bitácora ---- */
+  var CATG=[],CATP=false,TKTP=null;
+  function tkOpc(sel,ph,val){var g={},h='<option value="">'+ph+'</option>';CATG.forEach(function(c){(g[c.catg]=g[c.catg]||[]).push(c.sub)});
+    Object.keys(g).forEach(function(k){h+='<optgroup label="'+esc(k)+'">'+g[k].map(function(x){return '<option value="'+esc(x)+'"'+(x===val?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</optgroup>'});sel.innerHTML=h}
+  function tkCat(){if(CATP)return;CATP=true;
+    api('GET','/api/auxiliares/tickets/catalogo').then(function(r){CATG=r.catalogo||[];var s=$('a-tk-sub');tkOpc(s,'¿Qué tipo de ticket es? (subcategoría)','');s.hidden=!CATG.length}).catch(function(){CATP=false})}
+  function tkTipo(o){return '<p class="fine tkti">'+(o.sub?'Tipo: <b>'+esc(o.catg||'')+(o.catg?' · ':'')+esc(o.sub)+'</b> ':'<b>Sin tipo.</b> ')+tkLnk(o,'tipo',o.sub?'Cambiar':'Elegir tipo')+'</p>'}
   function tkCuerpo(o,n,T){
     var el=tkVen(o,n),tt=tkTrab(o,n),nv=tkNv(tt,T),tr=Math.round(tt),b='',t='';
     if(o.estado==='trabajando'){
@@ -978,7 +989,7 @@
     else{
       b+='<p class="fine tkm">Se pasó de '+T.tope+' min sin decidir y quedó «sin cerrar». Llevas '+tr+' min trabajados. Elige cómo está.</p>'+
         '<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Cerrado','primary')+'</div>'}
-    return '<div class="tki-b">'+b+'</div>'}
+    return '<div class="tki-b">'+tkTipo(o)+b+'</div>'}
   function pintaTkCol(id,n){
     var T=Y&&Y.tickets,col=$('a-tkcol'),vc=$('a-vchip');vc.hidden=true;
     if(!T||!T.activo||!Y.mod||id==='off'){col.hidden=true;return}
@@ -987,7 +998,7 @@
     var ord={trabajando:0,venc:1,espera:2};
     ab.sort(function(x,y){return (ord[x.estado]-ord[y.estado])||(tkVen(y,n)-tkVen(x,n))||(x.tomado-y.tomado)});
     $('a-tk-cnt').textContent=T.trabajando+' de '+T.max+' trabajando'+(T.espera?' · '+T.espera+' en espera':'')+(T.sin_cerrar?' · '+T.sin_cerrar+' sin cerrar':'');
-    var puede=(id==='on'||id==='tkt');
+    var puede=(id==='on'||id==='tkt');if(puede)tkCat();
     $('a-tk-form').hidden=!puede;$('a-tk-off').hidden=puede;$('a-tk-go').textContent=T.trabajando>=T.max?'Sin cupo ('+T.max+')':'Tomar ticket';
     if(NUEVO&&ab.some(function(o){return o.tk===NUEVO})){SEL=NUEVO;NUEVO=null}
     if(!SEL||!ab.some(function(o){return o.tk===SEL}))SEL=ab.length?ab[0].tk:null;
@@ -1021,10 +1032,16 @@
       return '<div><span class="h">#'+esc(o.tk)+'</span><span class="sw" style="background:'+e[1]+'"></span>'+e[0]+(o.ext?' · renovado '+o.ext+(o.ext===1?' vez':' veces'):'')+'<span class="d">'+hm(tkTrab(o,n))+'</span></div>'}).join('')}
   $('a-tk-form').addEventListener('submit',function(e){e.preventDefault();var v=$('a-tk-num').value.trim().replace(/^#/,'');msg('a-tk-err','');
     if(!/^\d{4,9}$/.test(v)){msg('a-tk-err','Pega el número del ticket (solo dígitos, por ejemplo 490412).');return}
-    NUEVO=v;accion(api('POST','/api/auxiliares/ticket/iniciar',{ticket:v}),'a-tk-err');$('a-tk-num').value=''});
+    var sb=$('a-tk-sub').value;if(CATG.length&&!sb){msg('a-tk-err','Elige qué tipo de ticket es (la subcategoría).');return}
+    NUEVO=v;accion(api('POST','/api/auxiliares/ticket/iniciar',{ticket:v,sub:sb||undefined}),'a-tk-err');$('a-tk-num').value='';$('a-tk-sub').value=''});
+  $('a-tk-tpc').addEventListener('click',function(){$('a-tk-tpd').close()});
+  $('a-tk-tpok').addEventListener('click',function(){var sb=$('a-tk-tps').value;msg('a-tk-tpe','');if(!sb){msg('a-tk-tpe','Elige la subcategoría.');return}
+    api('POST','/api/auxiliares/ticket/accion',{ticket:TKTP,accion:'tipo',sub:sb}).then(function(r){$('a-tk-tpd').close();accion(Promise.resolve(r),'a-tk-err')}).catch(function(e){msg('a-tk-tpe',e.message)})});
   $('a-tk-list').addEventListener('click',function(e){
     var s=e.target.closest('button[data-sel]');if(s){SEL=(SEL===s.getAttribute('data-sel'))?null:s.getAttribute('data-sel');pinta();return}
     var b=e.target.closest('button[data-act]');if(!b)return;
+    if(b.getAttribute('data-act')==='tipo'){TKTP=b.getAttribute('data-tk');var o=tkLista().filter(function(x){return x.tk===TKTP})[0];
+      $('a-tk-tpn').textContent=TKTP;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o&&o.sub);msg('a-tk-tpe','');$('a-tk-tpd').showModal();return}
     var tk=b.getAttribute('data-tk'),ac=b.getAttribute('data-act'),pr=api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:ac});
     accion(pr,'a-tk-err');
     if(ac==='cerrado'||ac==='escalado')pr.then(function(){toast('Ticket #'+tk+(ac==='cerrado'?' cerrado':' escalado')+': liberaste un cupo y tu supervisor ya lo ve.')}).catch(function(){})});
@@ -1471,7 +1488,7 @@
     :root:not([data-theme=light]) .fx-o.on{background:rgba(255,140,90,.2);color:#ffb08e}
     :root:not([data-theme=light]) .fx-chip.ok,:root:not([data-theme=light]) .fx-g.ok{color:#6fdc8c}
     :root:not([data-theme=light]) .fx-g.pe{color:#ffb08e}
-    :root:not([data-theme=light]) .note textarea,:root:not([data-theme=light]) .mi-f input,:root:not([data-theme=light]) .tkf input,:root:not([data-theme=light]) #a-txt{background:rgba(255,255,255,.09);color:#f1f2f6;border:1px solid rgba(255,255,255,.28)}
+    :root:not([data-theme=light]) .note textarea,:root:not([data-theme=light]) .mi-f input,:root:not([data-theme=light]) .tkf input,:root:not([data-theme=light]) .tkf select,:root:not([data-theme=light]) .tkdlg select,:root:not([data-theme=light]) #a-txt{background:rgba(255,255,255,.09);color:#f1f2f6;border:1px solid rgba(255,255,255,.28)}
   }
 </style>
 <div class="card tkcol" data-vista="op" id="fx-card" hidden>

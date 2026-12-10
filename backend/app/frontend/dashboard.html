@@ -21507,7 +21507,7 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
     var P = D.params, t = D.tiles, hh = new Date();
     var tile = function (n, l, c) { return '<div class="alv-tile"><span class="n"' + (c ? ' style="color:' + c + '"' : '') + '>' + n + '</span><span class="l">' + l + '</span></div>'; };
     HOST.innerHTML = '<div class="alv-card"><div class="alv-bar"><div><h3>Tickets en vivo · Conekta Experts</h3><p class="sub" style="margin:2px 0 0">Actualizado ' + hh.toLocaleTimeString('es-MX') + ' · se actualiza solo cada 5 s</p></div><div style="display:flex;gap:8px;align-items:center">' +
-      (P.observacion ? '<span class="tkv-obs">Modo observación: se mide, no se avisa</span>' : '') + (Object.keys(ABIERTAS).some(function (k) { return ABIERTAS[k]; }) ? '<button class="tkv-btn" data-a="cerrar">Contraer todo</button>' : '') + (ES_DIR ? '<button class="tkv-btn" data-a="cfg">Parámetros</button>' : '') + '</div></div>' +
+      (P.observacion ? '<span class="tkv-obs">Modo observación: se mide, no se avisa</span>' : '') + '<button class="tkv-btn" data-a="desc" title="Descarga todos los tickets con su categoría, subcategoría y estatus">Descargar tipificaciones</button>' + (Object.keys(ABIERTAS).some(function (k) { return ABIERTAS[k]; }) ? '<button class="tkv-btn" data-a="cerrar">Contraer todo</button>' : '') + (ES_DIR ? '<button class="tkv-btn" data-a="cfg">Parámetros</button>' : '') + '</div></div>' +
       '<div class="alv-tiles">' + tile(t.libres, 'En línea libres', '#0a7a0a') + tile(t.trabajando, 'Tickets trabajando') + tile(t.en_espera, 'En espera') + tile(t.apoyo, 'Piden apoyo', t.apoyo ? '#d92d20' : '') + tile(t.sin_pc, 'Sin 1.er contacto (> ' + P.pc_meta + ' min)', t.sin_pc ? '#a85400' : '') + '</div>' +
       sig(D) + '<table class="tkv-tabla"><thead><tr><th>Agente</th><th>Estado</th><th>Atendiendo / capacidad</th><th>Hoy</th><th>Acción</th></tr></thead><tbody>' + D.agentes.map(function (a) { return fila(a, P); }).join('') + '</tbody></table>' +
       '<div class="help">Verde: menos de ' + P.ambar + ' min · ámbar: desde ' + P.ambar + ' min (se le pregunta al agente si necesita ayuda) · rojo: desde ' + P.rojo + ' min · a los ' + P.tope + ' min se le pregunta «¿sigues con este ticket?» y, si no responde, regresa solo a «En línea». Cada agente puede llevar hasta '+P.max+' tickets a la vez; el semáforo es de cada ticket. «Puede tomar» sugiere a quien tiene cupo y menos tickets trabajando.</div></div>' +
@@ -21528,6 +21528,13 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
     var fr = e.target.closest('tr.tkv-row');
     if (fr && !e.target.closest('[data-a]')) { var nm = fr.getAttribute('data-num'); ABIERTAS[nm] = !ABIERTAS[nm]; pinta(); return; }
     var b = e.target.closest('[data-a]'); if (!b) return; var a = b.getAttribute('data-a');
+    if (a === 'desc') {
+      var hoyS = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }, fin0 = hoyS.getFullYear() + '-' + z(hoyS.getMonth() + 1) + '-' + z(hoyS.getDate()), ini0 = hoyS.getFullYear() + '-' + z(hoyS.getMonth() + 1) + '-01';
+      var d1 = window.prompt('Descargar tickets desde (AAAA-MM-DD):', ini0); if (!d1) return;
+      var d2 = window.prompt('Hasta (AAAA-MM-DD):', fin0); if (!d2) return;
+      window.location.href = '/api/auxiliares/conekta/tickets/concentrado.csv?desde=' + encodeURIComponent(d1.trim()) + '&hasta=' + encodeURIComponent(d2.trim());
+      return;
+    }
     if (a === 'cerrar') { ABIERTAS = {}; pinta(); return; }
     if (a === 'cfg') { CFG = !CFG; MSG = ''; pinta(); return; }
     if (a === 'guardar' && !GUARDANDO) {

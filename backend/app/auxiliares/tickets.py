@@ -29,6 +29,7 @@ from app.asistencia import store as astore
 from app.auxiliares import roster, store
 
 Ticket = store.Ticket
+Tipo = store.TicketTipo
 DEFECTO: Dict[str, Any] = {"ambar": 20, "rojo": 30, "tope": 35, "gracia": 2, "pc_meta": 15, "max": 6, "observacion": False, "aviso": "combinado"}
 AVISOS = ("combinado", "cada")                               # combinado: pidió ayuda, o 2 rojos del mismo agente en 2 h · cada: con cada rojo
 ABIERTOS = ("trabajando", "espera", "venc")
@@ -143,9 +144,79 @@ def _sincroniza_estado(num: str, now: dt.datetime) -> None:
         store.cambiar(num, "on", None, now)
 
 
-def tomar(num: str, ticket: Any, now: Optional[dt.datetime] = None) -> Dict[str, Any]:
+# ---------------------------------------------------------------- tipo del ticket (subcategoría de la bitácora)
+ESTATUS_TXT = {"trabajando": "Trabajando", "espera": "En espera de respuesta", "escalado": "Escalado", "cerrado": "Cerrado", "venc": "Sin cerrar"}
+
+
+def catalogo() -> List[Dict[str, Any]]:
+    """Las subcategorías de cierre de la bitácora (pestaña Tipificaciones), en el orden de la hoja: [{catg, sub, sla, est}]. [] si no hay catálogo cargado."""
+    try:
+        from app.bitacora import fuente
+        filas = fuente.catalogo_tipificaciones()
+    except Exception:                                                         # noqa: BLE001  (sin catálogo el ticket se toma sin tipo; nunca tumba la pantalla)
+        return []
+    out: List[Dict[str, Any]] = []
+    vistos = set()
+    for v in filas:
+        sub = v.get("Subcategoría (Tipificación de Cierre)") or v.get("Subcategoría")
+        if not sub or str(sub).strip().lower() in vistos:
+            continue
+        vistos.add(str(sub).strip().lower())
+        out.append({"catg": str(v.get("Categoría") or "").strip(), "sub": str(sub).strip(), "sla": str(v.get("SLA Esperado") or "").strip(), "est": str(v.get("Estatus Esperado") or "").strip()})
+    return out
+
+
+def CATALOGO_OBLIGA() -> bool:
+    return bool(catalogo())
+
+
+def _tipo_valido(sub: Any) -> Optional[Dict[str, Any]]:
+    """La entrada del catálogo que corresponde a lo elegido (sin importar mayúsculas), o None si no mandaron nada. Algo que no está en el catálogo se rechaza."""
+    t = str(sub or "").strip()
+    if not t:
+        return None
+    for c in catalogo():
+        if c["sub"].lower() == t.lower():
+            return c
+    raise store.Conflicto("Esa subcategoría no está en el catálogo de Tipificaciones. Elígela de la lista.")
+
+
+def _pon_tipo(s: Any, t: Any, c: Dict[str, Any], now: dt.datetime) -> None:
+    fila = s.get(Tipo, t.id)
+    if fila is None:
+        s.add(Tipo(ticket_id=t.id, campana=t.campana, categoria=c["catg"], sub=c["sub"], puesto=now))
+    else:
+        fila.categoria, fila.sub, fila.puesto = c["catg"], c["sub"], now
+
+
+def _tipos_de(s: Any, ids: List[int]) -> Dict[int, Any]:
+    if not ids:
+        return {}
+    return {x.ticket_id: x for x in s.execute(select(Tipo).where(Tipo.ticket_id.in_(ids))).scalars()}
+
+
+def concentrado(camp: str, desde: str, hasta: str, now: Optional[dt.datetime] = None) -> List[List[Any]]:
+    """Todos los tickets de la campaña entre dos fechas (día en que se tomaron), con su categoría y subcategoría: la primera fila son los encabezados."""
+    now = now or store.ahora()
+    cat = {c["sub"].lower(): c for c in catalogo()}
+    with contextlib.closing(store.sesion()) as s:
+        filas = list(s.execute(select(Ticket).where(Ticket.campana == camp, Ticket.fecha >= desde, Ticket.fecha <= hasta).order_by(Ticket.fecha, Ticket.tomado, Ticket.id)).scalars())
+        tipos = _tipos_de(s, [t.id for t in filas])
+    out: List[List[Any]] = [["Fecha", "No. de Empleado", "Agente", "Ticket", "Categoría", "Subcategoría (Tipificación de Cierre)", "Estatus", "SLA Esperado", "Estatus Esperado",
+                             "Hora que lo tomó", "Hora de fin", "Minutos trabajados", "Minutos al primer contacto", "Pidió ayuda", "Veces que renovó"]]
+    for t in filas:
+        tp = tipos.get(t.id)
+        c = cat.get(tp.sub.lower()) if tp else None
+        out.append([t.fecha, t.num, t.nombre, t.ticket, tp.categoria if tp else "", tp.sub if tp else "", ESTATUS_TXT.get(t.estado, t.estado), (c or {}).get("sla", ""), (c or {}).get("est", ""),
+                    store.local(t.tomado).strftime("%H:%M"), store.local(t.fin).strftime("%H:%M") if t.fin else "", round(_trabajado(t, now), 1),
+                    "" if t.pc is None else round((t.pc - t.tomado).total_seconds() / 60.0, 1), "Sí" if t.ay else "No", int(t.ext or 0)])
+    return out
+
+
+def tomar(num: str, ticket: Any, now: Optional[dt.datetime] = None, sub: Any = None) -> Dict[str, Any]:
     now = now or store.ahora()
     tk = validar_ticket(ticket)
+    elegido = _tipo_valido(sub)
     d = store.dia_de(num, store.hoy(now), now)
     if d["estado"] not in ("on", "tkt"):
         raise store.Conflicto("Para trabajar un ticket tienes que estar «En línea».")
@@ -162,18 +233,26 @@ def tomar(num: str, ticket: Any, now: Optional[dt.datetime] = None) -> Dict[str,
             raise store.Conflicto(f"Ya tienes {p['max']} tickets trabajando a la vez. Deja en espera, escala o cierra alguno antes de tomar otro.")
         if propio is not None:                                              # lo retoma (estaba en espera o se le pasó la ventana)
             propio.estado, propio.t0, propio.cambio = "trabajando", now, now
+            if elegido:
+                _pon_tipo(s, propio, elegido, now)
         else:
+            if CATALOGO_OBLIGA() and not elegido:
+                raise store.Conflicto("Elige qué tipo de ticket es (la subcategoría) antes de tomarlo.")
             ev = store._abierto(s, num)
-            s.add(Ticket(campana=ev.campana if ev else store.campana_de(num), num=num, nombre=ev.nombre if ev else num, fecha=store.hoy(now), ticket=tk, estado="trabajando",
-                         tomado=now, t0=now, trab_s=0.0, ext=0, cambio=now))
+            nuevo = Ticket(campana=ev.campana if ev else store.campana_de(num), num=num, nombre=ev.nombre if ev else num, fecha=store.hoy(now), ticket=tk, estado="trabajando",
+                           tomado=now, t0=now, trab_s=0.0, ext=0, cambio=now)
+            s.add(nuevo)
+            s.flush()
+            if elegido:
+                _pon_tipo(s, nuevo, elegido, now)
         s.commit()
     _sincroniza_estado(num, now)
     return store.dia_de(num, store.hoy(now), now)
 
 
-def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None) -> Dict[str, Any]:
+def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, sub: Any = None) -> Dict[str, Any]:
     now = now or store.ahora()
-    if que not in ("respondi", "ayuda", "sigo", "espera", "retomar", "cerrado", "escalado"):
+    if que not in ("respondi", "ayuda", "sigo", "espera", "retomar", "cerrado", "escalado", "tipo"):
         raise store.Conflicto("Esa acción no existe.")
     tk = validar_ticket(ticket)
     p = params()
@@ -182,7 +261,12 @@ def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None) -
         t = s.execute(select(Ticket).where(Ticket.num == num, Ticket.ticket == tk, Ticket.estado.in_(ABIERTOS)).order_by(Ticket.id.desc())).scalars().first()
         if t is None:
             raise store.Conflicto(f"No tienes el ticket #{tk} abierto.")
-        if que == "respondi":
+        if que == "tipo":
+            elegido = _tipo_valido(sub)
+            if not elegido:
+                raise store.Conflicto("Elige el tipo de ticket (la subcategoría).")
+            _pon_tipo(s, t, elegido, now)
+        elif que == "respondi":
             t.pc = t.pc or now
         elif que == "ayuda":
             t.ay = t.ay or now
@@ -254,8 +338,8 @@ def _filas_del_agente(s: Any, num: str, fecha: str) -> List[Any]:
     return list(s.execute(select(Ticket).where(Ticket.num == num, or_(Ticket.fecha == fecha, Ticket.estado.in_(ABIERTOS))).order_by(Ticket.tomado, Ticket.id)).scalars())
 
 
-def _ficha(t: Any, now: dt.datetime) -> Dict[str, Any]:
-    return {"tk": t.ticket, "estado": t.estado, "ventana": round(_ventana(t, now), 1), "t0": round(store.minutos(t.t0), 2) if t.t0 else None,
+def _ficha(t: Any, now: dt.datetime, tipo: Optional[Any] = None) -> Dict[str, Any]:
+    return {"sub": tipo.sub if tipo else None, "catg": tipo.categoria if tipo else None, "tk": t.ticket, "estado": t.estado, "ventana": round(_ventana(t, now), 1), "t0": round(store.minutos(t.t0), 2) if t.t0 else None,
             "trab": round(_trabajado(t, now), 1), "tomado": round(store.minutos(t.tomado), 2), "dia": t.fecha, "pc": t.pc is not None,
             "pc_min": None if t.pc is None else round((t.pc - t.tomado).total_seconds() / 60.0, 1), "ayuda": t.ay is not None, "ext": int(t.ext or 0),
             "fin": round(store.minutos(t.fin), 2) if t.fin else None}
@@ -271,11 +355,12 @@ def para_pantalla(camp: str, num: str, now: Optional[dt.datetime] = None) -> Dic
         expirar(s, num, now)                                                # lo que ya se venció (p. ej. si cerró la pantalla) se marca antes de mostrarlo
         s.commit()
         filas = _filas_del_agente(s, num, store.hoy(now))
-        lista = [_ficha(t, now) for t in filas]
+        tipos = _tipos_de(s, [t.id for t in filas])
+        lista = [_ficha(t, now, tipos.get(t.id)) for t in filas]
     rep, ultimo = _reporte()
     with contextlib.closing(store.sesion()) as s:
         decl = _declarados_del_dia(_filas_del_agente(s, num, store.hoy(now)), store.hoy(now))
-    return {"activo": True, "ambar": p["ambar"], "rojo": p["rojo"], "tope": p["tope"], "gracia": p["gracia"], "pc_meta": p["pc_meta"], "max": p["max"],
+    return {"activo": True, "ambar": p["ambar"], "rojo": p["rojo"], "tope": p["tope"], "gracia": p["gracia"], "pc_meta": p["pc_meta"], "max": p["max"], "pide_tipo": CATALOGO_OBLIGA(),
             "trabajando": sum(1 for t in lista if t["estado"] == "trabajando"), "espera": sum(1 for t in lista if t["estado"] == "espera"),
             "sin_cerrar": sum(1 for t in lista if t["estado"] == "venc"), "lista": lista, "conc": conciliar(num, decl, rep, ultimo, store.hoy(now))}
 
