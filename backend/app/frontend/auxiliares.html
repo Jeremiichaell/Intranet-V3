@@ -999,11 +999,12 @@
   function tkLnk(o,act,txt){return '<button type="button" class="tklnk" data-act="'+act+'" data-tk="'+esc(o.tk)+'">'+txt+'</button>'}
   function tkBtn(o,act,txt,tipo){return '<button type="button" class="btn '+tipo+'" data-act="'+act+'" data-tk="'+esc(o.tk)+'">'+txt+'</button>'}
   /* ---- Datos, comentarios e historial del ticket (parche 19.0.8) ---- */
-  var CATG=[],CATP=false,DETTK=null,EDIT={},HIST_T=0;
+  var CATG=[],CATP=false,DETTK=null,EDIT={},HIST_T=0,DRAFT={};      /* DRAFT: lo que el agente lleva escrito en cada ticket; no se pierde por cambiar de ticket ni por el tiempo */
+  function tkGuardaBorrador(tk){if(!tk)return;DRAFT[tk]={seg:$('a-tk-seg').value,sub:$('a-tk-tps').value,ll:$('a-tk-llego').value,ap:$('a-tk-ampm').value,com:$('a-tk-com').value}}
   function tkOpc(sel,ph,val){var g={},h='<option value="">'+ph+'</option>';CATG.forEach(function(c){(g[c.catg]=g[c.catg]||[]).push(c.sub)});
     Object.keys(g).forEach(function(k){h+='<optgroup label="'+esc(k)+'">'+g[k].map(function(x){return '<option value="'+esc(x)+'"'+(x===val?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</optgroup>'});sel.innerHTML=h}
   function tkCat(){if(CATP)return;CATP=true;
-    api('GET','/api/auxiliares/tickets/catalogo').then(function(r){CATG=r.catalogo||[];DETTK=null}).catch(function(){CATP=false})}
+    api('GET','/api/auxiliares/tickets/catalogo').then(function(r){CATG=r.catalogo||[];tkGuardaBorrador(DETTK);DETTK=null}).catch(function(){CATP=false})}
   function tkTipo(o){var ps=[];if(o.seg)ps.push('<b>'+esc(o.seg)+'</b>');if(o.catg)ps.push(esc(o.catg));if(o.sub)ps.push(esc(o.sub));if(o.llego)ps.push('llegó a las '+esc(tkH12(o.llego)));
     return '<p class="fine tkti">'+(ps.length?'Tipo: '+ps.join(' · ')+' ':'<b>Faltan los datos del ticket.</b> ')+(o.completo?tkLnk(o,'tipo','Cambiar'):'')+'</p>'}
   function tkPinta(h){var det=$('a-tk-det'),l=$('a-tk-list');if(det.contains(document.activeElement))return;          /* mientras escribe o elige, la lista no se repinta */
@@ -1012,8 +1013,9 @@
     if(!o||!slot){return}
     slot.appendChild(det);
     var fm=$('a-tk-fm');fm.hidden=!!(o.completo&&!EDIT[o.tk]);
-    if(DETTK!==o.tk){DETTK=o.tk;$('a-tk-seg').value=o.seg||'';$('a-tk-tpw').hidden=!CATG.length;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o.sub);tkLlegoPon(o.llego);
-      $('a-tk-com').value='';msg('a-tk-fme','');msg('a-tk-come','');tkHist(o.tk)}}
+    if(DETTK!==o.tk){tkGuardaBorrador(DETTK);DETTK=o.tk;$('a-tk-seg').value=o.seg||'';$('a-tk-tpw').hidden=!CATG.length;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o.sub);tkLlegoPon(o.llego);
+      $('a-tk-com').value='';msg('a-tk-fme','');msg('a-tk-come','');var b=DRAFT[o.tk];if(b){if(b.seg)$('a-tk-seg').value=b.seg;if(b.sub)$('a-tk-tps').value=b.sub;if(b.ll||b.ap){$('a-tk-llego').value=b.ll;$('a-tk-ampm').value=b.ap}if(b.com)$('a-tk-com').value=b.com}
+      tkHist(o.tk)}}
   /* El navegador devuelve a los campos lo último que se escribió al recargar. Un campo creado por código no se restaura, así que la hora se recrea vacía. */
   (function(){var v=$('a-tk-llego'),w=document.createElement('div'),n=document.createElement('input'),ap=document.createElement('select');w.className='tkhora';
     n.type='text';n.id='a-tk-llego';n.setAttribute('autocomplete','off');n.setAttribute('inputmode','numeric');n.maxLength=5;n.placeholder='hh:mm (ej. 2:35)';n.name='llego_'+Date.now();
@@ -1125,7 +1127,7 @@
     if(txt&&(esEst||ac==='retomar'))ps.push({ticket:tk,accion:'comentario',texto:txt});
     ps.push({ticket:tk,accion:ac});
     pr=ps.reduce(function(p,body){return p.then(function(){return api('POST','/api/auxiliares/ticket/accion',body)})},Promise.resolve());
-    if(conForm)pr.then(function(){EDIT[tk]=false}).catch(function(){});
+    if(conForm)pr.then(function(){EDIT[tk]=false;delete DRAFT[tk]}).catch(function(){});
     if(txt)pr.then(function(){$('a-tk-com').value=''}).catch(function(){});
     accion(pr,'a-tk-err');pr.then(function(){tkHist(tk)}).catch(function(){});
     if(ac==='ayuda_baja')pr.then(function(){toast('Bajaste la mano: tu supervisor ya no verá el aviso.')}).catch(function(){});
