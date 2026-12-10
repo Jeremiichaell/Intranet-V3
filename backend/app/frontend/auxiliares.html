@@ -749,11 +749,11 @@
           <div id="a-tk-fm" class="tkfm"><b>Contesta antes de continuar</b>
             <div class="tkrow"><div class="tkq"><label for="a-tk-seg">¿SMB o Enterprise?</label><select id="a-tk-seg"><option value="">Elige…</option><option value="SMB">SMB</option><option value="Enterprise">Enterprise</option></select></div>
               <div class="tkq" id="a-tk-tpw"><label for="a-tk-tps" id="a-tk-tpsl">¿Qué tipo de ticket es? (subcategoría)</label><select id="a-tk-tps"></select></div></div>
-            <label for="a-tk-llego">Hora en que llegó el ticket</label><input type="time" id="a-tk-llego">
+            <label for="a-tk-llego">Hora en que llegó el ticket <span style="font-weight:400">(la hora real en que entró)</span></label><input type="time" id="a-tk-llego">
             <p class="err" id="a-tk-fme" hidden></p><button type="button" class="btn primary" id="a-tk-fmok">Guardar</button></div>
+          <div class="sec">Historial de este ticket</div><div id="a-tk-ht" class="muted" style="font-size:12px"></div><div class="fx-tl" id="a-tk-hist"></div>
           <div class="tkcm"><label for="a-tk-com">Comentario</label><textarea id="a-tk-com" rows="2" maxlength="1000" placeholder="Qué pasó y qué sigue con este ticket"></textarea>
             <p class="err" id="a-tk-come" hidden></p><button type="button" class="btn ghost" id="a-tk-comok">Guardar comentario</button></div>
-          <div class="sec">Historial de este ticket</div><div id="a-tk-ht" class="muted" style="font-size:12px"></div><div class="fx-tl" id="a-tk-hist"></div>
         </div></div>
         <div id="a-tk-list" class="tkl"></div>
         <details class="tkbh"><summary>Ver el historial de otro ticket</summary><form id="a-tk-bhf" class="tkf" autocomplete="off"><input id="a-tk-bhn" inputmode="numeric" maxlength="12" placeholder="Número del ticket"><button class="btn ghost" type="submit">Ver historial</button></form><div id="a-tk-bhr" class="fx-tl" style="max-height:260px"></div></details>
@@ -982,7 +982,7 @@
     if(!o||!slot){return}
     slot.appendChild(det);
     var fm=$('a-tk-fm');fm.hidden=!!(o.completo&&!EDIT[o.tk]);
-    if(DETTK!==o.tk){DETTK=o.tk;$('a-tk-seg').value=o.seg||'';$('a-tk-tpw').hidden=!CATG.length;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o.sub);$('a-tk-llego').value=o.llego||tkAhora();
+    if(DETTK!==o.tk){DETTK=o.tk;$('a-tk-seg').value=o.seg||'';$('a-tk-tpw').hidden=!CATG.length;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o.sub);$('a-tk-llego').value=o.llego||'';
       $('a-tk-com').value='';msg('a-tk-fme','');msg('a-tk-come','');tkHist(o.tk)}}
   function tkAhora(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};return p(d.getHours())+':'+p(d.getMinutes())}
   function tkDur(seg){var m=Math.floor(Math.max(0,seg)/60),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return d?d+' d'+(h?' '+h+' h':''):(h?h+' h'+(mi?' '+mi+' min':''):mi+' min')}
@@ -1001,28 +1001,30 @@
   $('a-tk-fmok').addEventListener('click',tkGuardaDatos);$('a-tk-comok').addEventListener('click',tkGuardaCom);
   $('a-tk-bhf').addEventListener('submit',function(e){e.preventDefault();var v=$('a-tk-bhn').value.trim().replace(/^#/,'');if(!/^\d{4,9}$/.test(v)){$('a-tk-bhr').innerHTML='<p class="fine">Pega el número del ticket (solo dígitos).</p>';return}tkHist(v,$('a-tk-bhr'),true)});
   setInterval(function(){if(DETTK&&!document.hidden)tkHist(DETTK)},20000);
+  /* Orden de la tarjeta (pedido de Jeremy): ticket trabajando → SMB/Enterprise, tipo y hora de llegada → historial → comentario → estatus (espera, escalado, resuelto). */
   function tkCuerpo(o,n,T){
-    var el=tkVen(o,n),tt=tkTrab(o,n),nv=tkNv(tt,T),tr=Math.round(tt),b='',t='';
+    var el=tkVen(o,n),tt=tkTrab(o,n),nv=tkNv(tt,T),tr=Math.round(tt),top='',bot='',t='';
+    var aviso=o.completo?'':'<p class="fine tkm">Antes de elegir el estatus, contesta SMB o Enterprise, el tipo de ticket y la hora en que llegó.</p>';
     if(o.estado==='trabajando'){
-      b+='<div class="tkbar"><i style="width:'+Math.min(100,tt/T.tope*100)+'%;background:'+NVC[nv]+'"></i><u style="left:'+(T.ambar/T.tope*100)+'%"></u><u style="left:'+(T.rojo/T.tope*100)+'%"></u></div>';
+      top+='<div class="tkbar"><i style="width:'+Math.min(100,tt/T.tope*100)+'%;background:'+NVC[nv]+'"></i><u style="left:'+(T.ambar/T.tope*100)+'%"></u><u style="left:'+(T.rojo/T.tope*100)+'%"></u></div>';
       t='Llevas '+Math.floor(tt)+' min trabajados en total'+(Math.floor(tt)!==Math.floor(el)?' ('+Math.floor(el)+' desde que lo retomaste)':'')+(o.ext?' · renovado '+o.ext+(o.ext===1?' vez':' veces'):'')+'.'+(nv==='ambar'?' ¿Necesitas ayuda? Pídela con un clic.':(nv==='rojo'?' Tu supervisor lo ve; si lo necesitas, pide ayuda.':''))+
         (o.pc?' Primer contacto a los '+Math.round(o.pc_min)+' min.':' Aún sin primer contacto.')+(o.ayuda?' Pediste ayuda: tu supervisor ya lo sabe.':'');
-      b+='<p class="fine tkm">'+t+'</p>';
-      b+='<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Resuelto','primary')+'</div>'+(o.completo?'':'<p class="fine tkm">Antes de elegir, contesta las preguntas de abajo (SMB o Enterprise, subcategoría y hora).</p>');
+      top+='<p class="fine tkm">'+t+'</p>';
       var a1=(o.pc?'':tkLnk(o,'respondi','Marcar primer contacto'))+(o.ayuda?'':tkLnk(o,'ayuda','Pedir ayuda al supervisor'));
-      if(a1)b+='<div class="tklnks">'+a1+'</div>';
+      if(a1)top+='<div class="tklnks">'+a1+'</div>';
       if(el>=T.tope){var left=Math.max(0,(T.tope+T.gracia-el)*60);
-        b+='<div class="tksigo" role="alert"><b>¿Sigues con este ticket?</b><span>Si no respondes, pasa a «sin cerrar» en '+hms(left).slice(3)+'.</span><div class="tkacts">'+tkBtn(o,'sigo','Sí, sigo con él','primary')+'</div></div>';
+        top+='<div class="tksigo" role="alert"><b>¿Sigues con este ticket?</b><span>Si no respondes, pasa a «sin cerrar» en '+hms(left).slice(3)+'.</span><div class="tkacts">'+tkBtn(o,'sigo','Sí, sigo con él','primary')+'</div></div>';
         if(left<=0&&!TKREC[o.tk]){TKREC[o.tk]=1;latir(true)}}
       else TKREC[o.tk]=0;
+      bot='<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Resuelto','primary')+'</div>'+aviso;
     }else if(o.estado==='espera'){
-      b+='<p class="fine tkm">En espera de respuesta del cliente. Llevas '+tr+' min trabajados en total'+(o.pc?'; primer contacto a los '+Math.round(o.pc_min)+' min':'')+'.</p>'+
-        '<div class="tkacts">'+tkBtn(o,'retomar','Retomar','primary')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Resuelto','ghost')+'</div>'+(o.completo?'':'<p class="fine tkm">Antes de elegir, contesta las preguntas de abajo (SMB o Enterprise, subcategoría y hora).</p>')+
-        '<p class="fine tkm">Escalado o cerrado termina tu gestión: el ticket ya no vuelve a tu lista y liberas un cupo.</p>'}
+      top+='<p class="fine tkm">En espera de respuesta del cliente. Llevas '+tr+' min trabajados en total'+(o.pc?'; primer contacto a los '+Math.round(o.pc_min)+' min':'')+'.</p>';
+      bot='<div class="tkacts">'+tkBtn(o,'retomar','Retomar','primary')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Resuelto','ghost')+'</div>'+aviso+
+        '<p class="fine tkm">Escalado o resuelto termina tu gestión: el ticket ya no vuelve a tu lista y liberas un cupo.</p>'}
     else{
-      b+='<p class="fine tkm">Se pasó de '+T.tope+' min sin decidir y quedó «sin cerrar». Llevas '+tr+' min trabajados. Elige cómo está.</p>'+
-        '<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Resuelto','primary')+'</div>'+(o.completo?'':'<p class="fine tkm">Antes de elegir, contesta las preguntas de abajo (SMB o Enterprise, subcategoría y hora).</p>')}
-    return '<div class="tki-b">'+tkTipo(o)+b+'<div class="tkslot"></div></div>'}
+      top+='<p class="fine tkm">Se pasó de '+T.tope+' min sin decidir y quedó «sin cerrar». Llevas '+tr+' min trabajados. Elige cómo está.</p>';
+      bot='<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Resuelto','primary')+'</div>'+aviso}
+    return '<div class="tki-b">'+top+(o.completo?tkTipo(o):'')+'<div class="tkslot"></div>'+bot+'</div>'}
   function pintaTkCol(id,n){
     var T=Y&&Y.tickets,col=$('a-tkcol'),vc=$('a-vchip');vc.hidden=true;
     if(!T||!T.activo||!Y.mod||id==='off'){col.hidden=true;return}
