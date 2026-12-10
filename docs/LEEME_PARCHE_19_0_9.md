@@ -13,7 +13,7 @@ El panel de facturas se repintaba cada 30 s y le devolvía al agente el último 
 - **Historial de movimientos de cada ticket**, con el mismo diseño que el historial de facturas de IR (línea de tiempo con el total y cuánto duró cada estatus): quién lo tomó, qué datos registró, cuándo lo dejó en espera, lo retomó, lo escaló o lo resolvió, y cada comentario, con hora. Los agentes de la campaña lo ven en la tarjeta («Historial del ticket») y pueden consultar el de cualquier otro ticket con «Ver el historial de otro ticket».
 - **Bitácora descargable.** En **Historial de cargas** hay una tarjeta «Bitácora de tickets de los agentes» (desde / hasta → Descargar), y el mismo botón sigue en el panel «Tickets en vivo». Baja un CSV (abre en Excel) con fecha, agente, ticket, segmento, categoría, subcategoría, estatus, SLA y estatus esperados, hora que llegó, hora que lo tomó, minutos que tardó en tomarlo, hora de fin, minutos trabajados, minutos al primer contacto, si pidió ayuda, renovaciones y comentarios.
 - No pide SQL: las tablas nuevas (`aux_ticket_tipo`, `aux_ticket_mov`) se crean solas. Los tickets tomados antes del parche salen sin segmento, categoría ni hora de llegada.
-- Archivos: `app/auxiliares/store.py`, `app/auxiliares/tickets.py`, `app/routers/auxiliares.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html`, `tests/test_tickets_tipo.py`.
+- Archivos: `app/facturas/motor.py`, `app/auxiliares/store.py`, `app/auxiliares/tickets.py`, `app/routers/auxiliares.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html`, `tests/test_tickets_tipo.py`.
 
 
 ## La manita: avisar al supervisor que necesito ayuda
@@ -23,8 +23,13 @@ El panel de facturas se repintaba cada 30 s y le devolvía al agente el último 
 - Servidor: `GET /api/auxiliares/{campaña}/tickets/ayudas` (solo supervisor/Dirección). No hay tablas nuevas.
 - El primer contacto ya no se marca desde la pantalla del agente (la columna queda vacía en la bitácora descargable).
 
+## Intercos: los folios que ya estaban cargados también quedan con las 3 tipificaciones
+- Al subir el Excel de **Intercos**, un folio que ya existía (cargado antes como Facturas, o en una carga anterior) conservaba su proceso viejo y seguía mostrando **todas** las tipificaciones. Ahora el layout de Intercos manda: esos folios pasan a Intercos y solo ofrecen **Factura enviada**, **No envía mesa de control** y **Pendiente emisión de re-fac y/o cancelación (Diana/OM)**. Lo que se carga sin estatus nace «Sin acción».
+- Después de instalar, **hay que volver a subir el Excel de Intercos** (Historial de cargas → proceso Intercos): los folios repetidos se actualizan solos y no se duplica nada.
+- Cambia `app/facturas/motor.py`.
+
 ## Archivos
 `app/auxiliares/store.py`, `app/auxiliares/tickets.py`, `app/routers/auxiliares.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html`, `app/frontend/operativo.html`, `tests/test_parche_19_0_8.py`, `tests/test_tickets_tipo.py`.
 
 ## Marcha atrás
-Reponer del 19.0.8 los 8 archivos de arriba. Las tablas `aux_ticket_tipo` y `aux_ticket_mov` pueden quedarse (el 19.0.8 no las usa).
+Reponer del 19.0.8 los 9 archivos de arriba. Las tablas `aux_ticket_tipo` y `aux_ticket_mov` pueden quedarse (el 19.0.8 no las usa).

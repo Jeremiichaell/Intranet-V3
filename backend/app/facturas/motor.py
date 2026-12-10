@@ -599,6 +599,8 @@ def cargar_lote(slug: str, filas: List[Dict[str, str]], archivo: str, autor: str
         for f in filas:
             doc = f["doc"]
             if doc in d["facturas"]:
+                if proceso != "Facturas":
+                    d["facturas"][doc]["proc"] = proceso                 # el layout de Intercos / Complementos manda: un folio que ya estaba cargado pasa a ese proceso (y a sus tipificaciones)
                 est_f = f.get("estatus")
                 previos = _movs_de(d, doc)
                 ant = previos[-1] if previos else None

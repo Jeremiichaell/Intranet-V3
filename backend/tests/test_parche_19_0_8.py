@@ -163,3 +163,17 @@ def test_el_repintado_cada_30s_no_pisa_el_estatus_elegido():
         t = (base / nombre).read_text(encoding="utf-8")
         assert "FAC._tocada=true" in t.replace(" ", "")
         assert "!f._tocada" in t
+
+
+def test_un_folio_que_ya_estaba_cargado_pasa_a_intercos_al_subir_el_layout_de_intercos(base, tmp_path, monkeypatch):
+    """El folio ya existía (cargado antes como Facturas); al subir el Excel de Intercos con ese folio, solo le salen las 3 tipificaciones de Jan."""
+    motor, t = _prepara(tmp_path, monkeypatch)
+    assert motor.estado("getnetonboarding", "F-100", t["v"])["opciones"] is None
+    f, _ = motor.leer_lote(b"Document,Cust_Name,Zona,Estatus\nF-100,ACME,DF,\nF-300,NUEVA,DF,\n", "intercos.csv")
+    motor.cargar_lote("getnetonboarding", f, "intercos.csv", "janet@x.com", "", t["v"], "2026-12-09", {}, "tracker", "Intercos")
+    for doc in ("F-100", "F-300"):
+        e = motor.estado("getnetonboarding", doc, t["v"])
+        assert [o["nombre"] for o in e["opciones"]] == ["Factura enviada", "No envía mesa de control", "Pendiente emisión de re-fac y/o cancelación (Diana/OM)"]
+        assert e["actual"] in ("Sin acción", "Legal")
+    assert motor.estado("getnetonboarding", "F-300", t["v"])["actual"] == "Sin acción"                 # lo que se carga sin estatus nace «Sin acción»
+    assert motor.estado("getnetonboarding", "F-200", t["v"])["opciones"] is None                      # un folio que no viene en ese Excel no cambia
