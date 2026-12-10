@@ -1,0 +1,30 @@
+# Parche 19.0.9 · Tickets de Conekta (preguntas, comentarios, historial, bitácora, manita de ayuda) y tipificador de facturas
+
+Se instala sobre el 19.0.8. No hay que correr SQL: las dos tablas nuevas (`aux_ticket_tipo`, `aux_ticket_mov`) las crea el sistema al arrancar.
+
+## Tipificador de facturas: el estatus elegido ya no se regresa solo
+El panel de facturas se repintaba cada 30 s y le devolvía al agente el último estatus guardado (por ejemplo «Factura enviada») mientras redactaba el comentario. Ahora, una vez que el agente elige un estatus, se respeta sin límite de tiempo hasta que guarde o regrese la factura. Aplica en el modo operativo y en Auxiliares. Archivos: `app/frontend/operativo.html`, `app/frontend/auxiliares.html`.
+
+## Tickets de Conekta: preguntas, comentarios, historial y bitácora descargable
+- **Orden de la tarjeta:** ticket trabajando → SMB/Enterprise y tipo (en el mismo renglón) y hora de llegada → historial del ticket → comentario → estatus (En espera de cliente, Escalado, Resuelto).
+- **Preguntas dentro de la tarjeta del ticket.** El agente pega el número y pulsa «Tomar ticket»; en la tarjeta le salen tres preguntas: **¿SMB o Enterprise?**, **¿qué tipo de ticket es?** (las 125 subcategorías de la pestaña Tipificaciones de la bitácora, agrupadas por categoría) y **a qué hora llegó el ticket** (un reloj). La hora llega vacía a propósito: el agente tiene que poner la hora real en que entró el ticket. Los botones **En espera de cliente / Escalado / Resuelto** están siempre activos: si el agente los pulsa sin haber contestado las preguntas, se le avisa qué falta; si ya las llenó, se guardan y se aplica el estatus en un solo clic (el servidor tampoco acepta el estatus sin esos datos). Con «Cambiar» corrige sus respuestas.
+- La hora de llegada no la ve nadie más que Dirección en la bitácora: con ella se calcula cuánto tardó el agente en tomar el ticket. Si la hora que pone todavía no ha llegado, se toma como de ayer (tickets de la noche anterior).
+- **Comentarios.** Cada ticket tiene su caja de comentario (qué pasó y qué sigue; con palabras, no solo números).
+- **Historial de movimientos de cada ticket**, con el mismo diseño que el historial de facturas de IR (línea de tiempo con el total y cuánto duró cada estatus): quién lo tomó, qué datos registró, cuándo lo dejó en espera, lo retomó, lo escaló o lo resolvió, y cada comentario, con hora. Los agentes de la campaña lo ven en la tarjeta («Historial del ticket») y pueden consultar el de cualquier otro ticket con «Ver el historial de otro ticket».
+- **Bitácora descargable.** En **Historial de cargas** hay una tarjeta «Bitácora de tickets de los agentes» (desde / hasta → Descargar), y el mismo botón sigue en el panel «Tickets en vivo». Baja un CSV (abre en Excel) con fecha, agente, ticket, segmento, categoría, subcategoría, estatus, SLA y estatus esperados, hora que llegó, hora que lo tomó, minutos que tardó en tomarlo, hora de fin, minutos trabajados, minutos al primer contacto, si pidió ayuda, renovaciones y comentarios.
+- No pide SQL: las tablas nuevas (`aux_ticket_tipo`, `aux_ticket_mov`) se crean solas. Los tickets tomados antes del parche salen sin segmento, categoría ni hora de llegada.
+- Archivos: `app/auxiliares/store.py`, `app/auxiliares/tickets.py`, `app/routers/auxiliares.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html`, `tests/test_tickets_tipo.py`.
+
+
+## La manita: avisar al supervisor que necesito ayuda
+
+- En la tarjeta del ticket (agente de Conekta) se quitaron «Marcar primer contacto» y «Pedir ayuda al supervisor». Ahora hay una **manita**: al pulsarla el supervisor recibe una **notificación flotante** en su panel («Fulano necesita ayuda · Ticket #… · lo pidió a las …») con el botón «Enterado».
+- La notificación sale en cualquier sección del dashboard (Supervisor y Dirección) y se quita sola cuando el ticket se resuelve o se escala. Se revisa cada 6 segundos.
+- Servidor: `GET /api/auxiliares/{campaña}/tickets/ayudas` (solo supervisor/Dirección). No hay tablas nuevas.
+- El primer contacto ya no se marca desde la pantalla del agente (la columna queda vacía en la bitácora descargable).
+
+## Archivos
+`app/auxiliares/store.py`, `app/auxiliares/tickets.py`, `app/routers/auxiliares.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html`, `app/frontend/operativo.html`, `tests/test_parche_19_0_8.py`, `tests/test_tickets_tipo.py`.
+
+## Marcha atrás
+Reponer del 19.0.8 los 8 archivos de arriba. Las tablas `aux_ticket_tipo` y `aux_ticket_mov` pueden quedarse (el 19.0.8 no las usa).
