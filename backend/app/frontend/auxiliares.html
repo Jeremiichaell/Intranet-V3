@@ -75,7 +75,7 @@
   .note{margin-top:10px}.note textarea{width:100%;font:inherit;font-size:13.5px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:10px 12px;min-height:64px;background:#fff;color:#1c1e26}
   .note small{color:var(--ink2);font-size:11.5px}
   .fine{font-size:11.5px;line-height:1.55;color:var(--ink3);margin:14px 0 0}
-  .tkf{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.tkf select,.tkdlg select{flex:1 1 100%;width:100%;min-width:0;font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:11px 12px;background:#fff;color:#1c1e26}.tkdlg{border:0;border-radius:16px;padding:18px;max-width:420px;width:92%}.tkdlg h3{margin:0 0 10px;font-size:16px}.tkdlg .tkacts{margin-top:12px}.tkti{margin:0 0 8px;font-size:13px}.tkti b{font-weight:700}.tkf input{flex:1;min-width:0;font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:11px 12px;background:#fff;color:#1c1e26}
+  .tkf{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.tkf select,.tkdlg select{flex:1 1 100%;width:100%;min-width:0;font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:11px 12px;background:#fff;color:#1c1e26}.tkdet{margin-top:12px;border-top:1px dashed rgba(20,30,60,.18);padding-top:10px}.tkfm,.tkcm{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.tkfm label,.tkcm label{font-size:12.5px;font-weight:700;color:var(--ink2)}.tkfm select,.tkfm input,.tkcm textarea{font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:10px 12px;background:#fff;color:#1c1e26;width:100%;box-sizing:border-box}.tkfm .btn,.tkcm .btn{width:auto;align-self:flex-start}.tkhist summary,.tkbh summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--ink2);padding:4px 0}.tkbh{margin-top:14px}.tkmvs{margin-top:8px}.tkmv{padding:7px 0 7px 12px;border-left:2px solid rgba(20,30,60,.16);margin-left:4px}.tkmv b{font-size:13px;display:block}.tkmv small{display:block;font-size:12px;color:var(--ink2)}.tkmv.c{border-left-color:var(--brand)}.tkdlg{border:0;border-radius:16px;padding:18px;max-width:420px;width:92%}.tkdlg h3{margin:0 0 10px;font-size:16px}.tkdlg .tkacts{margin-top:12px}.tkti{margin:0 0 8px;font-size:13px}.tkti b{font-weight:700}.tkf input{flex:1;min-width:0;font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:11px 12px;background:#fff;color:#1c1e26}
   .tkf .btn{width:auto;white-space:nowrap}
   .tkh2{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}.tkh2 h2{margin:0;font-size:18px}
   .tkl{display:grid;gap:8px;margin-top:14px}
@@ -745,9 +745,18 @@
         </form>
         <p class="fine" id="a-tk-off" hidden style="margin:8px 0 0">Para tomar un ticket vuelve a «En línea».</p>
         <p class="err" id="a-tk-err" hidden></p>
-        <dialog id="a-tk-tpd" class="tkdlg"><h3 id="a-tk-tpt">Tipo del ticket #<span id="a-tk-tpn"></span></h3><label class="sr" for="a-tk-seg">Segmento</label><select id="a-tk-seg" aria-label="Segmento del ticket"><option value="">¿Es SMB o Enterprise?</option><option value="SMB">SMB</option><option value="Enterprise">Enterprise</option></select><select id="a-tk-tps" aria-label="Tipo de ticket" style="margin-top:8px"></select><p class="err" id="a-tk-tpe" hidden></p>
-          <div class="tkacts"><button type="button" class="btn ghost" id="a-tk-tpc">Cancelar</button><button type="button" class="btn primary" id="a-tk-tpok">Guardar tipo</button></div></dialog>
+        <div id="a-tk-hold" hidden><div id="a-tk-det" class="tkdet">
+          <div id="a-tk-fm" class="tkfm"><b>Contesta antes de continuar</b>
+            <label for="a-tk-seg">¿SMB o Enterprise?</label><select id="a-tk-seg"><option value="">Elige…</option><option value="SMB">SMB</option><option value="Enterprise">Enterprise</option></select>
+            <label for="a-tk-tps" id="a-tk-tpsl">¿Qué tipo de ticket es? (subcategoría)</label><select id="a-tk-tps"></select>
+            <label for="a-tk-llego">Hora en que llegó el ticket</label><input type="time" id="a-tk-llego">
+            <p class="err" id="a-tk-fme" hidden></p><button type="button" class="btn primary" id="a-tk-fmok">Guardar</button></div>
+          <div class="tkcm"><label for="a-tk-com">Comentario</label><textarea id="a-tk-com" rows="2" maxlength="1000" placeholder="Qué pasó y qué sigue con este ticket"></textarea>
+            <p class="err" id="a-tk-come" hidden></p><button type="button" class="btn ghost" id="a-tk-comok">Guardar comentario</button></div>
+          <details class="tkhist" id="a-tk-hd"><summary>Historial del ticket</summary><div id="a-tk-hist" class="tkmvs"></div></details>
+        </div></div>
         <div id="a-tk-list" class="tkl"></div>
+        <details class="tkbh"><summary>Ver el historial de otro ticket</summary><form id="a-tk-bhf" class="tkf" autocomplete="off"><input id="a-tk-bhn" inputmode="numeric" maxlength="12" placeholder="Número del ticket"><button class="btn ghost" type="submit">Ver historial</button></form><div id="a-tk-bhr" class="tkmvs"></div></details>
         <p class="fine" id="a-tk-vacio" hidden>Aún no tomas ningún ticket. Pega el número, pulsa «Tomar ticket» y aparece aquí; puedes llevar varios a la vez y cambiarte entre ellos.</p>
         <div id="a-tk-done-w" hidden><div class="sec">Terminados hoy</div><div class="log" id="a-tk-done"></div></div>
       </div>
@@ -959,13 +968,35 @@
   var NVC={rojo:'var(--s-tkt)',ambar:'var(--s-aux)',verde:'var(--good)'};
   function tkLnk(o,act,txt){return '<button type="button" class="tklnk" data-act="'+act+'" data-tk="'+esc(o.tk)+'">'+txt+'</button>'}
   function tkBtn(o,act,txt,tipo){return '<button type="button" class="btn '+tipo+'" data-act="'+act+'" data-tk="'+esc(o.tk)+'">'+txt+'</button>'}
-  /* ---- Tipo del ticket (parche 19.0.8): la subcategoría de la bitácora ---- */
-  var CATG=[],CATP=false,TKTP=null,TKNUEVO=false;
+  /* ---- Datos, comentarios e historial del ticket (parche 19.0.8) ---- */
+  var CATG=[],CATP=false,DETTK=null,EDIT={},HIST_T=0;
   function tkOpc(sel,ph,val){var g={},h='<option value="">'+ph+'</option>';CATG.forEach(function(c){(g[c.catg]=g[c.catg]||[]).push(c.sub)});
     Object.keys(g).forEach(function(k){h+='<optgroup label="'+esc(k)+'">'+g[k].map(function(x){return '<option value="'+esc(x)+'"'+(x===val?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</optgroup>'});sel.innerHTML=h}
   function tkCat(){if(CATP)return;CATP=true;
-    api('GET','/api/auxiliares/tickets/catalogo').then(function(r){CATG=r.catalogo||[]}).catch(function(){CATP=false})}
-  function tkTipo(o){var t=(o.seg?'<b>'+esc(o.seg)+'</b>':'')+(o.sub?(o.seg?' · ':'')+esc(o.catg||'')+(o.catg?' · ':'')+esc(o.sub):'');return '<p class="fine tkti">'+(t?'Tipo: '+t+' ':'<b>Sin tipo.</b> ')+tkLnk(o,'tipo',t?'Cambiar':'Elegir tipo')+'</p>'}
+    api('GET','/api/auxiliares/tickets/catalogo').then(function(r){CATG=r.catalogo||[];DETTK=null}).catch(function(){CATP=false})}
+  function tkTipo(o){var ps=[];if(o.seg)ps.push('<b>'+esc(o.seg)+'</b>');if(o.catg)ps.push(esc(o.catg));if(o.sub)ps.push(esc(o.sub));if(o.llego)ps.push('llegó a las '+esc(o.llego));
+    return '<p class="fine tkti">'+(ps.length?'Tipo: '+ps.join(' · ')+' ':'<b>Faltan los datos del ticket.</b> ')+(o.completo?tkLnk(o,'tipo','Cambiar'):'')+'</p>'}
+  function tkPinta(h){var det=$('a-tk-det'),l=$('a-tk-list');if(det.contains(document.activeElement))return;          /* mientras escribe o elige, la lista no se repinta */
+    $('a-tk-hold').appendChild(det);l.innerHTML=h;tkPonDet()}
+  function tkPonDet(){var det=$('a-tk-det'),o=SEL?tkLista().filter(function(x){return x.tk===SEL})[0]:null,slot=o?$('a-tk-list').querySelector('.tki.open .tkslot'):null;
+    if(!o||!slot){return}
+    slot.appendChild(det);
+    var fm=$('a-tk-fm');fm.hidden=!!(o.completo&&!EDIT[o.tk]);
+    if(DETTK!==o.tk){DETTK=o.tk;$('a-tk-seg').value=o.seg||'';$('a-tk-tpsl').hidden=$('a-tk-tps').hidden=!CATG.length;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o.sub);$('a-tk-llego').value=o.llego||'';
+      $('a-tk-com').value='';msg('a-tk-fme','');msg('a-tk-come','');$('a-tk-hd').open=false;tkHist(o.tk)}}
+  function tkMv(m){return '<div class="tkmv'+(m.accion==='comentario'?' c':'')+'"><b>'+esc(m.que)+'</b><small>'+esc(m.nombre)+' · '+esc(m.cuando)+'</small>'+(m.detalle?'<small>'+esc(m.detalle)+'</small>':'')+'</div>'}
+  function tkHist(tk,dest,cab){api('GET','/api/auxiliares/ticket/historial?ticket='+encodeURIComponent(tk)).then(function(h){
+      var e=dest||$('a-tk-hist');if(!dest&&DETTK!==tk)return;
+      var c=h.existe?'<p class="fine" style="margin:0 0 6px">#'+esc(h.ticket)+' · '+esc(h.agente||'')+' · '+esc(({trabajando:'Trabajando',espera:'En espera de respuesta',escalado:'Escalado',cerrado:'Cerrado',venc:'Sin cerrar'})[h.estado]||'')+(h.seg?' · '+esc(h.seg):'')+(h.sub?' · '+esc(h.sub):'')+'</p>':'';
+      e.innerHTML=(cab?c:'')+(h.movs.length?h.movs.map(tkMv).join(''):'<p class="fine">'+(cab?'Nadie ha tomado ese ticket todavía.':'Sin movimientos todavía.')+'</p>')}).catch(function(){})}
+  function tkGuardaDatos(){var sg=$('a-tk-seg').value,sb=$('a-tk-tps').value,ll=$('a-tk-llego').value;msg('a-tk-fme','');
+    if(!sg){msg('a-tk-fme','Elige si el ticket es SMB o Enterprise.');return}if(CATG.length&&!sb){msg('a-tk-fme','Elige la subcategoría.');return}if(!ll){msg('a-tk-fme','Pon la hora en que llegó el ticket.');return}
+    var tk=DETTK;api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'tipo',sub:sb||undefined,seg:sg,llego:ll}).then(function(r){EDIT[tk]=false;if(document.activeElement)document.activeElement.blur();accion(Promise.resolve(r),'a-tk-err');tkHist(tk)}).catch(function(e){msg('a-tk-fme',e.message)})}
+  function tkGuardaCom(){var tx=$('a-tk-com').value.trim(),tk=DETTK;msg('a-tk-come','');if(!tx){msg('a-tk-come','Escribe el comentario.');return}
+    api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'comentario',texto:tx}).then(function(r){$('a-tk-com').value='';if(document.activeElement)document.activeElement.blur();accion(Promise.resolve(r),'a-tk-err');tkHist(tk);toast('Comentario guardado.')}).catch(function(e){msg('a-tk-come',e.message)})}
+  $('a-tk-fmok').addEventListener('click',tkGuardaDatos);$('a-tk-comok').addEventListener('click',tkGuardaCom);
+  $('a-tk-bhf').addEventListener('submit',function(e){e.preventDefault();var v=$('a-tk-bhn').value.trim().replace(/^#/,'');if(!/^\d{4,9}$/.test(v)){$('a-tk-bhr').innerHTML='<p class="fine">Pega el número del ticket (solo dígitos).</p>';return}tkHist(v,$('a-tk-bhr'),true)});
+  setInterval(function(){if(DETTK&&!document.hidden&&$('a-tk-hd').open)tkHist(DETTK)},20000);
   function tkCuerpo(o,n,T){
     var el=tkVen(o,n),tt=tkTrab(o,n),nv=tkNv(tt,T),tr=Math.round(tt),b='',t='';
     if(o.estado==='trabajando'){
@@ -973,7 +1004,7 @@
       t='Llevas '+Math.floor(tt)+' min trabajados en total'+(Math.floor(tt)!==Math.floor(el)?' ('+Math.floor(el)+' desde que lo retomaste)':'')+(o.ext?' · renovado '+o.ext+(o.ext===1?' vez':' veces'):'')+'.'+(nv==='ambar'?' ¿Necesitas ayuda? Pídela con un clic.':(nv==='rojo'?' Tu supervisor lo ve; si lo necesitas, pide ayuda.':''))+
         (o.pc?' Primer contacto a los '+Math.round(o.pc_min)+' min.':' Aún sin primer contacto.')+(o.ayuda?' Pediste ayuda: tu supervisor ya lo sabe.':'');
       b+='<p class="fine tkm">'+t+'</p>';
-      b+='<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Cerrado','primary')+'</div>';
+      b+=o.completo?'<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Cerrado','primary')+'</div>':'<p class="fine tkm">Contesta las preguntas de abajo para poder dejarlo en espera, escalarlo o cerrarlo.</p>';
       var a1=(o.pc?'':tkLnk(o,'respondi','Marcar primer contacto'))+(o.ayuda?'':tkLnk(o,'ayuda','Pedir ayuda al supervisor'));
       if(a1)b+='<div class="tklnks">'+a1+'</div>';
       if(el>=T.tope){var left=Math.max(0,(T.tope+T.gracia-el)*60);
@@ -982,12 +1013,12 @@
       else TKREC[o.tk]=0;
     }else if(o.estado==='espera'){
       b+='<p class="fine tkm">En espera de respuesta del cliente. Llevas '+tr+' min trabajados en total'+(o.pc?'; primer contacto a los '+Math.round(o.pc_min)+' min':'')+'.</p>'+
-        '<div class="tkacts">'+tkBtn(o,'retomar','Retomar','primary')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Cerrado','ghost')+'</div>'+
+        (o.completo?'<div class="tkacts">'+tkBtn(o,'retomar','Retomar','primary')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Cerrado','ghost')+'</div>':'<div class="tkacts">'+tkBtn(o,'retomar','Retomar','primary')+'</div><p class="fine tkm">Contesta las preguntas de abajo para poder escalarlo o cerrarlo.</p>')+
         '<p class="fine tkm">Escalado o cerrado termina tu gestión: el ticket ya no vuelve a tu lista y liberas un cupo.</p>'}
     else{
       b+='<p class="fine tkm">Se pasó de '+T.tope+' min sin decidir y quedó «sin cerrar». Llevas '+tr+' min trabajados. Elige cómo está.</p>'+
-        '<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Cerrado','primary')+'</div>'}
-    return '<div class="tki-b">'+tkTipo(o)+b+'</div>'}
+        (o.completo?'<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Cerrado','primary')+'</div>':'<p class="fine tkm">Contesta las preguntas de abajo para poder decidir.</p>')}
+    return '<div class="tki-b">'+tkTipo(o)+b+'<div class="tkslot"></div></div>'}
   function pintaTkCol(id,n){
     var T=Y&&Y.tickets,col=$('a-tkcol'),vc=$('a-vchip');vc.hidden=true;
     if(!T||!T.activo||!Y.mod||id==='off'){col.hidden=true;return}
@@ -1001,12 +1032,12 @@
     if(NUEVO&&ab.some(function(o){return o.tk===NUEVO})){SEL=NUEVO;NUEVO=null}
     if(!SEL||!ab.some(function(o){return o.tk===SEL}))SEL=ab.length?ab[0].tk:null;
     $('a-tk-vacio').hidden=!!(ab.length||hechos.length);
-    $('a-tk-list').innerHTML=ab.map(function(o){
+    var LH=ab.map(function(o){
       var el=tkVen(o,n),nv=o.estado==='trabajando'?tkNv(tkTrab(o,n),T):'',abierto=(o.tk===SEL),e=ESTK[o.estado]||ESTK.venc;
       var tiempo=Math.floor(tkTrab(o,n))+' min';
       var alerta=o.estado==='trabajando'&&el>=T.tope?' · ¿sigues?':'';
       return '<div class="tki'+(abierto?' open':'')+(nv&&nv!=='verde'?' '+nv:'')+'"><button type="button" class="tki-h" data-sel="'+esc(o.tk)+'" aria-expanded="'+abierto+'">'+
-        '<i class="tki-dot" style="background:'+(nv?NVC[nv]:e[1])+'"></i><b>#'+esc(o.tk)+'</b><span class="tki-st">'+e[0]+alerta+'</span><span class="tki-t">'+tiempo+'</span>'+CHEV+'</button>'+(abierto?tkCuerpo(o,n,T):'')+'</div>'}).join('');
+        '<i class="tki-dot" style="background:'+(nv?NVC[nv]:e[1])+'"></i><b>#'+esc(o.tk)+'</b><span class="tki-st">'+e[0]+alerta+'</span><span class="tki-t">'+tiempo+'</span>'+CHEV+'</button>'+(abierto?tkCuerpo(o,n,T):'')+'</div>'}).join('');tkPinta(LH);
     $('a-tk-done-w').hidden=!hechos.length;
     $('a-tk-done').innerHTML=hechos.slice().reverse().map(function(o){var e=ESTK[o.estado];return '<div><span class="h">#'+esc(o.tk)+'</span><span class="sw" style="background:'+e[1]+'"></span>'+e[0]+'<span class="d">'+hm(o.trab)+'</span></div>'}).join('');
     var tr=ab.filter(function(o){return o.estado==='trabajando'});
@@ -1030,18 +1061,13 @@
       return '<div><span class="h">#'+esc(o.tk)+'</span><span class="sw" style="background:'+e[1]+'"></span>'+e[0]+(o.ext?' · renovado '+o.ext+(o.ext===1?' vez':' veces'):'')+'<span class="d">'+hm(tkTrab(o,n))+'</span></div>'}).join('')}
   $('a-tk-form').addEventListener('submit',function(e){e.preventDefault();var v=$('a-tk-num').value.trim().replace(/^#/,'');msg('a-tk-err','');
     if(!/^\d{4,9}$/.test(v)){msg('a-tk-err','Pega el número del ticket (solo dígitos, por ejemplo 490412).');return}
-    TKTP=v;TKNUEVO=true;$('a-tk-tpt').innerHTML='Datos del ticket #'+esc(v);$('a-tk-tpok').textContent='Tomar ticket';$('a-tk-seg').value='';$('a-tk-tps').hidden=!CATG.length;tkOpc($('a-tk-tps'),'¿Qué tipo de ticket es? (subcategoría)','');msg('a-tk-tpe','');$('a-tk-tpd').showModal()});
-  $('a-tk-tpc').addEventListener('click',function(){$('a-tk-tpd').close()});
-  $('a-tk-tpok').addEventListener('click',function(){var sb=$('a-tk-tps').value,sg=$('a-tk-seg').value;msg('a-tk-tpe','');if(!sg){msg('a-tk-tpe','Elige si el ticket es SMB o Enterprise.');return}if(CATG.length&&!sb){msg('a-tk-tpe','Elige la subcategoría.');return}
-    var nuevo=TKNUEVO,pr=nuevo?api('POST','/api/auxiliares/ticket/iniciar',{ticket:TKTP,sub:sb||undefined,seg:sg}):api('POST','/api/auxiliares/ticket/accion',{ticket:TKTP,accion:'tipo',sub:sb||undefined,seg:sg});
-    pr.then(function(r){$('a-tk-tpd').close();if(nuevo){NUEVO=TKTP;$('a-tk-num').value=''}accion(Promise.resolve(r),'a-tk-err')}).catch(function(e){msg('a-tk-tpe',e.message)})});
+    NUEVO=v;accion(api('POST','/api/auxiliares/ticket/iniciar',{ticket:v}),'a-tk-err');$('a-tk-num').value=''});
   $('a-tk-list').addEventListener('click',function(e){
     var s=e.target.closest('button[data-sel]');if(s){SEL=(SEL===s.getAttribute('data-sel'))?null:s.getAttribute('data-sel');pinta();return}
     var b=e.target.closest('button[data-act]');if(!b)return;
-    if(b.getAttribute('data-act')==='tipo'){TKTP=b.getAttribute('data-tk');var o=tkLista().filter(function(x){return x.tk===TKTP})[0];
-      TKNUEVO=false;$('a-tk-tpt').innerHTML='Datos del ticket #'+esc(TKTP);$('a-tk-tpok').textContent='Guardar';$('a-tk-seg').value=(o&&o.seg)||'';$('a-tk-tps').hidden=!CATG.length;tkOpc($('a-tk-tps'),'¿Qué tipo de ticket es? (subcategoría)',o&&o.sub);msg('a-tk-tpe','');$('a-tk-tpd').showModal();return}
+    if(b.getAttribute('data-act')==='tipo'){var kk=b.getAttribute('data-tk');EDIT[kk]=!EDIT[kk];pinta();return}
     var tk=b.getAttribute('data-tk'),ac=b.getAttribute('data-act'),pr=api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:ac});
-    accion(pr,'a-tk-err');
+    accion(pr,'a-tk-err');pr.then(function(){tkHist(tk)}).catch(function(){});
     if(ac==='cerrado'||ac==='escalado')pr.then(function(){toast('Ticket #'+tk+(ac==='cerrado'?' cerrado':' escalado')+': liberaste un cupo y tu supervisor ya lo ve.')}).catch(function(){})});
   function pinta(){
     if(!Y||!Y.mod)return;
@@ -1486,7 +1512,7 @@
     :root:not([data-theme=light]) .fx-o.on{background:rgba(255,140,90,.2);color:#ffb08e}
     :root:not([data-theme=light]) .fx-chip.ok,:root:not([data-theme=light]) .fx-g.ok{color:#6fdc8c}
     :root:not([data-theme=light]) .fx-g.pe{color:#ffb08e}
-    :root:not([data-theme=light]) .note textarea,:root:not([data-theme=light]) .mi-f input,:root:not([data-theme=light]) .tkf input,:root:not([data-theme=light]) .tkf select,:root:not([data-theme=light]) .tkdlg select,:root:not([data-theme=light]) #a-txt{background:rgba(255,255,255,.09);color:#f1f2f6;border:1px solid rgba(255,255,255,.28)}
+    :root:not([data-theme=light]) .note textarea,:root:not([data-theme=light]) .mi-f input,:root:not([data-theme=light]) .tkfm select,:root:not([data-theme=light]) .tkfm input,:root:not([data-theme=light]) .tkcm textarea,:root:not([data-theme=light]) .tkf input,:root:not([data-theme=light]) .tkf select,:root:not([data-theme=light]) .tkdlg select,:root:not([data-theme=light]) #a-txt{background:rgba(255,255,255,.09);color:#f1f2f6;border:1px solid rgba(255,255,255,.28)}
   }
 </style>
 <div class="card tkcol" data-vista="op" id="fx-card" hidden>

@@ -30,6 +30,7 @@ from app.auxiliares import roster, store
 
 Ticket = store.Ticket
 Tipo = store.TicketTipo
+Mov = store.TicketMov
 DEFECTO: Dict[str, Any] = {"ambar": 20, "rojo": 30, "tope": 35, "gracia": 2, "pc_meta": 15, "max": 6, "observacion": False, "aviso": "combinado"}
 AVISOS = ("combinado", "cada")                               # combinado: pidió ayuda, o 2 rojos del mismo agente en 2 h · cada: con cada rojo
 ABIERTOS = ("trabajando", "espera", "venc")
@@ -192,8 +193,34 @@ def _seg_valido(seg: Any) -> Optional[str]:
     raise store.Conflicto("El segmento es SMB o Enterprise.")
 
 
-def _pon_tipo(s: Any, t: Any, c: Optional[Dict[str, Any]], seg: Optional[str], now: dt.datetime) -> None:
-    """Guarda el tipo (subcategoría y categoría) y el segmento del ticket; lo que no se manda se queda como estaba."""
+ACCION_TXT = {"tomo": "Tomó el ticket", "retomo": "Lo retomó", "tipo": "Registró los datos del ticket", "respondi": "Marcó el primer contacto con el cliente", "ayuda": "Pidió ayuda al supervisor",
+              "sigo": "Siguió con el ticket", "espera": "Lo dejó en espera de respuesta del cliente", "escalado": "Lo escaló", "cerrado": "Lo cerró", "comentario": "Dejó un comentario"}
+
+
+def _mov(s: Any, t: Any, quien_num: str, quien_nombre: str, accion: str, detalle: Optional[str], now: dt.datetime) -> None:
+    s.add(Mov(campana=t.campana, ticket=t.ticket, num=quien_num, nombre=quien_nombre, cuando=now, accion=accion, detalle=(detalle or None) and str(detalle)[:1200]))
+
+
+def _hora_llego(texto: Any, now: dt.datetime) -> Optional[dt.datetime]:
+    """«HH:MM» (hora local) → instante UTC de hoy; si esa hora todavía no llega, es de ayer (tickets de la noche anterior). None si no mandan nada."""
+    t = str(texto or "").strip()
+    if not t:
+        return None
+    m = re.match(r"^([01]?\d|2[0-3]):([0-5]\d)$", t)
+    if not m:
+        raise store.Conflicto("La hora en que llegó el ticket va como HH:MM (por ejemplo 10:42).")
+    loc = store.local(now).replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0, microsecond=0)
+    r = loc.astimezone(dt.timezone.utc).replace(tzinfo=None)
+    return r - dt.timedelta(days=1) if r > now + dt.timedelta(minutes=1) else r
+
+
+def _completo(tp: Any) -> bool:
+    """El ticket ya trae lo que se le pregunta al agente: segmento, subcategoría (si hay catálogo) y hora en que llegó."""
+    return bool(tp and tp.segmento and tp.llego and (tp.sub or not CATALOGO_OBLIGA()))
+
+
+def _pon_tipo(s: Any, t: Any, c: Optional[Dict[str, Any]], seg: Optional[str], now: dt.datetime, llego: Optional[dt.datetime] = None) -> None:
+    """Guarda el tipo (subcategoría y categoría), el segmento y la hora de llegada del ticket; lo que no se manda se queda como estaba."""
     fila = s.get(Tipo, t.id)
     if fila is None:
         fila = Tipo(ticket_id=t.id, campana=t.campana, puesto=now)
@@ -202,6 +229,8 @@ def _pon_tipo(s: Any, t: Any, c: Optional[Dict[str, Any]], seg: Optional[str], n
         fila.categoria, fila.sub = c["catg"], c["sub"]
     if seg:
         fila.segmento = seg
+    if llego:
+        fila.llego = llego
     fila.puesto = now
 
 
@@ -218,18 +247,27 @@ def concentrado(camp: str, desde: str, hasta: str, now: Optional[dt.datetime] = 
     with contextlib.closing(store.sesion()) as s:
         filas = list(s.execute(select(Ticket).where(Ticket.campana == camp, Ticket.fecha >= desde, Ticket.fecha <= hasta).order_by(Ticket.fecha, Ticket.tomado, Ticket.id)).scalars())
         tipos = _tipos_de(s, [t.id for t in filas])
+    with contextlib.closing(store.sesion()) as s2:
+        coment: Dict[str, List[str]] = {}
+        for m in s2.execute(select(Mov).where(Mov.campana == camp, Mov.accion == "comentario", Mov.ticket.in_([t.ticket for t in filas] or [""])).order_by(Mov.cuando, Mov.id)).scalars():
+            coment.setdefault(m.ticket, []).append(f"{m.nombre} ({store.local(m.cuando).strftime('%d/%m %H:%M')}): {m.detalle or ''}")
     out: List[List[Any]] = [["Fecha", "No. de Empleado", "Agente", "Ticket", "Segmento", "Categoría", "Subcategoría (Tipificación de Cierre)", "Estatus", "SLA Esperado", "Estatus Esperado",
-                             "Hora que lo tomó", "Hora de fin", "Minutos trabajados", "Minutos al primer contacto", "Pidió ayuda", "Veces que renovó"]]
+                             "Hora que llegó el ticket", "Hora que lo tomó", "Minutos que tardó en tomarlo", "Hora de fin", "Minutos trabajados", "Minutos al primer contacto", "Pidió ayuda",
+                             "Veces que renovó", "Comentarios"]]
     for t in filas:
         tp = tipos.get(t.id)
         c = cat.get(tp.sub.lower()) if (tp and tp.sub) else None
-        out.append([t.fecha, t.num, t.nombre, t.ticket, (tp.segmento or "") if tp else "", (tp.categoria or "") if tp else "", (tp.sub or "") if tp else "", ESTATUS_TXT.get(t.estado, t.estado), (c or {}).get("sla", ""), (c or {}).get("est", ""),
-                    store.local(t.tomado).strftime("%H:%M"), store.local(t.fin).strftime("%H:%M") if t.fin else "", round(_trabajado(t, now), 1),
-                    "" if t.pc is None else round((t.pc - t.tomado).total_seconds() / 60.0, 1), "Sí" if t.ay else "No", int(t.ext or 0)])
+        espera = None if not (tp and tp.llego) else max(0.0, round((t.tomado - tp.llego).total_seconds() / 60.0, 1))
+        out.append([t.fecha, t.num, t.nombre, t.ticket, (tp.segmento or "") if tp else "", (tp.categoria or "") if tp else "", (tp.sub or "") if tp else "", ESTATUS_TXT.get(t.estado, t.estado),
+                    (c or {}).get("sla", ""), (c or {}).get("est", ""), store.local(tp.llego).strftime("%H:%M") if tp and tp.llego else "", store.local(t.tomado).strftime("%H:%M"),
+                    "" if espera is None else espera, store.local(t.fin).strftime("%H:%M") if t.fin else "", round(_trabajado(t, now), 1),
+                    "" if t.pc is None else round((t.pc - t.tomado).total_seconds() / 60.0, 1), "Sí" if t.ay else "No", int(t.ext or 0), " | ".join(coment.get(t.ticket, []))])
     return out
 
 
 def tomar(num: str, ticket: Any, now: Optional[dt.datetime] = None, sub: Any = None, seg: Any = None) -> Dict[str, Any]:
+    """Toma (o retoma) un ticket. Los datos que se le preguntan al agente (segmento, subcategoría, hora de llegada) se capturan en la tarjeta del ticket con la acción «tipo»;
+    mientras falten, no puede dejarlo en espera, escalarlo ni cerrarlo."""
     now = now or store.ahora()
     tk = validar_ticket(ticket)
     elegido = _tipo_valido(sub)
@@ -250,26 +288,25 @@ def tomar(num: str, ticket: Any, now: Optional[dt.datetime] = None, sub: Any = N
             raise store.Conflicto(f"Ya tienes {p['max']} tickets trabajando a la vez. Deja en espera, escala o cierra alguno antes de tomar otro.")
         if propio is not None:                                              # lo retoma (estaba en espera o se le pasó la ventana)
             propio.estado, propio.t0, propio.cambio = "trabajando", now, now
-            if elegido or segmento:
-                _pon_tipo(s, propio, elegido, segmento, now)
+            t, ev_accion = propio, "retomo"
         else:
-            if CATALOGO_OBLIGA() and not (elegido and segmento):
-                raise store.Conflicto("Elige si el ticket es SMB o Enterprise y qué tipo es (la subcategoría) antes de tomarlo.")
             ev = store._abierto(s, num)
-            nuevo = Ticket(campana=ev.campana if ev else store.campana_de(num), num=num, nombre=ev.nombre if ev else num, fecha=store.hoy(now), ticket=tk, estado="trabajando",
-                           tomado=now, t0=now, trab_s=0.0, ext=0, cambio=now)
-            s.add(nuevo)
+            t = Ticket(campana=ev.campana if ev else store.campana_de(num), num=num, nombre=ev.nombre if ev else num, fecha=store.hoy(now), ticket=tk, estado="trabajando",
+                       tomado=now, t0=now, trab_s=0.0, ext=0, cambio=now)
+            s.add(t)
             s.flush()
-            if elegido or segmento:
-                _pon_tipo(s, nuevo, elegido, segmento, now)
+            ev_accion = "tomo"
+        if elegido or segmento:
+            _pon_tipo(s, t, elegido, segmento, now)
+        _mov(s, t, num, t.nombre, ev_accion, None, now)
         s.commit()
     _sincroniza_estado(num, now)
     return store.dia_de(num, store.hoy(now), now)
 
 
-def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, sub: Any = None, seg: Any = None) -> Dict[str, Any]:
+def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, sub: Any = None, seg: Any = None, llego: Any = None, texto: Any = None) -> Dict[str, Any]:
     now = now or store.ahora()
-    if que not in ("respondi", "ayuda", "sigo", "espera", "retomar", "cerrado", "escalado", "tipo"):
+    if que not in ("respondi", "ayuda", "sigo", "espera", "retomar", "cerrado", "escalado", "tipo", "comentario"):
         raise store.Conflicto("Esa acción no existe.")
     tk = validar_ticket(ticket)
     p = params()
@@ -278,11 +315,19 @@ def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, s
         t = s.execute(select(Ticket).where(Ticket.num == num, Ticket.ticket == tk, Ticket.estado.in_(ABIERTOS)).order_by(Ticket.id.desc())).scalars().first()
         if t is None:
             raise store.Conflicto(f"No tienes el ticket #{tk} abierto.")
+        detalle: Optional[str] = None
+        reg = que
         if que == "tipo":
-            elegido, segmento = _tipo_valido(sub), _seg_valido(seg)
-            if not (elegido or segmento):
-                raise store.Conflicto("Elige el segmento (SMB o Enterprise) o el tipo de ticket (la subcategoría).")
-            _pon_tipo(s, t, elegido, segmento, now)
+            elegido, segmento, hora = _tipo_valido(sub), _seg_valido(seg), _hora_llego(llego, now)
+            if not (elegido or segmento or hora):
+                raise store.Conflicto("Contesta las preguntas del ticket: segmento (SMB o Enterprise), tipo (subcategoría) y hora en que llegó.")
+            _pon_tipo(s, t, elegido, segmento, now, hora)
+            tp = s.get(Tipo, t.id)
+            detalle = " · ".join(x for x in [tp.segmento, tp.categoria, tp.sub, ("llegó a las " + store.local(tp.llego).strftime("%H:%M")) if tp.llego else None] if x)
+        elif que == "comentario":
+            detalle = re.sub(r"\s+", " ", str(texto or "")).strip()
+            if len(re.findall(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]", detalle)) < 3:
+                raise store.Conflicto("Escribe un comentario con palabras: qué pasó y qué sigue.")
         elif que == "respondi":
             t.pc = t.pc or now
         elif que == "ayuda":
@@ -293,7 +338,10 @@ def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, s
             if _trabajando(s, num) >= p["max"]:
                 raise store.Conflicto(f"Ya tienes {p['max']} tickets trabajando a la vez.")
             t.estado, t.t0, t.cambio = "trabajando", now, now
+            reg = "retomo"
         else:
+            if que in ("espera", "escalado", "cerrado") and CATALOGO_OBLIGA() and not _completo(s.get(Tipo, t.id)):
+                raise store.Conflicto("Antes de dejarlo en espera, escalarlo o cerrarlo, contesta las preguntas del ticket: segmento, tipo y hora en que llegó.")
             if t.estado == "trabajando" and t.t0 is not None:
                 t.trab_s = (t.trab_s or 0.0) + (now - t.t0).total_seconds()
             if que == "sigo":
@@ -304,9 +352,23 @@ def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, s
                 t.estado, t.t0, t.cambio = que, None, now
                 if que in RESULTADOS:
                     t.fin = now
+        _mov(s, t, num, t.nombre, reg, detalle, now)
         s.commit()
     _sincroniza_estado(num, now)
     return store.dia_de(num, store.hoy(now), now)
+
+
+def historial(camp: str, ticket: Any) -> Dict[str, Any]:
+    """Todos los movimientos de un ticket (de cualquier agente de la campaña), del más viejo al más nuevo, y sus datos."""
+    tk = validar_ticket(ticket)
+    with contextlib.closing(store.sesion()) as s:
+        movs = list(s.execute(select(Mov).where(Mov.campana == camp, Mov.ticket == tk).order_by(Mov.cuando, Mov.id)).scalars())
+        filas = list(s.execute(select(Ticket).where(Ticket.campana == camp, Ticket.ticket == tk).order_by(Ticket.id.desc())).scalars())
+        tp = _tipos_de(s, [filas[0].id]).get(filas[0].id) if filas else None
+    return {"ticket": tk, "existe": bool(filas), "estado": filas[0].estado if filas else None, "agente": filas[0].nombre if filas else None,
+            "seg": tp.segmento if tp else None, "catg": tp.categoria if tp else None, "sub": tp.sub if tp else None,
+            "llego": store.local(tp.llego).strftime("%H:%M") if tp and tp.llego else None,
+            "movs": [{"cuando": store.local(m.cuando).strftime("%d/%m %H:%M"), "nombre": m.nombre, "que": ACCION_TXT.get(m.accion, m.accion), "accion": m.accion, "detalle": m.detalle or ""} for m in movs]}
 
 
 # ---------------------------------------------------------------- conciliación con Tickets Diarios
@@ -356,7 +418,7 @@ def _filas_del_agente(s: Any, num: str, fecha: str) -> List[Any]:
 
 
 def _ficha(t: Any, now: dt.datetime, tipo: Optional[Any] = None) -> Dict[str, Any]:
-    return {"seg": tipo.segmento if tipo else None, "sub": tipo.sub if tipo else None, "catg": tipo.categoria if tipo else None, "tk": t.ticket, "estado": t.estado, "ventana": round(_ventana(t, now), 1), "t0": round(store.minutos(t.t0), 2) if t.t0 else None,
+    return {"seg": tipo.segmento if tipo else None, "sub": tipo.sub if tipo else None, "catg": tipo.categoria if tipo else None, "llego": store.local(tipo.llego).strftime("%H:%M") if tipo and tipo.llego else None, "completo": _completo(tipo), "tk": t.ticket, "estado": t.estado, "ventana": round(_ventana(t, now), 1), "t0": round(store.minutos(t.t0), 2) if t.t0 else None,
             "trab": round(_trabajado(t, now), 1), "tomado": round(store.minutos(t.tomado), 2), "dia": t.fecha, "pc": t.pc is not None,
             "pc_min": None if t.pc is None else round((t.pc - t.tomado).total_seconds() / 60.0, 1), "ayuda": t.ay is not None, "ext": int(t.ext or 0),
             "fin": round(store.minutos(t.fin), 2) if t.fin else None}

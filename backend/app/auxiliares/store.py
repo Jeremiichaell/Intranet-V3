@@ -115,7 +115,21 @@ class TicketTipo(Base):
     categoria = Column(String(120), nullable=True)
     sub = Column(String(300), nullable=True)
     segmento = Column(String(12), nullable=True)                      # SMB | Enterprise
+    llego = Column(DateTime, nullable=True)                           # UTC, hora en que llegó el ticket (la captura el agente; con ella se mide cuánto tardó en tomarlo)
     puesto = Column(DateTime, nullable=False)                         # UTC, cuando se eligió o se cambió
+
+
+class TicketMov(Base):
+    """Historial de movimientos de cada ticket (parche 19.0.8): quién lo tomó, qué datos registró, cómo lo movió y qué comentó. Lo ven los agentes de la campaña."""
+    __tablename__ = "aux_ticket_mov"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    campana = Column(String(40), nullable=False, index=True)
+    ticket = Column(String(20), nullable=False, index=True)           # número del ticket
+    num = Column(String(40), nullable=False)
+    nombre = Column(String(200), nullable=False)
+    cuando = Column(DateTime, nullable=False)                         # UTC
+    accion = Column(String(20), nullable=False)
+    detalle = Column(String(1200), nullable=True)
 
 
 _lock = threading.Lock()

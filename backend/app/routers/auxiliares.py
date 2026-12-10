@@ -345,6 +345,8 @@ class TicketAccionIn(BaseModel):
     accion: str = Field(min_length=3, max_length=10)
     sub: Optional[str] = Field(default=None, max_length=300)
     seg: Optional[str] = Field(default=None, max_length=12)
+    llego: Optional[str] = Field(default=None, max_length=5)
+    texto: Optional[str] = Field(default=None, max_length=1000)
 
 
 class TicketParamsIn(BaseModel):
@@ -375,7 +377,7 @@ def ticket_iniciar(body: TicketIn, request: Request):
 @router.post("/api/auxiliares/ticket/accion")
 def ticket_accion(body: TicketAccionIn, request: Request):
     c = _agente_con_tickets(request)
-    _acc(tickets.accion, c["num"], body.ticket, body.accion, None, body.sub, body.seg)
+    _acc(tickets.accion, c["num"], body.ticket, body.accion, None, body.sub, body.seg, body.llego, body.texto)
     return _yo(c)
 
 
@@ -411,6 +413,16 @@ def tickets_en_vivo(camp: str, request: Request):
     if not tickets.activo(camp):
         return {"activo": False}
     return tickets.panel(camp)
+
+
+@router.get("/api/auxiliares/ticket/historial")
+def ticket_historial(ticket: str, request: Request):
+    """Historial de movimientos de un ticket (de cualquier agente de la campaña): quién lo tomó, qué datos registró, cómo lo movió y qué comentó."""
+    c = _agente_con_tickets(request)
+    try:
+        return tickets.historial(_camp_de(c["num"]), ticket)
+    except store.Conflicto as e:
+        raise HTTPException(status_code=409, detail=str(e))
 
 
 @router.get("/api/auxiliares/tickets/catalogo")

@@ -1,65 +1,104 @@
-"""Parche 19.0.8: el agente de Conekta elige el tipo del ticket (subcategoría de la bitácora) y Dirección/supervisor descarga el concentrado."""
+"""Parche 19.0.8: el agente de Conekta contesta las preguntas del ticket (SMB/Enterprise, subcategoría, hora en que llegó), deja comentarios, el ticket guarda su historial de
+movimientos y supervisor/Dirección descarga el concentrado."""
+import datetime as dt
+
+import pytest
+
+from app.auxiliares import store, tickets
+
 CATALOGO_PRUEBA = [
     {"catg": "CUENTA", "sub": "Cambio de MCC", "sla": "72 hrs hábiles", "est": "En espera"},
     {"catg": "Buyer", "sub": "Cargos no reconocidos", "sla": "", "est": "Resuelto"},
 ]
 
 
-def _agente_en_linea(num="E77"):
-    from app.auxiliares import store
+@pytest.fixture(autouse=True)
+def _cat(monkeypatch, tmp_path):
+    monkeypatch.setattr(tickets, "_ruta", lambda: str(tmp_path / "t.json"))
+    monkeypatch.setattr(tickets, "catalogo", lambda: CATALOGO_PRUEBA)
+    yield
+
+
+def _en_linea(num):
     t0 = store.ahora().replace(hour=17, minute=0, second=0, microsecond=0)
     store.iniciar("conekta", num, "Agente " + num, "home", t0)
     return num, t0
 
 
-def test_el_ticket_pide_tipo_si_hay_catalogo_y_lo_guarda(monkeypatch, tmp_path):
-    import datetime as dt
-    import pytest
-    from app.auxiliares import store, tickets
-    monkeypatch.setattr(tickets, "_ruta", lambda: str(tmp_path / "t.json"))
-    monkeypatch.setattr(tickets, "catalogo", lambda: CATALOGO_PRUEBA)
-    num, t0 = _agente_en_linea()
-    with pytest.raises(store.Conflicto):
-        tickets.tomar(num, "500001", t0 + dt.timedelta(minutes=1))                    # sin tipo no se toma
-    with pytest.raises(store.Conflicto):
-        tickets.tomar(num, "500001", t0 + dt.timedelta(minutes=1), "Algo inventado")   # fuera del catálogo tampoco
-    with pytest.raises(store.Conflicto):
-        tickets.tomar(num, "500001", t0 + dt.timedelta(minutes=1), "Cambio de MCC")     # sin segmento tampoco
-    with pytest.raises(store.Conflicto):
-        tickets.tomar(num, "500001", t0 + dt.timedelta(minutes=1), "Cambio de MCC", "Mediano")   # el segmento es SMB o Enterprise
-    tickets.tomar(num, "500001", t0 + dt.timedelta(minutes=1), "cambio de mcc", "smb")        # sin importar mayúsculas
-    f = {x["tk"]: x for x in tickets.para_pantalla("conekta", num, t0 + dt.timedelta(minutes=2))["lista"]}["500001"]
-    assert (f["sub"], f["catg"], f["seg"]) == ("Cambio de MCC", "CUENTA", "SMB")
-    tickets.accion(num, "500001", "tipo", t0 + dt.timedelta(minutes=3), "Cargos no reconocidos", "Enterprise")   # se puede corregir
-    f = {x["tk"]: x for x in tickets.para_pantalla("conekta", num, t0 + dt.timedelta(minutes=4))["lista"]}["500001"]
-    assert (f["sub"], f["catg"], f["seg"]) == ("Cargos no reconocidos", "Buyer", "Enterprise")
+def m(t0, minutos):
+    return t0 + dt.timedelta(minutes=minutos)
 
 
-def test_sin_catalogo_el_ticket_se_toma_sin_tipo(monkeypatch, tmp_path):
-    import datetime as dt
-    from app.auxiliares import tickets
-    monkeypatch.setattr(tickets, "_ruta", lambda: str(tmp_path / "t.json"))
-    monkeypatch.setattr(tickets, "catalogo", lambda: [])
-    num, t0 = _agente_en_linea("E78")
-    tickets.tomar(num, "500002", t0 + dt.timedelta(minutes=1))
-    f = {x["tk"]: x for x in tickets.para_pantalla("conekta", num, t0 + dt.timedelta(minutes=2))["lista"]}["500002"]
-    assert f["sub"] is None
+def hhmm(t):
+    return store.local(t).strftime("%H:%M")
 
 
-def test_el_concentrado_trae_categoria_subcategoria_y_estatus(monkeypatch, tmp_path):
-    import datetime as dt
-    from app.auxiliares import store, tickets
-    monkeypatch.setattr(tickets, "_ruta", lambda: str(tmp_path / "t.json"))
-    monkeypatch.setattr(tickets, "catalogo", lambda: CATALOGO_PRUEBA)
-    num, t0 = _agente_en_linea("E79")
-    tickets.tomar(num, "500003", t0 + dt.timedelta(minutes=1), "Cambio de MCC", "SMB")
-    tickets.accion(num, "500003", "espera", t0 + dt.timedelta(minutes=5))
-    tickets.tomar(num, "500004", t0 + dt.timedelta(minutes=6), "Cargos no reconocidos", "Enterprise")
-    tickets.accion(num, "500004", "cerrado", t0 + dt.timedelta(minutes=9))
+def ficha(num, tk, now):
+    return {x["tk"]: x for x in tickets.para_pantalla("conekta", num, now)["lista"]}[tk]
+
+
+def test_sin_contestar_las_preguntas_no_se_puede_espera_escalar_ni_cerrar_y_despues_si():
+    num, t0 = _en_linea("E77")
+    tickets.tomar(num, "500001", m(t0, 1))                                          # tomarlo no pide nada
+    assert ficha(num, "500001", m(t0, 2))["completo"] is False
+    for que in ("espera", "escalado", "cerrado"):
+        with pytest.raises(store.Conflicto):
+            tickets.accion(num, "500001", que, m(t0, 3))
+    with pytest.raises(store.Conflicto):
+        tickets.accion(num, "500001", "tipo", m(t0, 3), "Algo inventado", "SMB", hhmm(m(t0, -5)))     # fuera del catálogo
+    with pytest.raises(store.Conflicto):
+        tickets.accion(num, "500001", "tipo", m(t0, 3), "Cambio de MCC", "Mediano", hhmm(m(t0, -5)))  # el segmento es SMB o Enterprise
+    with pytest.raises(store.Conflicto):
+        tickets.accion(num, "500001", "tipo", m(t0, 3), "Cambio de MCC", "SMB", "25:99")             # hora inválida
+    tickets.accion(num, "500001", "tipo", m(t0, 3), "cambio de mcc", "smb", hhmm(m(t0, -5)))          # sin importar mayúsculas
+    f = ficha(num, "500001", m(t0, 4))
+    assert (f["sub"], f["catg"], f["seg"], f["completo"]) == ("Cambio de MCC", "CUENTA", "SMB", True)
+    assert f["llego"] == hhmm(m(t0, -5))
+    tickets.accion(num, "500001", "tipo", m(t0, 5), "Cargos no reconocidos", "Enterprise")           # se puede corregir (la hora se queda)
+    f = ficha(num, "500001", m(t0, 6))
+    assert (f["sub"], f["catg"], f["seg"], f["llego"]) == ("Cargos no reconocidos", "Buyer", "Enterprise", hhmm(m(t0, -5)))
+    tickets.accion(num, "500001", "cerrado", m(t0, 7))
+
+
+def test_una_hora_que_todavia_no_llega_se_toma_como_de_ayer():
+    ahora = store.ahora()
+    futura = tickets._hora_llego(hhmm(ahora + dt.timedelta(hours=3)), ahora)
+    assert futura < ahora and ahora - futura > dt.timedelta(hours=20)
+
+
+def test_comentarios_y_historial_de_movimientos_visibles_para_la_campana():
+    a, t0 = _en_linea("E80")
+    tickets.tomar(a, "500010", m(t0, 1))
+    tickets.accion(a, "500010", "tipo", m(t0, 2), "Cambio de MCC", "SMB", hhmm(m(t0, -3)))
+    with pytest.raises(store.Conflicto):
+        tickets.accion(a, "500010", "comentario", m(t0, 3), texto="12 34")                           # un comentario necesita palabras
+    tickets.accion(a, "500010", "comentario", m(t0, 3), texto="Pedí los documentos al comercio y espero respuesta")
+    tickets.accion(a, "500010", "espera", m(t0, 4))
+    tickets.accion(a, "500010", "retomar", m(t0, 5))
+    tickets.accion(a, "500010", "cerrado", m(t0, 6))
+    h = tickets.historial("conekta", "500010")
+    assert [x["accion"] for x in h["movs"]] == ["tomo", "tipo", "comentario", "espera", "retomo", "cerrado"]
+    assert h["movs"][2]["detalle"].startswith("Pedí los documentos") and h["movs"][1]["detalle"].startswith("SMB · CUENTA · Cambio de MCC")
+    assert (h["existe"], h["estado"], h["seg"], h["sub"]) == (True, "cerrado", "SMB", "Cambio de MCC")
+    assert tickets.historial("conekta", "599999")["movs"] == []                                      # un ticket que nadie ha tomado
+
+
+def test_el_concentrado_trae_segmento_categoria_subcategoria_estatus_hora_de_llegada_y_comentarios():
+    num, t0 = _en_linea("E79")
+    tickets.tomar(num, "500003", m(t0, 1))
+    tickets.accion(num, "500003", "tipo", m(t0, 1), "Cambio de MCC", "SMB", hhmm(m(t0, -9)))
+    tickets.accion(num, "500003", "comentario", m(t0, 2), texto="Esperamos los documentos del cliente")
+    tickets.accion(num, "500003", "espera", m(t0, 5))
+    tickets.tomar(num, "500004", m(t0, 6))
+    tickets.accion(num, "500004", "tipo", m(t0, 6), "Cargos no reconocidos", "Enterprise", hhmm(m(t0, 1)))
+    tickets.accion(num, "500004", "cerrado", m(t0, 9))
     h = store.hoy(t0)
-    filas = tickets.concentrado("conekta", h, h, t0 + dt.timedelta(minutes=10))
+    filas = tickets.concentrado("conekta", h, h, m(t0, 10))
     cab, datos = filas[0], {f[3]: f for f in filas[1:]}
     assert cab[4] == "Segmento" and cab[5] == "Categoría" and cab[6].startswith("Subcategoría") and cab[7] == "Estatus"
+    assert cab[10] == "Hora que llegó el ticket" and cab[12] == "Minutos que tardó en tomarlo" and cab[18] == "Comentarios"
     assert datos["500003"][4:10] == ["SMB", "CUENTA", "Cambio de MCC", "En espera de respuesta", "72 hrs hábiles", "En espera"]
+    assert datos["500003"][10] == hhmm(m(t0, -9)) and datos["500003"][12] == 10.0                    # llegó 9 min antes de las 17:00 y lo tomó a las 17:01
+    assert "Esperamos los documentos del cliente" in datos["500003"][18]
     assert datos["500004"][4:10] == ["Enterprise", "Buyer", "Cargos no reconocidos", "Cerrado", "", "Resuelto"]
-    assert tickets.concentrado("conekta", "1990-01-01", "1990-01-02", t0)[1:] == []     # fuera del rango no hay filas
+    assert tickets.concentrado("conekta", "1990-01-01", "1990-01-02", t0)[1:] == []                  # fuera del rango no hay filas

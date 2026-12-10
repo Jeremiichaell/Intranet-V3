@@ -5633,6 +5633,10 @@
       <section class="campaign-section" data-campaign="conekta" data-section="historial">
         <div class="alv crh">
           <div class="alv-head"><div><h2>Historial de cargas · Conekta</h2><p class="alv-sub">Cada carga queda registrada con quién, cuándo y qué archivo. Esta pestaña solo la ve Jeremy (Head de Q.A.).</p></div></div>
+          <div class="alv-card" id="tkdl-card"><div class="alv-bar"><div><h3>Bitácora de tickets de los agentes</h3><p class="sub" style="margin:2px 0 0">Todos los tickets que tomaron los agentes de Conekta: segmento (SMB / Enterprise), categoría, subcategoría, estatus, hora en que llegó, minutos que tardaron en tomarlo, tiempos y comentarios. Se abre en Excel.</p></div></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px"><label style="font-size:12.5px;font-weight:700">Desde<br><input type="date" id="tkdl-d1" style="font:inherit;padding:8px 10px;border-radius:10px;border:1px solid rgba(20,30,60,.2)"></label>
+              <label style="font-size:12.5px;font-weight:700">Hasta<br><input type="date" id="tkdl-d2" style="font:inherit;padding:8px 10px;border-radius:10px;border:1px solid rgba(20,30,60,.2)"></label>
+              <button type="button" class="tkv-btn pri" id="tkdl-go">Descargar bitácora de tickets</button><span id="tkdl-msg" class="tkv-t" role="status"></span></div></div>
           <div class="alv-card"><div class="tw"><table><thead><tr><th>Carga</th><th>Fecha y hora</th><th>Módulo y archivo</th><th>Cargó</th><th>Agregados</th><th>Omitidos / errores</th><th>Estado</th><th></th></tr></thead><tbody data-r="hist"></tbody></table></div>
           <div class="help">Se puede deshacer cualquier carga de un mes abierto. Los meses cerrados quedan bloqueados.</div></div>
         </div>
@@ -21520,6 +21524,16 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
       .then(function (j) { D = j; T = Date.now(); ERR = ''; if (!CFG) pinta(); })
       .catch(function (e) { ERR = e.message; T = Date.now(); if (!D) pinta(); });
   }
+  (function () {                                                    // Historial de cargas: descarga de la bitácora de tickets
+    var go = document.getElementById('tkdl-go'); if (!go) return;
+    var z = function (n) { return (n < 10 ? '0' : '') + n; }, h = new Date(), fin = h.getFullYear() + '-' + z(h.getMonth() + 1) + '-' + z(h.getDate()), ini = h.getFullYear() + '-' + z(h.getMonth() + 1) + '-01';
+    document.getElementById('tkdl-d1').value = ini; document.getElementById('tkdl-d2').value = fin;
+    go.addEventListener('click', function () {
+      var a = document.getElementById('tkdl-d1').value, b = document.getElementById('tkdl-d2').value, m = document.getElementById('tkdl-msg');
+      if (!a || !b) { m.textContent = 'Elige las dos fechas.'; return; } if (a > b) { m.textContent = 'La fecha de inicio es posterior a la final.'; return; }
+      m.textContent = ''; window.location.href = '/api/auxiliares/conekta/tickets/concentrado.csv?desde=' + encodeURIComponent(a) + '&hasta=' + encodeURIComponent(b);
+    });
+  })();
   setInterval(function () { if (visible() && Date.now() - T > 4000) carga(); }, 1500);
   Array.prototype.forEach.call(document.querySelectorAll('.module-nav a[data-section="tickets"]'), function (a) {
     a.addEventListener('click', function () { pinta(); window.setTimeout(function () { if (visible()) carga(); }, 120); });
