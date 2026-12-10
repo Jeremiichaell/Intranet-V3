@@ -745,7 +745,7 @@
         </form>
         <p class="fine" id="a-tk-off" hidden style="margin:8px 0 0">Para tomar un ticket vuelve a «En línea».</p>
         <p class="err" id="a-tk-err" hidden></p>
-        <dialog id="a-tk-tpd" class="tkdlg"><h3 id="a-tk-tpt">Tipo del ticket #<span id="a-tk-tpn"></span></h3><select id="a-tk-tps" aria-label="Tipo de ticket"></select><p class="err" id="a-tk-tpe" hidden></p>
+        <dialog id="a-tk-tpd" class="tkdlg"><h3 id="a-tk-tpt">Tipo del ticket #<span id="a-tk-tpn"></span></h3><label class="sr" for="a-tk-seg">Segmento</label><select id="a-tk-seg" aria-label="Segmento del ticket"><option value="">¿Es SMB o Enterprise?</option><option value="SMB">SMB</option><option value="Enterprise">Enterprise</option></select><select id="a-tk-tps" aria-label="Tipo de ticket" style="margin-top:8px"></select><p class="err" id="a-tk-tpe" hidden></p>
           <div class="tkacts"><button type="button" class="btn ghost" id="a-tk-tpc">Cancelar</button><button type="button" class="btn primary" id="a-tk-tpok">Guardar tipo</button></div></dialog>
         <div id="a-tk-list" class="tkl"></div>
         <p class="fine" id="a-tk-vacio" hidden>Aún no tomas ningún ticket. Pega el número, pulsa «Tomar ticket» y aparece aquí; puedes llevar varios a la vez y cambiarte entre ellos.</p>
@@ -965,7 +965,7 @@
     Object.keys(g).forEach(function(k){h+='<optgroup label="'+esc(k)+'">'+g[k].map(function(x){return '<option value="'+esc(x)+'"'+(x===val?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</optgroup>'});sel.innerHTML=h}
   function tkCat(){if(CATP)return;CATP=true;
     api('GET','/api/auxiliares/tickets/catalogo').then(function(r){CATG=r.catalogo||[]}).catch(function(){CATP=false})}
-  function tkTipo(o){return '<p class="fine tkti">'+(o.sub?'Tipo: <b>'+esc(o.catg||'')+(o.catg?' · ':'')+esc(o.sub)+'</b> ':'<b>Sin tipo.</b> ')+tkLnk(o,'tipo',o.sub?'Cambiar':'Elegir tipo')+'</p>'}
+  function tkTipo(o){var t=(o.seg?'<b>'+esc(o.seg)+'</b>':'')+(o.sub?(o.seg?' · ':'')+esc(o.catg||'')+(o.catg?' · ':'')+esc(o.sub):'');return '<p class="fine tkti">'+(t?'Tipo: '+t+' ':'<b>Sin tipo.</b> ')+tkLnk(o,'tipo',t?'Cambiar':'Elegir tipo')+'</p>'}
   function tkCuerpo(o,n,T){
     var el=tkVen(o,n),tt=tkTrab(o,n),nv=tkNv(tt,T),tr=Math.round(tt),b='',t='';
     if(o.estado==='trabajando'){
@@ -1030,17 +1030,16 @@
       return '<div><span class="h">#'+esc(o.tk)+'</span><span class="sw" style="background:'+e[1]+'"></span>'+e[0]+(o.ext?' · renovado '+o.ext+(o.ext===1?' vez':' veces'):'')+'<span class="d">'+hm(tkTrab(o,n))+'</span></div>'}).join('')}
   $('a-tk-form').addEventListener('submit',function(e){e.preventDefault();var v=$('a-tk-num').value.trim().replace(/^#/,'');msg('a-tk-err','');
     if(!/^\d{4,9}$/.test(v)){msg('a-tk-err','Pega el número del ticket (solo dígitos, por ejemplo 490412).');return}
-    if(CATG.length){TKTP=v;TKNUEVO=true;$('a-tk-tpt').innerHTML='¿Qué tipo de ticket es el #'+esc(v)+'?';$('a-tk-tpok').textContent='Tomar ticket';tkOpc($('a-tk-tps'),'Elige la subcategoría…','');msg('a-tk-tpe','');$('a-tk-tpd').showModal();return}
-    NUEVO=v;accion(api('POST','/api/auxiliares/ticket/iniciar',{ticket:v}),'a-tk-err');$('a-tk-num').value=''});
+    TKTP=v;TKNUEVO=true;$('a-tk-tpt').innerHTML='Datos del ticket #'+esc(v);$('a-tk-tpok').textContent='Tomar ticket';$('a-tk-seg').value='';$('a-tk-tps').hidden=!CATG.length;tkOpc($('a-tk-tps'),'¿Qué tipo de ticket es? (subcategoría)','');msg('a-tk-tpe','');$('a-tk-tpd').showModal()});
   $('a-tk-tpc').addEventListener('click',function(){$('a-tk-tpd').close()});
-  $('a-tk-tpok').addEventListener('click',function(){var sb=$('a-tk-tps').value;msg('a-tk-tpe','');if(!sb){msg('a-tk-tpe','Elige la subcategoría.');return}
-    var nuevo=TKNUEVO,pr=nuevo?api('POST','/api/auxiliares/ticket/iniciar',{ticket:TKTP,sub:sb}):api('POST','/api/auxiliares/ticket/accion',{ticket:TKTP,accion:'tipo',sub:sb});
+  $('a-tk-tpok').addEventListener('click',function(){var sb=$('a-tk-tps').value,sg=$('a-tk-seg').value;msg('a-tk-tpe','');if(!sg){msg('a-tk-tpe','Elige si el ticket es SMB o Enterprise.');return}if(CATG.length&&!sb){msg('a-tk-tpe','Elige la subcategoría.');return}
+    var nuevo=TKNUEVO,pr=nuevo?api('POST','/api/auxiliares/ticket/iniciar',{ticket:TKTP,sub:sb||undefined,seg:sg}):api('POST','/api/auxiliares/ticket/accion',{ticket:TKTP,accion:'tipo',sub:sb||undefined,seg:sg});
     pr.then(function(r){$('a-tk-tpd').close();if(nuevo){NUEVO=TKTP;$('a-tk-num').value=''}accion(Promise.resolve(r),'a-tk-err')}).catch(function(e){msg('a-tk-tpe',e.message)})});
   $('a-tk-list').addEventListener('click',function(e){
     var s=e.target.closest('button[data-sel]');if(s){SEL=(SEL===s.getAttribute('data-sel'))?null:s.getAttribute('data-sel');pinta();return}
     var b=e.target.closest('button[data-act]');if(!b)return;
     if(b.getAttribute('data-act')==='tipo'){TKTP=b.getAttribute('data-tk');var o=tkLista().filter(function(x){return x.tk===TKTP})[0];
-      TKNUEVO=false;$('a-tk-tpt').innerHTML='Tipo del ticket #'+esc(TKTP);$('a-tk-tpok').textContent='Guardar tipo';tkOpc($('a-tk-tps'),'Elige la subcategoría…',o&&o.sub);msg('a-tk-tpe','');$('a-tk-tpd').showModal();return}
+      TKNUEVO=false;$('a-tk-tpt').innerHTML='Datos del ticket #'+esc(TKTP);$('a-tk-tpok').textContent='Guardar';$('a-tk-seg').value=(o&&o.seg)||'';$('a-tk-tps').hidden=!CATG.length;tkOpc($('a-tk-tps'),'¿Qué tipo de ticket es? (subcategoría)',o&&o.sub);msg('a-tk-tpe','');$('a-tk-tpd').showModal();return}
     var tk=b.getAttribute('data-tk'),ac=b.getAttribute('data-act'),pr=api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:ac});
     accion(pr,'a-tk-err');
     if(ac==='cerrado'||ac==='escalado')pr.then(function(){toast('Ticket #'+tk+(ac==='cerrado'?' cerrado':' escalado')+': liberaste un cupo y tu supervisor ya lo ve.')}).catch(function(){})});

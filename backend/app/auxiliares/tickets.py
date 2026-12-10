@@ -145,6 +145,7 @@ def _sincroniza_estado(num: str, now: dt.datetime) -> None:
 
 
 # ---------------------------------------------------------------- tipo del ticket (subcategoría de la bitácora)
+SEGMENTOS = ("SMB", "Enterprise")
 ESTATUS_TXT = {"trabajando": "Trabajando", "espera": "En espera de respuesta", "escalado": "Escalado", "cerrado": "Cerrado", "venc": "Sin cerrar"}
 
 
@@ -181,12 +182,27 @@ def _tipo_valido(sub: Any) -> Optional[Dict[str, Any]]:
     raise store.Conflicto("Esa subcategoría no está en el catálogo de Tipificaciones. Elígela de la lista.")
 
 
-def _pon_tipo(s: Any, t: Any, c: Dict[str, Any], now: dt.datetime) -> None:
+def _seg_valido(seg: Any) -> Optional[str]:
+    t = str(seg or "").strip()
+    if not t:
+        return None
+    for x in SEGMENTOS:
+        if x.lower() == t.lower():
+            return x
+    raise store.Conflicto("El segmento es SMB o Enterprise.")
+
+
+def _pon_tipo(s: Any, t: Any, c: Optional[Dict[str, Any]], seg: Optional[str], now: dt.datetime) -> None:
+    """Guarda el tipo (subcategoría y categoría) y el segmento del ticket; lo que no se manda se queda como estaba."""
     fila = s.get(Tipo, t.id)
     if fila is None:
-        s.add(Tipo(ticket_id=t.id, campana=t.campana, categoria=c["catg"], sub=c["sub"], puesto=now))
-    else:
-        fila.categoria, fila.sub, fila.puesto = c["catg"], c["sub"], now
+        fila = Tipo(ticket_id=t.id, campana=t.campana, puesto=now)
+        s.add(fila)
+    if c is not None:
+        fila.categoria, fila.sub = c["catg"], c["sub"]
+    if seg:
+        fila.segmento = seg
+    fila.puesto = now
 
 
 def _tipos_de(s: Any, ids: List[int]) -> Dict[int, Any]:
@@ -202,21 +218,22 @@ def concentrado(camp: str, desde: str, hasta: str, now: Optional[dt.datetime] = 
     with contextlib.closing(store.sesion()) as s:
         filas = list(s.execute(select(Ticket).where(Ticket.campana == camp, Ticket.fecha >= desde, Ticket.fecha <= hasta).order_by(Ticket.fecha, Ticket.tomado, Ticket.id)).scalars())
         tipos = _tipos_de(s, [t.id for t in filas])
-    out: List[List[Any]] = [["Fecha", "No. de Empleado", "Agente", "Ticket", "Categoría", "Subcategoría (Tipificación de Cierre)", "Estatus", "SLA Esperado", "Estatus Esperado",
+    out: List[List[Any]] = [["Fecha", "No. de Empleado", "Agente", "Ticket", "Segmento", "Categoría", "Subcategoría (Tipificación de Cierre)", "Estatus", "SLA Esperado", "Estatus Esperado",
                              "Hora que lo tomó", "Hora de fin", "Minutos trabajados", "Minutos al primer contacto", "Pidió ayuda", "Veces que renovó"]]
     for t in filas:
         tp = tipos.get(t.id)
-        c = cat.get(tp.sub.lower()) if tp else None
-        out.append([t.fecha, t.num, t.nombre, t.ticket, tp.categoria if tp else "", tp.sub if tp else "", ESTATUS_TXT.get(t.estado, t.estado), (c or {}).get("sla", ""), (c or {}).get("est", ""),
+        c = cat.get(tp.sub.lower()) if (tp and tp.sub) else None
+        out.append([t.fecha, t.num, t.nombre, t.ticket, (tp.segmento or "") if tp else "", (tp.categoria or "") if tp else "", (tp.sub or "") if tp else "", ESTATUS_TXT.get(t.estado, t.estado), (c or {}).get("sla", ""), (c or {}).get("est", ""),
                     store.local(t.tomado).strftime("%H:%M"), store.local(t.fin).strftime("%H:%M") if t.fin else "", round(_trabajado(t, now), 1),
                     "" if t.pc is None else round((t.pc - t.tomado).total_seconds() / 60.0, 1), "Sí" if t.ay else "No", int(t.ext or 0)])
     return out
 
 
-def tomar(num: str, ticket: Any, now: Optional[dt.datetime] = None, sub: Any = None) -> Dict[str, Any]:
+def tomar(num: str, ticket: Any, now: Optional[dt.datetime] = None, sub: Any = None, seg: Any = None) -> Dict[str, Any]:
     now = now or store.ahora()
     tk = validar_ticket(ticket)
     elegido = _tipo_valido(sub)
+    segmento = _seg_valido(seg)
     d = store.dia_de(num, store.hoy(now), now)
     if d["estado"] not in ("on", "tkt"):
         raise store.Conflicto("Para trabajar un ticket tienes que estar «En línea».")
@@ -233,24 +250,24 @@ def tomar(num: str, ticket: Any, now: Optional[dt.datetime] = None, sub: Any = N
             raise store.Conflicto(f"Ya tienes {p['max']} tickets trabajando a la vez. Deja en espera, escala o cierra alguno antes de tomar otro.")
         if propio is not None:                                              # lo retoma (estaba en espera o se le pasó la ventana)
             propio.estado, propio.t0, propio.cambio = "trabajando", now, now
-            if elegido:
-                _pon_tipo(s, propio, elegido, now)
+            if elegido or segmento:
+                _pon_tipo(s, propio, elegido, segmento, now)
         else:
-            if CATALOGO_OBLIGA() and not elegido:
-                raise store.Conflicto("Elige qué tipo de ticket es (la subcategoría) antes de tomarlo.")
+            if CATALOGO_OBLIGA() and not (elegido and segmento):
+                raise store.Conflicto("Elige si el ticket es SMB o Enterprise y qué tipo es (la subcategoría) antes de tomarlo.")
             ev = store._abierto(s, num)
             nuevo = Ticket(campana=ev.campana if ev else store.campana_de(num), num=num, nombre=ev.nombre if ev else num, fecha=store.hoy(now), ticket=tk, estado="trabajando",
                            tomado=now, t0=now, trab_s=0.0, ext=0, cambio=now)
             s.add(nuevo)
             s.flush()
-            if elegido:
-                _pon_tipo(s, nuevo, elegido, now)
+            if elegido or segmento:
+                _pon_tipo(s, nuevo, elegido, segmento, now)
         s.commit()
     _sincroniza_estado(num, now)
     return store.dia_de(num, store.hoy(now), now)
 
 
-def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, sub: Any = None) -> Dict[str, Any]:
+def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, sub: Any = None, seg: Any = None) -> Dict[str, Any]:
     now = now or store.ahora()
     if que not in ("respondi", "ayuda", "sigo", "espera", "retomar", "cerrado", "escalado", "tipo"):
         raise store.Conflicto("Esa acción no existe.")
@@ -262,10 +279,10 @@ def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, s
         if t is None:
             raise store.Conflicto(f"No tienes el ticket #{tk} abierto.")
         if que == "tipo":
-            elegido = _tipo_valido(sub)
-            if not elegido:
-                raise store.Conflicto("Elige el tipo de ticket (la subcategoría).")
-            _pon_tipo(s, t, elegido, now)
+            elegido, segmento = _tipo_valido(sub), _seg_valido(seg)
+            if not (elegido or segmento):
+                raise store.Conflicto("Elige el segmento (SMB o Enterprise) o el tipo de ticket (la subcategoría).")
+            _pon_tipo(s, t, elegido, segmento, now)
         elif que == "respondi":
             t.pc = t.pc or now
         elif que == "ayuda":
@@ -339,7 +356,7 @@ def _filas_del_agente(s: Any, num: str, fecha: str) -> List[Any]:
 
 
 def _ficha(t: Any, now: dt.datetime, tipo: Optional[Any] = None) -> Dict[str, Any]:
-    return {"sub": tipo.sub if tipo else None, "catg": tipo.categoria if tipo else None, "tk": t.ticket, "estado": t.estado, "ventana": round(_ventana(t, now), 1), "t0": round(store.minutos(t.t0), 2) if t.t0 else None,
+    return {"seg": tipo.segmento if tipo else None, "sub": tipo.sub if tipo else None, "catg": tipo.categoria if tipo else None, "tk": t.ticket, "estado": t.estado, "ventana": round(_ventana(t, now), 1), "t0": round(store.minutos(t.t0), 2) if t.t0 else None,
             "trab": round(_trabajado(t, now), 1), "tomado": round(store.minutos(t.tomado), 2), "dia": t.fecha, "pc": t.pc is not None,
             "pc_min": None if t.pc is None else round((t.pc - t.tomado).total_seconds() / 60.0, 1), "ayuda": t.ay is not None, "ext": int(t.ext or 0),
             "fin": round(store.minutos(t.fin), 2) if t.fin else None}

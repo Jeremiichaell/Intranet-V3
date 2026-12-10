@@ -337,12 +337,14 @@ def estado(body: EstadoIn, request: Request):
 class TicketIn(BaseModel):
     ticket: str = Field(min_length=1, max_length=20)
     sub: Optional[str] = Field(default=None, max_length=300)
+    seg: Optional[str] = Field(default=None, max_length=12)
 
 
 class TicketAccionIn(BaseModel):
     ticket: str = Field(min_length=1, max_length=20)
     accion: str = Field(min_length=3, max_length=10)
     sub: Optional[str] = Field(default=None, max_length=300)
+    seg: Optional[str] = Field(default=None, max_length=12)
 
 
 class TicketParamsIn(BaseModel):
@@ -366,14 +368,14 @@ def _agente_con_tickets(request: Request) -> Dict[str, Any]:
 @router.post("/api/auxiliares/ticket/iniciar")
 def ticket_iniciar(body: TicketIn, request: Request):
     c = _agente_con_tickets(request)
-    _acc(tickets.tomar, c["num"], body.ticket, None, body.sub)
+    _acc(tickets.tomar, c["num"], body.ticket, None, body.sub, body.seg)
     return _yo(c)
 
 
 @router.post("/api/auxiliares/ticket/accion")
 def ticket_accion(body: TicketAccionIn, request: Request):
     c = _agente_con_tickets(request)
-    _acc(tickets.accion, c["num"], body.ticket, body.accion, None, body.sub)
+    _acc(tickets.accion, c["num"], body.ticket, body.accion, None, body.sub, body.seg)
     return _yo(c)
 
 

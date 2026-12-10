@@ -113,7 +113,8 @@ class TicketTipo(Base):
     ticket_id = Column(Integer, primary_key=True)                     # aux_ticket.id
     campana = Column(String(40), nullable=False, index=True)
     categoria = Column(String(120), nullable=True)
-    sub = Column(String(300), nullable=False)
+    sub = Column(String(300), nullable=True)
+    segmento = Column(String(12), nullable=True)                      # SMB | Enterprise
     puesto = Column(DateTime, nullable=False)                         # UTC, cuando se eligió o se cambió
 
 
