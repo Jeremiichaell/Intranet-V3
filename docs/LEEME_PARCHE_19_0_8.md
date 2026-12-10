@@ -55,3 +55,11 @@ El panel de facturas se repintaba cada 30 s y le devolvía al agente el último 
 - **Bitácora descargable.** En **Historial de cargas** hay una tarjeta «Bitácora de tickets de los agentes» (desde / hasta → Descargar), y el mismo botón sigue en el panel «Tickets en vivo». Baja un CSV (abre en Excel) con fecha, agente, ticket, segmento, categoría, subcategoría, estatus, SLA y estatus esperados, hora que llegó, hora que lo tomó, minutos que tardó en tomarlo, hora de fin, minutos trabajados, minutos al primer contacto, si pidió ayuda, renovaciones y comentarios.
 - No pide SQL: las tablas nuevas (`aux_ticket_tipo`, `aux_ticket_mov`) se crean solas. Los tickets tomados antes del parche salen sin segmento, categoría ni hora de llegada.
 - Archivos: `app/auxiliares/store.py`, `app/auxiliares/tickets.py`, `app/routers/auxiliares.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html`, `tests/test_tickets_tipo.py`.
+
+
+## La manita: avisar al supervisor que necesito ayuda
+
+- En la tarjeta del ticket (agente de Conekta) se quitaron «Marcar primer contacto» y «Pedir ayuda al supervisor». Ahora hay una **manita**: al pulsarla el supervisor recibe una **notificación flotante** en su panel («Fulano necesita ayuda · Ticket #… · lo pidió a las …») con el botón «Enterado».
+- La notificación sale en cualquier sección del dashboard (Supervisor y Dirección) y se quita sola cuando el ticket se resuelve o se escala. Se revisa cada 6 segundos.
+- Servidor: `GET /api/auxiliares/{campaña}/tickets/ayudas` (solo supervisor/Dirección). No hay tablas nuevas.
+- El primer contacto ya no se marca desde la pantalla del agente (la columna queda vacía en la bitácora descargable).

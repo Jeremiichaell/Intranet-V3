@@ -995,6 +995,7 @@
   var tkTrab=function(o,n){return o.estado==='trabajando'?Math.max(0,o.trab-o.ventana)+tkVen(o,n):o.trab};   /* minutos trabajados en total (en vivo) */
   var tkNv=function(m,T){return m>=T.rojo?'rojo':(m>=T.ambar?'ambar':'verde')};        /* el semáforo mide el tiempo TOTAL trabajado en ese ticket: dejarlo en espera y retomarlo no lo reinicia */
   var NVC={rojo:'var(--s-tkt)',ambar:'var(--s-aux)',verde:'var(--good)'};
+  function tkMano(o){return '<button type="button" class="tkmano'+(o.ayuda?' on':'')+'" data-act="ayuda" data-tk="'+esc(o.tk)+'"'+(o.ayuda?' disabled':'')+' aria-label="'+(o.ayuda?'Tu supervisor ya fue avisado':'Pedir ayuda al supervisor')+'" title="'+(o.ayuda?'Tu supervisor ya fue avisado':'Pedir ayuda al supervisor')+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v1"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button>'}
   function tkLnk(o,act,txt){return '<button type="button" class="tklnk" data-act="'+act+'" data-tk="'+esc(o.tk)+'">'+txt+'</button>'}
   function tkBtn(o,act,txt,tipo){return '<button type="button" class="btn '+tipo+'" data-act="'+act+'" data-tk="'+esc(o.tk)+'">'+txt+'</button>'}
   /* ---- Datos, comentarios e historial del ticket (parche 19.0.8) ---- */
@@ -1050,22 +1051,20 @@
     var aviso=o.completo?'':'<p class="fine tkm">Antes de elegir el estatus, contesta SMB o Enterprise, el tipo de ticket y la hora en que llegó.</p>';
     if(o.estado==='trabajando'){
       top+='<div class="tkbar"><i style="width:'+Math.min(100,tt/T.tope*100)+'%;background:'+NVC[nv]+'"></i><u style="left:'+(T.ambar/T.tope*100)+'%"></u><u style="left:'+(T.rojo/T.tope*100)+'%"></u></div>';
-      t='Llevas '+Math.floor(tt)+' min trabajados en total'+(Math.floor(tt)!==Math.floor(el)?' ('+Math.floor(el)+' desde que lo retomaste)':'')+(o.ext?' · renovado '+o.ext+(o.ext===1?' vez':' veces'):'')+'.'+(nv==='ambar'?' ¿Necesitas ayuda? Pídela con un clic.':(nv==='rojo'?' Tu supervisor lo ve; si lo necesitas, pide ayuda.':''))+
-        (o.pc?' Primer contacto a los '+Math.round(o.pc_min)+' min.':' Aún sin primer contacto.')+(o.ayuda?' Pediste ayuda: tu supervisor ya lo sabe.':'');
-      top+='<p class="fine tkm">'+t+'</p>';
-      var a1=(o.pc?'':tkLnk(o,'respondi','Marcar primer contacto'))+(o.ayuda?'':tkLnk(o,'ayuda','Pedir ayuda al supervisor'));
-      if(a1)top+='<div class="tklnks">'+a1+'</div>';
+      t='Llevas '+Math.floor(tt)+' min trabajados en total'+(Math.floor(tt)!==Math.floor(el)?' ('+Math.floor(el)+' desde que lo retomaste)':'')+(o.ext?' · renovado '+o.ext+(o.ext===1?' vez':' veces'):'')+'.'+(nv==='ambar'?' ¿Necesitas ayuda? Toca la manita.':(nv==='rojo'?' Tu supervisor lo ve; si lo necesitas, pide ayuda.':''))+
+        (o.ayuda?' Pediste ayuda: tu supervisor ya lo sabe.':'');
+      top+='<div class="tkmrow"><p class="fine tkm">'+t+'</p>'+tkMano(o)+'</div>';
       if(el>=T.tope){var left=Math.max(0,(T.tope+T.gracia-el)*60);
         top+='<div class="tksigo" role="alert"><b>¿Sigues con este ticket?</b><span>Si no respondes, pasa a «sin cerrar» en '+hms(left).slice(3)+'.</span><div class="tkacts">'+tkBtn(o,'sigo','Sí, sigo con él','primary')+'</div></div>';
         if(left<=0&&!TKREC[o.tk]){TKREC[o.tk]=1;latir(true)}}
       else TKREC[o.tk]=0;
       bot='<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Resuelto','primary')+'</div>'+aviso;
     }else if(o.estado==='espera'){
-      top+='<p class="fine tkm">En espera de respuesta del cliente. Llevas '+tr+' min trabajados en total'+(o.pc?'; primer contacto a los '+Math.round(o.pc_min)+' min':'')+'.</p>';
+      top+='<div class="tkmrow"><p class="fine tkm">En espera de respuesta del cliente. Llevas '+tr+' min trabajados en total.</p>'+tkMano(o)+'</div>';
       bot='<div class="tkacts">'+tkBtn(o,'retomar','Retomar','primary')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Resuelto','ghost')+'</div>'+aviso+
         '<p class="fine tkm">Escalado o resuelto termina tu gestión: el ticket ya no vuelve a tu lista y liberas un cupo.</p>'}
     else{
-      top+='<p class="fine tkm">Se pasó de '+T.tope+' min sin decidir y quedó «sin cerrar». Llevas '+tr+' min trabajados. Elige cómo está.</p>';
+      top+='<div class="tkmrow"><p class="fine tkm">Se pasó de '+T.tope+' min sin decidir y quedó «sin cerrar». Llevas '+tr+' min trabajados. Elige cómo está.</p>'+tkMano(o)+'</div>';
       bot='<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Resuelto','primary')+'</div>'+aviso}
     return '<div class="tki-b">'+top+(o.completo?tkTipo(o):'')+'<div class="tkslot"></div>'+bot+'</div>'}
   function pintaTkCol(id,n){
@@ -1129,6 +1128,7 @@
     if(conForm)pr.then(function(){EDIT[tk]=false}).catch(function(){});
     if(txt)pr.then(function(){$('a-tk-com').value=''}).catch(function(){});
     accion(pr,'a-tk-err');pr.then(function(){tkHist(tk)}).catch(function(){});
+    if(ac==='ayuda')pr.then(function(){toast('Listo: tu supervisor ya recibió el aviso en su panel.')}).catch(function(){});
     if(ac==='cerrado'||ac==='escalado')pr.then(function(){toast('Ticket #'+tk+(ac==='cerrado'?' resuelto':' escalado')+': liberaste un cupo y tu supervisor ya lo ve.')}).catch(function(){})});
   function pinta(){
     if(!Y||!Y.mod)return;
@@ -1575,6 +1575,11 @@
     :root:not([data-theme=light]) .fx-g.pe{color:#ffb08e}
     :root:not([data-theme=light]) .note textarea,:root:not([data-theme=light]) .mi-f input,:root:not([data-theme=light]) .tkfm select,:root:not([data-theme=light]) .tkfm input,:root:not([data-theme=light]) .tkcm textarea,:root:not([data-theme=light]) .tkf input,:root:not([data-theme=light]) .tkf select,:root:not([data-theme=light]) .tkdlg select,:root:not([data-theme=light]) #a-txt{background:rgba(255,255,255,.09);color:#f1f2f6;border:1px solid rgba(255,255,255,.28)}
   }
+
+  html body .tkmrow{display:flex;align-items:center;gap:12px}html body .tkmrow .tkm{flex:1;margin:0}
+  html body .tkmano{flex:0 0 auto;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:#c4502a;background:linear-gradient(160deg,rgba(255,255,255,.9),rgba(255,255,255,.5));border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 1px 0 #fff,0 6px 18px rgba(40,46,80,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .15s ease,box-shadow .2s ease}
+  html body .tkmano:hover{transform:translateY(-1px) scale(1.05);box-shadow:inset 0 1px 0 #fff,0 10px 22px rgba(232,86,42,.28)}html body .tkmano:active{transform:scale(.94)}
+  html body .tkmano.on{color:#fff;background:linear-gradient(160deg,#ff7a4d,#e8562a);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 22px rgba(232,86,42,.38);cursor:default}
 </style>
 <div class="card tkcol" data-vista="op" id="fx-card" hidden>
   <div class="day-h"><div><h2>Facturas</h2><div class="muted" id="fx-sub"></div></div></div>

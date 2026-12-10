@@ -391,6 +391,15 @@ def historial(camp: str, ticket: Any, now: Optional[dt.datetime] = None) -> Dict
 
 
 # ---------------------------------------------------------------- conciliación con Tickets Diarios
+def ayudas(camp: str, now: Optional[dt.datetime] = None) -> List[Dict[str, Any]]:
+    """Agentes que pulsaron la manita («necesito ayuda») en un ticket que sigue abierto. El más viejo primero. Es lo que el supervisor ve flotando en su panel."""
+    now = now or store.ahora()
+    with contextlib.closing(store.sesion()) as s:
+        filas = list(s.execute(select(Ticket).where(Ticket.campana == camp, Ticket.estado.in_(ABIERTOS), Ticket.ay.is_not(None)).order_by(Ticket.ay, Ticket.id)).scalars())
+        return [{"tk": t.ticket, "num": t.num, "agente": t.nombre, "desde": store.local(t.ay).strftime("%I:%M %p").lstrip("0"),
+                 "min": max(0, int((now - t.ay).total_seconds() // 60)), "clave": f"{t.id}-{int(t.ay.timestamp())}"} for t in filas]
+
+
 def _reporte() -> Tuple[Dict[str, Tuple[str, str]], Optional[str]]:
     """{folio: (No. de empleado, fecha de inicio)} de Tickets Diarios, tal como lo dejó la última actualización del dash, y el último día con datos. ({}, None) si no hay."""
     try:

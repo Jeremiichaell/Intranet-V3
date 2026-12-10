@@ -22878,5 +22878,47 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
 })();
 </script>
 
+<!-- Parche 19.0.8: notificación flotante cuando un agente de Conekta pulsa la manita («necesito ayuda») -->
+<style>
+#ayuda-flota{position:fixed;top:78px;right:18px;z-index:2147483000;display:flex;flex-direction:column;gap:10px;width:min(340px,calc(100vw - 36px));pointer-events:none}
+.ayf{pointer-events:auto;display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;padding:14px 14px 14px 12px;border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.88),rgba(255,255,255,.58));border:1px solid rgba(255,255,255,.95);backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);box-shadow:inset 0 1px 0 #fff,0 18px 44px rgba(40,46,80,.22),0 0 0 1px rgba(232,86,42,.18);animation:ayfIn .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes ayfIn{from{opacity:0;transform:translateX(30px) scale(.96)}to{opacity:1;transform:none}}
+.ayf-i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,#ff7a4d,#e8562a);box-shadow:0 6px 16px rgba(232,86,42,.4)}
+.ayf b{display:block;font-size:14px;color:#1c1e26;line-height:1.25}.ayf span{display:block;font-size:12.5px;color:#5a6076;margin-top:2px;line-height:1.35}
+.ayf-b{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}.ayf-b button{font:inherit;font-size:13px;font-weight:700;cursor:pointer;border-radius:999px;padding:7px 16px;color:#1c1e26;background:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 1px 0 #fff,0 3px 10px rgba(40,46,80,.1)}
+.ayf-b button.pri{color:#fff;border-color:transparent;background:linear-gradient(160deg,#ff7a4d,#e8562a)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ayf{background:linear-gradient(160deg,rgba(40,44,60,.9),rgba(30,33,46,.7));border-color:rgba(255,255,255,.18)}:root:not([data-theme=light]) .ayf b{color:#f1f2f6}:root:not([data-theme=light]) .ayf span{color:#b4b8c6}:root:not([data-theme=light]) .ayf-b button{background:rgba(255,255,255,.1);color:#f1f2f6;border-color:rgba(255,255,255,.2)}}
+</style>
+<div id="ayuda-flota" aria-live="assertive"></div>
+<script>
+(function () {
+  var p = (window.__currentSession || {}).perfil;
+  if (p !== 'Supervisor' && p !== 'Dirección') return;
+  var BOX = document.getElementById('ayuda-flota'), VISTAS = {}, ULT = '', PARA = false;
+  try { VISTAS = JSON.parse(sessionStorage.getItem('ayudaVistas') || '{}'); } catch (_) {}
+  var esc = function (v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var MANO = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v1"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>';
+  function corto(n) { var a = String(n).split(' ').filter(Boolean); return a.length > 2 ? a[0] + ' ' + a[a.length - 1] : a.join(' '); }
+  function pinta(L) {
+    var v = L.filter(function (x) { return !VISTAS[x.clave]; }), firma = v.map(function (x) { return x.clave + ':' + x.min; }).join('|');
+    if (firma === ULT) return; ULT = firma;
+    BOX.innerHTML = v.map(function (x) {
+      return '<div class="ayf" role="alert" data-k="' + esc(x.clave) + '"><div class="ayf-i">' + MANO + '</div><div><b>' + esc(x.agente) + ' necesita ayuda</b><span>Ticket #' + esc(x.tk) + ' · lo pidió a las ' + esc(x.desde) + (x.min ? ' · hace ' + x.min + ' min' : ' · ahora') + '</span></div><div class="ayf-b"><button type="button" class="pri" data-ok="' + esc(x.clave) + '">Enterado</button></div></div>';
+    }).join('');
+  }
+  BOX.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-ok]'); if (!b) return;
+    VISTAS[b.getAttribute('data-ok')] = 1; try { sessionStorage.setItem('ayudaVistas', JSON.stringify(VISTAS)); } catch (_) {}
+    ULT = ''; var c = b.closest('.ayf'); if (c) c.remove();
+  });
+  function carga() {
+    if (PARA || document.hidden) return;
+    fetch('/api/auxiliares/conekta/tickets/ayudas', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { if (r.status === 401 || r.status === 403 || r.status === 404) { PARA = true; return null; } return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && j.ayudas) pinta(j.ayudas); }).catch(function () {});
+  }
+  setTimeout(carga, 1500); setInterval(carga, 6000);
+})();
+</script>
 </body>
 </html>

@@ -120,3 +120,16 @@ def test_el_historial_trae_la_duracion_de_cada_estatus_como_en_la_mesa_de_contro
     tickets.accion(num, "500020", "cerrado", m(t0, 22))
     h = tickets.historial("conekta", "500020", m(t0, 30))
     assert h["abierto"] is False and h["total_s"] == 21 * 60 and h["movs"][-1]["cierra"] is True and h["movs"][-1]["dur_s"] is None
+
+
+def test_la_manita_avisa_al_supervisor_mientras_el_ticket_sigue_abierto():
+    num, t0 = _en_linea("E82")
+    tickets.tomar(num, "500030", m(t0, 1))
+    assert tickets.ayudas("conekta", m(t0, 2)) == []
+    tickets.accion(num, "500030", "ayuda", m(t0, 3))
+    tickets.accion(num, "500030", "ayuda", m(t0, 4))                                                 # pulsarla dos veces no duplica el aviso
+    av = [x for x in tickets.ayudas("conekta", m(t0, 8)) if x["tk"] == "500030"]
+    assert len(av) == 1 and av[0]["num"] == num and av[0]["min"] == 5
+    tickets.accion(num, "500030", "tipo", m(t0, 9), "Cambio de MCC", "SMB", hhmm(m(t0, -3)))
+    tickets.accion(num, "500030", "cerrado", m(t0, 10))
+    assert [x for x in tickets.ayudas("conekta", m(t0, 11)) if x["tk"] == "500030"] == []            # al resolverse deja de avisar

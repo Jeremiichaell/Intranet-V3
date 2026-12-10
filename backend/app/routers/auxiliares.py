@@ -406,6 +406,15 @@ def ticket_params_guardar(body: TicketParamsIn, request: Request):
     return {"params": p}
 
 
+@router.get("/api/auxiliares/{camp}/tickets/ayudas")
+def tickets_ayudas(camp: str, request: Request):
+    """Quién pulsó la manita (necesito ayuda) y su ticket sigue abierto. Lo consulta el panel del supervisor para la notificación flotante."""
+    _supervisor(request, camp)
+    if not tickets.activo(camp):
+        return {"ayudas": []}
+    return {"ayudas": tickets.ayudas(camp)}
+
+
 @router.get("/api/auxiliares/{camp}/tickets")
 def tickets_en_vivo(camp: str, request: Request):
     """Panel de tickets en vivo de la campaña (supervisor de esa campaña o Dirección): quién tiene ticket, desde cuándo, quién pidió apoyo y quién puede tomar el siguiente."""
