@@ -747,14 +747,14 @@
         <p class="fine" id="a-tk-off" hidden style="margin:8px 0 0">Para tomar un ticket vuelve a «En línea».</p>
         <p class="err" id="a-tk-err" hidden></p>
         <div id="a-tk-hold" hidden><div id="a-tk-det" class="tkdet">
-          <div id="a-tk-fm" class="tkfm"><b>Contesta antes de continuar</b>
+          <div id="a-tk-fm" class="tkfm"><b>Contesta antes de elegir el estatus</b>
             <div class="tkrow"><div class="tkq"><label for="a-tk-seg">¿SMB o Enterprise?</label><select id="a-tk-seg" autocomplete="off"><option value="">Elige…</option><option value="SMB">SMB</option><option value="Enterprise">Enterprise</option></select></div>
               <div class="tkq" id="a-tk-tpw"><label for="a-tk-tps" id="a-tk-tpsl">¿Qué tipo de ticket es? (subcategoría)</label><select id="a-tk-tps" autocomplete="off"></select></div></div>
             <label for="a-tk-llego">Hora en que llegó el ticket <span style="font-weight:400">(la hora real en que entró)</span></label><input type="text" id="a-tk-llego" autocomplete="off" inputmode="numeric" maxlength="5" placeholder="hh:mm (24 horas, ej. 14:35)" value="">
-            <p class="err" id="a-tk-fme" hidden></p><button type="button" class="btn primary" id="a-tk-fmok">Guardar</button></div>
+            <p class="err" id="a-tk-fme" hidden></p></div>
           <div class="sec">Historial de este ticket</div><div id="a-tk-ht" class="muted" style="font-size:12px"></div><div class="fx-tl" id="a-tk-hist"></div>
-          <div class="tkcm"><label for="a-tk-com">Comentario</label><textarea id="a-tk-com" autocomplete="off" rows="2" maxlength="1000" placeholder="Qué pasó y qué sigue con este ticket"></textarea>
-            <p class="err" id="a-tk-come" hidden></p><button type="button" class="btn ghost" id="a-tk-comok">Guardar comentario</button></div>
+          <div class="tkcm"><label for="a-tk-com">Comentario</label><textarea id="a-tk-com" autocomplete="off" rows="2" maxlength="1000" placeholder="Qué pasó y qué sigue con este ticket (se guarda al elegir el estatus)"></textarea>
+            <p class="err" id="a-tk-come" hidden></p></div>
         </div></div>
         <div id="a-tk-list" class="tkl"></div>
         <details class="tkbh"><summary>Ver el historial de otro ticket</summary><form id="a-tk-bhf" class="tkf" autocomplete="off"><input id="a-tk-bhn" inputmode="numeric" maxlength="12" placeholder="Número del ticket"><button class="btn ghost" type="submit">Ver historial</button></form><div id="a-tk-bhr" class="fx-tl" style="max-height:260px"></div></details>
@@ -1013,7 +1013,7 @@
     var tk=DETTK;api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'tipo',sub:sb||undefined,seg:sg,llego:ll}).then(function(r){EDIT[tk]=false;if(document.activeElement)document.activeElement.blur();accion(Promise.resolve(r),'a-tk-err');tkHist(tk)}).catch(function(e){msg('a-tk-fme',e.message)})}
   function tkGuardaCom(){var tx=$('a-tk-com').value.trim(),tk=DETTK;msg('a-tk-come','');if(!tx){msg('a-tk-come','Escribe el comentario.');return}
     api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'comentario',texto:tx}).then(function(r){$('a-tk-com').value='';if(document.activeElement)document.activeElement.blur();accion(Promise.resolve(r),'a-tk-err');tkHist(tk);toast('Comentario guardado.')}).catch(function(e){msg('a-tk-come',e.message)})}
-  $('a-tk-fmok').addEventListener('click',tkGuardaDatos);$('a-tk-comok').addEventListener('click',tkGuardaCom);
+  
   $('a-tk-bhf').addEventListener('submit',function(e){e.preventDefault();var v=$('a-tk-bhn').value.trim().replace(/^#/,'');if(!/^\d{4,9}$/.test(v)){$('a-tk-bhr').innerHTML='<p class="fine">Pega el número del ticket (solo dígitos).</p>';return}tkHist(v,$('a-tk-bhr'),true)});
   setInterval(function(){if(DETTK&&!document.hidden)tkHist(DETTK)},20000);
   /* Orden de la tarjeta (pedido de Jeremy): ticket trabajando → SMB/Enterprise, tipo y hora de llegada → historial → comentario → estatus (espera, escalado, resuelto). */
@@ -1088,13 +1088,18 @@
     var b=e.target.closest('button[data-act]');if(!b)return;
     if(b.getAttribute('data-act')==='tipo'){var kk=b.getAttribute('data-tk');EDIT[kk]=!EDIT[kk];pinta();return}
     var tk=b.getAttribute('data-tk'),ac=b.getAttribute('data-act'),ox=tkLista().filter(function(x){return x.tk===tk})[0],pr;
-    if(ox&&!ox.completo&&(ac==='espera'||ac==='escalado'||ac==='cerrado')){
-      var sg=$('a-tk-seg').value,sb=$('a-tk-tps').value,ll=tkLlegoVal(),fa=[];msg('a-tk-fme','');
-      if(DETTK!==tk){return}
+    var esEst=(ac==='espera'||ac==='escalado'||ac==='cerrado'),conForm=esEst&&ox&&DETTK===tk&&(!ox.completo||EDIT[tk]),txt=(DETTK===tk?$('a-tk-com').value.trim():''),ps=[];
+    msg('a-tk-fme','');msg('a-tk-come','');
+    if(conForm){
+      var sg=$('a-tk-seg').value,sb=$('a-tk-tps').value,ll=tkLlegoVal(),fa=[];
       if(!sg)fa.push('SMB o Enterprise');if(CATG.length&&!sb)fa.push('la subcategoría');if(!ll)fa.push('la hora en que llegó');else if(ll==='MAL')fa.push('la hora completa (ej. 2:35 y AM o PM)');
       if(fa.length){msg('a-tk-fme','Antes de elegir el estatus, contesta: '+fa.join(', ')+'.');$('a-tk-fm').scrollIntoView({block:'center'});return}
-      pr=api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'tipo',sub:sb||undefined,seg:sg,llego:ll}).then(function(){return api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:ac})});
-    }else pr=api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:ac});
+      ps.push({ticket:tk,accion:'tipo',sub:sb||undefined,seg:sg,llego:ll})}
+    if(txt&&(esEst||ac==='retomar'))ps.push({ticket:tk,accion:'comentario',texto:txt});
+    ps.push({ticket:tk,accion:ac});
+    pr=ps.reduce(function(p,body){return p.then(function(){return api('POST','/api/auxiliares/ticket/accion',body)})},Promise.resolve());
+    if(conForm)pr.then(function(){EDIT[tk]=false}).catch(function(){});
+    if(txt)pr.then(function(){$('a-tk-com').value=''}).catch(function(){});
     accion(pr,'a-tk-err');pr.then(function(){tkHist(tk)}).catch(function(){});
     if(ac==='cerrado'||ac==='escalado')pr.then(function(){toast('Ticket #'+tk+(ac==='cerrado'?' resuelto':' escalado')+': liberaste un cupo y tu supervisor ya lo ve.')}).catch(function(){})});
   function pinta(){
