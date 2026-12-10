@@ -100,5 +100,23 @@ def test_el_concentrado_trae_segmento_categoria_subcategoria_estatus_hora_de_lle
     assert datos["500003"][4:10] == ["SMB", "CUENTA", "Cambio de MCC", "En espera de respuesta", "72 hrs hábiles", "En espera"]
     assert datos["500003"][10] == hhmm(m(t0, -9)) and datos["500003"][12] == 10.0                    # llegó 9 min antes de las 17:00 y lo tomó a las 17:01
     assert "Esperamos los documentos del cliente" in datos["500003"][18]
-    assert datos["500004"][4:10] == ["Enterprise", "Buyer", "Cargos no reconocidos", "Cerrado", "", "Resuelto"]
+    assert datos["500004"][4:10] == ["Enterprise", "Buyer", "Cargos no reconocidos", "Resuelto", "", "Resuelto"]
     assert tickets.concentrado("conekta", "1990-01-01", "1990-01-02", t0)[1:] == []                  # fuera del rango no hay filas
+
+
+def test_el_historial_trae_la_duracion_de_cada_estatus_como_en_la_mesa_de_control():
+    num, t0 = _en_linea("E81")
+    tickets.tomar(num, "500020", m(t0, 1))                                                           # trabaja 4 min
+    tickets.accion(num, "500020", "tipo", m(t0, 2), "Cambio de MCC", "SMB", hhmm(m(t0, -3)))
+    tickets.accion(num, "500020", "espera", m(t0, 5))                                                # espera 10 min
+    tickets.accion(num, "500020", "retomar", m(t0, 15))                                              # trabaja de nuevo, sigue corriendo
+    h = tickets.historial("conekta", "500020", m(t0, 20))
+    por = {x["accion"]: x for x in h["movs"]}
+    assert por["tomo"]["dur_s"] == 4 * 60 and por["tomo"]["estatus"] == "Trabajando"
+    assert por["espera"]["dur_s"] == 10 * 60 and por["espera"]["estatus"] == "En espera de respuesta"
+    assert por["retomo"]["corre"] is True and por["retomo"]["dur_s"] == 5 * 60                       # lleva 5 min desde que lo retomó
+    assert por["tipo"]["dur_s"] is None                                                              # un dato o un comentario no es un estatus
+    assert (h["abierto"], h["total_s"]) == (True, 19 * 60)
+    tickets.accion(num, "500020", "cerrado", m(t0, 22))
+    h = tickets.historial("conekta", "500020", m(t0, 30))
+    assert h["abierto"] is False and h["total_s"] == 21 * 60 and h["movs"][-1]["cierra"] is True and h["movs"][-1]["dur_s"] is None

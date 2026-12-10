@@ -753,10 +753,10 @@
             <p class="err" id="a-tk-fme" hidden></p><button type="button" class="btn primary" id="a-tk-fmok">Guardar</button></div>
           <div class="tkcm"><label for="a-tk-com">Comentario</label><textarea id="a-tk-com" rows="2" maxlength="1000" placeholder="Qué pasó y qué sigue con este ticket"></textarea>
             <p class="err" id="a-tk-come" hidden></p><button type="button" class="btn ghost" id="a-tk-comok">Guardar comentario</button></div>
-          <details class="tkhist" id="a-tk-hd"><summary>Historial del ticket</summary><div id="a-tk-hist" class="tkmvs"></div></details>
+          <div class="sec">Historial de este ticket</div><div id="a-tk-ht" class="muted" style="font-size:12px"></div><div class="fx-tl" id="a-tk-hist"></div>
         </div></div>
         <div id="a-tk-list" class="tkl"></div>
-        <details class="tkbh"><summary>Ver el historial de otro ticket</summary><form id="a-tk-bhf" class="tkf" autocomplete="off"><input id="a-tk-bhn" inputmode="numeric" maxlength="12" placeholder="Número del ticket"><button class="btn ghost" type="submit">Ver historial</button></form><div id="a-tk-bhr" class="tkmvs"></div></details>
+        <details class="tkbh"><summary>Ver el historial de otro ticket</summary><form id="a-tk-bhf" class="tkf" autocomplete="off"><input id="a-tk-bhn" inputmode="numeric" maxlength="12" placeholder="Número del ticket"><button class="btn ghost" type="submit">Ver historial</button></form><div id="a-tk-bhr" class="fx-tl" style="max-height:260px"></div></details>
         <p class="fine" id="a-tk-vacio" hidden>Aún no tomas ningún ticket. Pega el número, pulsa «Tomar ticket» y aparece aquí; puedes llevar varios a la vez y cambiarte entre ellos.</p>
         <div id="a-tk-done-w" hidden><div class="sec">Terminados hoy</div><div class="log" id="a-tk-done"></div></div>
       </div>
@@ -959,7 +959,7 @@
   window.addEventListener('resize',posThumb);
   aplicaVista();
   $('a-vchip').addEventListener('click',function(){irVista('op')});
-  var ESTK={trabajando:['Trabajando','var(--s-tkt)'],espera:['En espera de cliente','var(--s-com)'],venc:['Sin cerrar','var(--s-tkt)'],cerrado:['Cerrado','var(--s-on)'],escalado:['Escalado','var(--s-cap)']};
+  var ESTK={trabajando:['Trabajando','var(--s-tkt)'],espera:['En espera de cliente','var(--s-com)'],venc:['Sin cerrar','var(--s-tkt)'],cerrado:['Resuelto','var(--s-on)'],escalado:['Escalado','var(--s-cap)']};
   var CHEV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   var tkLista=function(){var T=Y&&Y.tickets;return (T&&T.activo&&T.lista)||[]};
   var tkVen=function(o,n){return o.estado==='trabajando'&&o.t0!=null?Math.max(0,n-o.t0):0};                 /* minutos de la ventana en curso (en vivo) */
@@ -967,7 +967,7 @@
   var tkNv=function(m,T){return m>=T.rojo?'rojo':(m>=T.ambar?'ambar':'verde')};        /* el semáforo mide el tiempo TOTAL trabajado en ese ticket: dejarlo en espera y retomarlo no lo reinicia */
   var NVC={rojo:'var(--s-tkt)',ambar:'var(--s-aux)',verde:'var(--good)'};
   function tkLnk(o,act,txt){return '<button type="button" class="tklnk" data-act="'+act+'" data-tk="'+esc(o.tk)+'">'+txt+'</button>'}
-  function tkBtn(o,act,txt,tipo){return '<button type="button" class="btn '+tipo+'" data-act="'+act+'" data-tk="'+esc(o.tk)+'">'+txt+'</button>'}
+  function tkBtn(o,act,txt,tipo){var off=!o.completo&&(act==='espera'||act==='escalado'||act==='cerrado');return '<button type="button" class="btn '+tipo+'" data-act="'+act+'" data-tk="'+esc(o.tk)+'"'+(off?' disabled title="Contesta primero las preguntas del ticket"':'')+'>'+txt+'</button>'}
   /* ---- Datos, comentarios e historial del ticket (parche 19.0.8) ---- */
   var CATG=[],CATP=false,DETTK=null,EDIT={},HIST_T=0;
   function tkOpc(sel,ph,val){var g={},h='<option value="">'+ph+'</option>';CATG.forEach(function(c){(g[c.catg]=g[c.catg]||[]).push(c.sub)});
@@ -982,13 +982,17 @@
     if(!o||!slot){return}
     slot.appendChild(det);
     var fm=$('a-tk-fm');fm.hidden=!!(o.completo&&!EDIT[o.tk]);
-    if(DETTK!==o.tk){DETTK=o.tk;$('a-tk-seg').value=o.seg||'';$('a-tk-tpw').hidden=!CATG.length;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o.sub);$('a-tk-llego').value=o.llego||'';
-      $('a-tk-com').value='';msg('a-tk-fme','');msg('a-tk-come','');$('a-tk-hd').open=false;tkHist(o.tk)}}
-  function tkMv(m){return '<div class="tkmv'+(m.accion==='comentario'?' c':'')+'"><b>'+esc(m.que)+'</b><small>'+esc(m.nombre)+' · '+esc(m.cuando)+'</small>'+(m.detalle?'<small>'+esc(m.detalle)+'</small>':'')+'</div>'}
+    if(DETTK!==o.tk){DETTK=o.tk;$('a-tk-seg').value=o.seg||'';$('a-tk-tpw').hidden=!CATG.length;tkOpc($('a-tk-tps'),'Elige la subcategoría…',o.sub);$('a-tk-llego').value=o.llego||tkAhora();
+      $('a-tk-com').value='';msg('a-tk-fme','');msg('a-tk-come','');tkHist(o.tk)}}
+  function tkAhora(){var d=new Date(),p=function(n){return ('0'+n).slice(-2)};return p(d.getHours())+':'+p(d.getMinutes())}
+  function tkDur(seg){var m=Math.floor(Math.max(0,seg)/60),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mi=m%60;return d?d+' d'+(h?' '+h+' h':''):(h?h+' h'+(mi?' '+mi+' min':''):mi+' min')}
+  function tkMv(m){return '<div class="fx-m'+(m.cierra?' cierra':'')+(m.corre?' corre':'')+'"><i></i><div><b>'+esc(m.estatus||m.que)+'</b><small>'+esc(m.nombre)+' · '+esc(m.cuando)+(m.estatus&&m.que!==m.estatus?' · '+esc(m.que):'')+'</small>'+(m.detalle?'<small>'+esc(m.detalle)+'</small>':'')+'</div><div class="t">'+(m.dur_s==null?'':(m.corre?'lleva '+tkDur(m.dur_s):tkDur(m.dur_s)))+'</div></div>'}
   function tkHist(tk,dest,cab){api('GET','/api/auxiliares/ticket/historial?ticket='+encodeURIComponent(tk)).then(function(h){
       var e=dest||$('a-tk-hist');if(!dest&&DETTK!==tk)return;
-      var c=h.existe?'<p class="fine" style="margin:0 0 6px">#'+esc(h.ticket)+' · '+esc(h.agente||'')+' · '+esc(({trabajando:'Trabajando',espera:'En espera de respuesta',escalado:'Escalado',cerrado:'Cerrado',venc:'Sin cerrar'})[h.estado]||'')+(h.seg?' · '+esc(h.seg):'')+(h.sub?' · '+esc(h.sub):'')+'</p>':'';
-      e.innerHTML=(cab?c:'')+(h.movs.length?h.movs.map(tkMv).join(''):'<p class="fine">'+(cab?'Nadie ha tomado ese ticket todavía.':'Sin movimientos todavía.')+'</p>')}).catch(function(){})}
+      var tot=h.movs.length?(h.movs.length+' movimientos · '+(h.abierto?'lleva '+tkDur(h.total_s)+' en total':'resuelto o escalado · duró '+tkDur(h.total_s))):'';
+      var c=h.existe?'<div class="muted" style="font-size:12px;margin-bottom:4px">#'+esc(h.ticket)+' · '+esc(h.agente||'')+(h.seg?' · '+esc(h.seg):'')+(h.sub?' · '+esc(h.sub):'')+'</div>':'';
+      if(!dest){var t=$('a-tk-ht');if(t)t.textContent=tot}
+      e.innerHTML=(cab?c+(tot?'<div class="muted" style="font-size:12px;margin-bottom:4px">'+tot+'</div>':''):'')+(h.movs.length?h.movs.map(tkMv).join(''):'<p class="fine">'+(cab?'Nadie ha tomado ese ticket todavía.':'Sin movimientos todavía.')+'</p>')}).catch(function(){})}
   function tkGuardaDatos(){var sg=$('a-tk-seg').value,sb=$('a-tk-tps').value,ll=$('a-tk-llego').value;msg('a-tk-fme','');
     if(!sg){msg('a-tk-fme','Elige si el ticket es SMB o Enterprise.');return}if(CATG.length&&!sb){msg('a-tk-fme','Elige la subcategoría.');return}if(!ll){msg('a-tk-fme','Pon la hora en que llegó el ticket.');return}
     var tk=DETTK;api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'tipo',sub:sb||undefined,seg:sg,llego:ll}).then(function(r){EDIT[tk]=false;if(document.activeElement)document.activeElement.blur();accion(Promise.resolve(r),'a-tk-err');tkHist(tk)}).catch(function(e){msg('a-tk-fme',e.message)})}
@@ -996,7 +1000,7 @@
     api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:'comentario',texto:tx}).then(function(r){$('a-tk-com').value='';if(document.activeElement)document.activeElement.blur();accion(Promise.resolve(r),'a-tk-err');tkHist(tk);toast('Comentario guardado.')}).catch(function(e){msg('a-tk-come',e.message)})}
   $('a-tk-fmok').addEventListener('click',tkGuardaDatos);$('a-tk-comok').addEventListener('click',tkGuardaCom);
   $('a-tk-bhf').addEventListener('submit',function(e){e.preventDefault();var v=$('a-tk-bhn').value.trim().replace(/^#/,'');if(!/^\d{4,9}$/.test(v)){$('a-tk-bhr').innerHTML='<p class="fine">Pega el número del ticket (solo dígitos).</p>';return}tkHist(v,$('a-tk-bhr'),true)});
-  setInterval(function(){if(DETTK&&!document.hidden&&$('a-tk-hd').open)tkHist(DETTK)},20000);
+  setInterval(function(){if(DETTK&&!document.hidden)tkHist(DETTK)},20000);
   function tkCuerpo(o,n,T){
     var el=tkVen(o,n),tt=tkTrab(o,n),nv=tkNv(tt,T),tr=Math.round(tt),b='',t='';
     if(o.estado==='trabajando'){
@@ -1004,7 +1008,7 @@
       t='Llevas '+Math.floor(tt)+' min trabajados en total'+(Math.floor(tt)!==Math.floor(el)?' ('+Math.floor(el)+' desde que lo retomaste)':'')+(o.ext?' · renovado '+o.ext+(o.ext===1?' vez':' veces'):'')+'.'+(nv==='ambar'?' ¿Necesitas ayuda? Pídela con un clic.':(nv==='rojo'?' Tu supervisor lo ve; si lo necesitas, pide ayuda.':''))+
         (o.pc?' Primer contacto a los '+Math.round(o.pc_min)+' min.':' Aún sin primer contacto.')+(o.ayuda?' Pediste ayuda: tu supervisor ya lo sabe.':'');
       b+='<p class="fine tkm">'+t+'</p>';
-      b+=o.completo?'<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Cerrado','primary')+'</div>':'<p class="fine tkm">Contesta las preguntas de abajo para poder dejarlo en espera, escalarlo o cerrarlo.</p>';
+      b+='<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Resuelto','primary')+'</div>'+(o.completo?'':'<p class="fine tkm">Contesta las preguntas de abajo para activar estas opciones.</p>');
       var a1=(o.pc?'':tkLnk(o,'respondi','Marcar primer contacto'))+(o.ayuda?'':tkLnk(o,'ayuda','Pedir ayuda al supervisor'));
       if(a1)b+='<div class="tklnks">'+a1+'</div>';
       if(el>=T.tope){var left=Math.max(0,(T.tope+T.gracia-el)*60);
@@ -1013,11 +1017,11 @@
       else TKREC[o.tk]=0;
     }else if(o.estado==='espera'){
       b+='<p class="fine tkm">En espera de respuesta del cliente. Llevas '+tr+' min trabajados en total'+(o.pc?'; primer contacto a los '+Math.round(o.pc_min)+' min':'')+'.</p>'+
-        (o.completo?'<div class="tkacts">'+tkBtn(o,'retomar','Retomar','primary')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Cerrado','ghost')+'</div>':'<div class="tkacts">'+tkBtn(o,'retomar','Retomar','primary')+'</div><p class="fine tkm">Contesta las preguntas de abajo para poder escalarlo o cerrarlo.</p>')+
+        '<div class="tkacts">'+tkBtn(o,'retomar','Retomar','primary')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Resuelto','ghost')+'</div>'+(o.completo?'':'<p class="fine tkm">Contesta las preguntas de abajo para activar estas opciones.</p>')+
         '<p class="fine tkm">Escalado o cerrado termina tu gestión: el ticket ya no vuelve a tu lista y liberas un cupo.</p>'}
     else{
       b+='<p class="fine tkm">Se pasó de '+T.tope+' min sin decidir y quedó «sin cerrar». Llevas '+tr+' min trabajados. Elige cómo está.</p>'+
-        (o.completo?'<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Cerrado','primary')+'</div>':'<p class="fine tkm">Contesta las preguntas de abajo para poder decidir.</p>')}
+        '<div class="tkacts">'+tkBtn(o,'espera','En espera de cliente','ghost')+tkBtn(o,'escalado','Escalado','ghost')+tkBtn(o,'cerrado','Resuelto','primary')+'</div>'+(o.completo?'':'<p class="fine tkm">Contesta las preguntas de abajo para activar estas opciones.</p>')}
     return '<div class="tki-b">'+tkTipo(o)+b+'<div class="tkslot"></div></div>'}
   function pintaTkCol(id,n){
     var T=Y&&Y.tickets,col=$('a-tkcol'),vc=$('a-vchip');vc.hidden=true;
@@ -1068,7 +1072,7 @@
     if(b.getAttribute('data-act')==='tipo'){var kk=b.getAttribute('data-tk');EDIT[kk]=!EDIT[kk];pinta();return}
     var tk=b.getAttribute('data-tk'),ac=b.getAttribute('data-act'),pr=api('POST','/api/auxiliares/ticket/accion',{ticket:tk,accion:ac});
     accion(pr,'a-tk-err');pr.then(function(){tkHist(tk)}).catch(function(){});
-    if(ac==='cerrado'||ac==='escalado')pr.then(function(){toast('Ticket #'+tk+(ac==='cerrado'?' cerrado':' escalado')+': liberaste un cupo y tu supervisor ya lo ve.')}).catch(function(){})});
+    if(ac==='cerrado'||ac==='escalado')pr.then(function(){toast('Ticket #'+tk+(ac==='cerrado'?' resuelto':' escalado')+': liberaste un cupo y tu supervisor ya lo ve.')}).catch(function(){})});
   function pinta(){
     if(!Y||!Y.mod)return;
     var n=NOW(),segs=Y.segs,last=segs[segs.length-1],abierto=last&&last.b==null?last:null,id=abierto?abierto.s:'off',s=S[id];

@@ -147,7 +147,7 @@ def _sincroniza_estado(num: str, now: dt.datetime) -> None:
 
 # ---------------------------------------------------------------- tipo del ticket (subcategoría de la bitácora)
 SEGMENTOS = ("SMB", "Enterprise")
-ESTATUS_TXT = {"trabajando": "Trabajando", "espera": "En espera de respuesta", "escalado": "Escalado", "cerrado": "Cerrado", "venc": "Sin cerrar"}
+ESTATUS_TXT = {"trabajando": "Trabajando", "espera": "En espera de respuesta", "escalado": "Escalado", "cerrado": "Resuelto", "venc": "Sin cerrar"}
 
 
 def catalogo() -> List[Dict[str, Any]]:
@@ -194,7 +194,7 @@ def _seg_valido(seg: Any) -> Optional[str]:
 
 
 ACCION_TXT = {"tomo": "Tomó el ticket", "retomo": "Lo retomó", "tipo": "Registró los datos del ticket", "respondi": "Marcó el primer contacto con el cliente", "ayuda": "Pidió ayuda al supervisor",
-              "sigo": "Siguió con el ticket", "espera": "Lo dejó en espera de respuesta del cliente", "escalado": "Lo escaló", "cerrado": "Lo cerró", "comentario": "Dejó un comentario"}
+              "sigo": "Siguió con el ticket", "espera": "Lo dejó en espera de respuesta del cliente", "escalado": "Lo escaló", "cerrado": "Lo resolvió", "comentario": "Dejó un comentario"}
 
 
 def _mov(s: Any, t: Any, quien_num: str, quien_nombre: str, accion: str, detalle: Optional[str], now: dt.datetime) -> None:
@@ -358,17 +358,36 @@ def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, s
     return store.dia_de(num, store.hoy(now), now)
 
 
-def historial(camp: str, ticket: Any) -> Dict[str, Any]:
-    """Todos los movimientos de un ticket (de cualquier agente de la campaña), del más viejo al más nuevo, y sus datos."""
+ESTADO_DE = {"tomo": "Trabajando", "retomo": "Trabajando", "espera": "En espera de respuesta", "escalado": "Escalado", "cerrado": "Resuelto"}
+
+
+def historial(camp: str, ticket: Any, now: Optional[dt.datetime] = None) -> Dict[str, Any]:
+    """Todos los movimientos de un ticket (de cualquier agente de la campaña), del más viejo al más nuevo, con cuánto duró cada estatus (como la mesa de control de IR)."""
+    now = now or store.ahora()
     tk = validar_ticket(ticket)
     with contextlib.closing(store.sesion()) as s:
         movs = list(s.execute(select(Mov).where(Mov.campana == camp, Mov.ticket == tk).order_by(Mov.cuando, Mov.id)).scalars())
         filas = list(s.execute(select(Ticket).where(Ticket.campana == camp, Ticket.ticket == tk).order_by(Ticket.id.desc())).scalars())
         tp = _tipos_de(s, [filas[0].id]).get(filas[0].id) if filas else None
-    return {"ticket": tk, "existe": bool(filas), "estado": filas[0].estado if filas else None, "agente": filas[0].nombre if filas else None,
+    abierto = bool(filas) and filas[0].estado in ABIERTOS
+    est_idx = [i for i, m in enumerate(movs) if m.accion in ESTADO_DE]
+    out: List[Dict[str, Any]] = []
+    for i, m in enumerate(movs):
+        dur, corre = None, False
+        if m.accion in ESTADO_DE:
+            sig = next((movs[j] for j in est_idx if j > i), None)
+            if sig is not None:
+                dur = (sig.cuando - m.cuando).total_seconds()
+            elif abierto and m.accion != "cerrado" and m.accion != "escalado":
+                dur, corre = (now - m.cuando).total_seconds(), True
+        out.append({"cuando": store.local(m.cuando).strftime("%d/%m %H:%M"), "nombre": m.nombre, "que": ACCION_TXT.get(m.accion, m.accion), "estatus": ESTADO_DE.get(m.accion), "accion": m.accion,
+                    "detalle": m.detalle or "", "dur_s": None if dur is None else max(0.0, round(dur)), "corre": corre, "cierra": m.accion in RESULTADOS})
+    total = None
+    if movs:
+        total = ((now if abierto else movs[-1].cuando) - movs[0].cuando).total_seconds()
+    return {"ticket": tk, "existe": bool(filas), "estado": filas[0].estado if filas else None, "agente": filas[0].nombre if filas else None, "abierto": abierto, "total_s": None if total is None else max(0.0, round(total)),
             "seg": tp.segmento if tp else None, "catg": tp.categoria if tp else None, "sub": tp.sub if tp else None,
-            "llego": store.local(tp.llego).strftime("%H:%M") if tp and tp.llego else None,
-            "movs": [{"cuando": store.local(m.cuando).strftime("%d/%m %H:%M"), "nombre": m.nombre, "que": ACCION_TXT.get(m.accion, m.accion), "accion": m.accion, "detalle": m.detalle or ""} for m in movs]}
+            "llego": store.local(tp.llego).strftime("%H:%M") if tp and tp.llego else None, "movs": out}
 
 
 # ---------------------------------------------------------------- conciliación con Tickets Diarios
