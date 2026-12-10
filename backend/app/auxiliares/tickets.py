@@ -193,7 +193,7 @@ def _seg_valido(seg: Any) -> Optional[str]:
     raise store.Conflicto("El segmento es SMB o Enterprise.")
 
 
-ACCION_TXT = {"tomo": "Tomó el ticket", "retomo": "Lo retomó", "tipo": "Registró los datos del ticket", "respondi": "Marcó el primer contacto con el cliente", "ayuda": "Pidió ayuda al supervisor",
+ACCION_TXT = {"ayuda_baja": "Bajó la mano: ya no necesita ayuda", "tomo": "Tomó el ticket", "retomo": "Lo retomó", "tipo": "Registró los datos del ticket", "respondi": "Marcó el primer contacto con el cliente", "ayuda": "Pidió ayuda al supervisor",
               "sigo": "Siguió con el ticket", "espera": "Lo dejó en espera de respuesta del cliente", "escalado": "Lo escaló", "cerrado": "Lo resolvió", "comentario": "Dejó un comentario"}
 
 
@@ -306,7 +306,7 @@ def tomar(num: str, ticket: Any, now: Optional[dt.datetime] = None, sub: Any = N
 
 def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, sub: Any = None, seg: Any = None, llego: Any = None, texto: Any = None) -> Dict[str, Any]:
     now = now or store.ahora()
-    if que not in ("respondi", "ayuda", "sigo", "espera", "retomar", "cerrado", "escalado", "tipo", "comentario"):
+    if que not in ("respondi", "ayuda", "ayuda_baja", "sigo", "espera", "retomar", "cerrado", "escalado", "tipo", "comentario"):
         raise store.Conflicto("Esa acción no existe.")
     tk = validar_ticket(ticket)
     p = params()
@@ -332,6 +332,8 @@ def accion(num: str, ticket: Any, que: str, now: Optional[dt.datetime] = None, s
             t.pc = t.pc or now
         elif que == "ayuda":
             t.ay = t.ay or now
+        elif que == "ayuda_baja":
+            t.ay = None
         elif que == "retomar":
             if t.estado == "trabajando":
                 raise store.Conflicto(f"El ticket #{tk} ya está trabajándose.")

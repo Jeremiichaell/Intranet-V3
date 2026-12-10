@@ -995,7 +995,7 @@
   var tkTrab=function(o,n){return o.estado==='trabajando'?Math.max(0,o.trab-o.ventana)+tkVen(o,n):o.trab};   /* minutos trabajados en total (en vivo) */
   var tkNv=function(m,T){return m>=T.rojo?'rojo':(m>=T.ambar?'ambar':'verde')};        /* el semáforo mide el tiempo TOTAL trabajado en ese ticket: dejarlo en espera y retomarlo no lo reinicia */
   var NVC={rojo:'var(--s-tkt)',ambar:'var(--s-aux)',verde:'var(--good)'};
-  function tkMano(o){return '<button type="button" class="tkmano'+(o.ayuda?' on':'')+'" data-act="ayuda" data-tk="'+esc(o.tk)+'"'+(o.ayuda?' disabled':'')+' aria-label="'+(o.ayuda?'Tu supervisor ya fue avisado':'Pedir ayuda al supervisor')+'" title="'+(o.ayuda?'Tu supervisor ya fue avisado':'Pedir ayuda al supervisor')+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v1"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button>'}
+  function tkMano(o){return '<button type="button" class="tkmano'+(o.ayuda?' on':'')+'" data-act="'+(o.ayuda?'ayuda_baja':'ayuda')+'" data-tk="'+esc(o.tk)+'" aria-label="'+(o.ayuda?'Tu supervisor ya fue avisado. Toca para bajar la mano':'Pedir ayuda al supervisor')+'" title="'+(o.ayuda?'Tu supervisor ya fue avisado. Toca para bajar la mano':'Pedir ayuda al supervisor')+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v1"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button>'}
   function tkLnk(o,act,txt){return '<button type="button" class="tklnk" data-act="'+act+'" data-tk="'+esc(o.tk)+'">'+txt+'</button>'}
   function tkBtn(o,act,txt,tipo){return '<button type="button" class="btn '+tipo+'" data-act="'+act+'" data-tk="'+esc(o.tk)+'">'+txt+'</button>'}
   /* ---- Datos, comentarios e historial del ticket (parche 19.0.8) ---- */
@@ -1052,7 +1052,7 @@
     if(o.estado==='trabajando'){
       top+='<div class="tkbar"><i style="width:'+Math.min(100,tt/T.tope*100)+'%;background:'+NVC[nv]+'"></i><u style="left:'+(T.ambar/T.tope*100)+'%"></u><u style="left:'+(T.rojo/T.tope*100)+'%"></u></div>';
       t='Llevas '+Math.floor(tt)+' min trabajados en total'+(Math.floor(tt)!==Math.floor(el)?' ('+Math.floor(el)+' desde que lo retomaste)':'')+(o.ext?' · renovado '+o.ext+(o.ext===1?' vez':' veces'):'')+'.'+(o.ayuda?'':(nv==='ambar'?' ¿Necesitas ayuda? Toca la manita.':(nv==='rojo'?' Tu supervisor lo ve; si lo necesitas, toca la manita.':'')))+
-        (o.ayuda?' Pediste ayuda: tu supervisor ya lo sabe.':'');
+        (o.ayuda?' Tienes la mano levantada: tu supervisor ya lo sabe (toca la manita para bajarla).':'');
       top+='<div class="tkmrow"><p class="fine tkm">'+t+'</p>'+tkMano(o)+'</div>';
       if(el>=T.tope){var left=Math.max(0,(T.tope+T.gracia-el)*60);
         top+='<div class="tksigo" role="alert"><b>¿Sigues con este ticket?</b><span>Si no respondes, pasa a «sin cerrar» en '+hms(left).slice(3)+'.</span><div class="tkacts">'+tkBtn(o,'sigo','Sí, sigo con él','primary')+'</div></div>';
@@ -1128,6 +1128,7 @@
     if(conForm)pr.then(function(){EDIT[tk]=false}).catch(function(){});
     if(txt)pr.then(function(){$('a-tk-com').value=''}).catch(function(){});
     accion(pr,'a-tk-err');pr.then(function(){tkHist(tk)}).catch(function(){});
+    if(ac==='ayuda_baja')pr.then(function(){toast('Bajaste la mano: tu supervisor ya no verá el aviso.')}).catch(function(){});
     if(ac==='ayuda')pr.then(function(){toast('Listo: tu supervisor ya recibió el aviso en su panel.')}).catch(function(){});
     if(ac==='cerrado'||ac==='escalado')pr.then(function(){toast('Ticket #'+tk+(ac==='cerrado'?' resuelto':' escalado')+': liberaste un cupo y tu supervisor ya lo ve.')}).catch(function(){})});
   function pinta(){
@@ -1577,13 +1578,13 @@
   }
 
   html body .tkmrow{display:flex;align-items:center;gap:12px}html body .tkmrow .tkm{flex:1;margin:0}
-  html body .tkmano{position:relative;flex:0 0 auto;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:#c4502a;background:#fff;border:1px solid rgba(255,255,255,.9);
-    box-shadow:0 8px 22px rgba(40,46,80,.12),0 1px 3px rgba(40,46,80,.06);transition:transform .3s cubic-bezier(.3,1.6,.5,1),box-shadow .25s ease}
-  html body .tkmano svg{width:24px;height:24px;stroke-width:1.7;transform-origin:60% 90%;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
-  html body .aux .tkmano:hover,html body .aux .tkmano:not(:disabled):hover{transform:none!important;scale:none!important;box-shadow:0 8px 22px rgba(40,46,80,.12),0 1px 3px rgba(40,46,80,.06)!important}
-  html body .aux .tkmano.on:hover{box-shadow:0 8px 22px rgba(196,80,42,.22),0 0 0 1px rgba(196,80,42,.18)!important}
+  html body .tkmano{position:relative;flex:0 0 auto;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:#c4502a;background:#fff;border:1px solid rgba(255,255,255,.9);
+    box-shadow:0 4px 12px rgba(40,46,80,.10),0 1px 2px rgba(40,46,80,.06);transition:transform .3s cubic-bezier(.3,1.6,.5,1),box-shadow .25s ease}
+  html body .tkmano svg{width:17px;height:17px;stroke-width:1.7;transform-origin:60% 90%;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+  html body .aux .tkmano:hover,html body .aux .tkmano:not(:disabled):hover{transform:none!important;scale:none!important;box-shadow:0 4px 12px rgba(40,46,80,.10),0 1px 2px rgba(40,46,80,.06)!important}
+  html body .aux .tkmano.on:hover{box-shadow:0 4px 12px rgba(196,80,42,.22),0 0 0 1px rgba(196,80,42,.18)!important}
   html body .tkmano:active{transform:scale(.92);box-shadow:0 3px 10px rgba(40,46,80,.12)}
-  html body .tkmano.on{cursor:default;box-shadow:0 8px 22px rgba(196,80,42,.22),0 0 0 1px rgba(196,80,42,.18)}
+  html body .tkmano.on{box-shadow:0 4px 12px rgba(196,80,42,.22),0 0 0 1px rgba(196,80,42,.18)}
   html body .tkmano.on svg{fill:rgba(196,80,42,.16);animation:tkSaluda 2.6s ease-in-out infinite}
   html body .tkmano.on:hover{transform:none}
   html body .tkmano.on::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:2px solid rgba(196,80,42,.45);animation:tkPing 2.2s ease-out infinite;pointer-events:none}

@@ -133,3 +133,14 @@ def test_la_manita_avisa_al_supervisor_mientras_el_ticket_sigue_abierto():
     tickets.accion(num, "500030", "tipo", m(t0, 9), "Cambio de MCC", "SMB", hhmm(m(t0, -3)))
     tickets.accion(num, "500030", "cerrado", m(t0, 10))
     assert [x for x in tickets.ayudas("conekta", m(t0, 11)) if x["tk"] == "500030"] == []            # al resolverse deja de avisar
+
+
+def test_bajar_la_mano_quita_el_aviso_al_supervisor():
+    num, t0 = _en_linea("E83")
+    tickets.tomar(num, "500040", m(t0, 1))
+    tickets.accion(num, "500040", "ayuda", m(t0, 2))
+    assert [x["tk"] for x in tickets.ayudas("conekta", m(t0, 3)) if x["tk"] == "500040"] == ["500040"]
+    tickets.accion(num, "500040", "ayuda_baja", m(t0, 4))
+    assert [x for x in tickets.ayudas("conekta", m(t0, 5)) if x["tk"] == "500040"] == []
+    h = tickets.historial("conekta", "500040", m(t0, 6))
+    assert [x["accion"] for x in h["movs"]] == ["tomo", "ayuda", "ayuda_baja"]
