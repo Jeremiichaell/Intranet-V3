@@ -1051,7 +1051,7 @@
     var aviso=o.completo?'':'<p class="fine tkm">Antes de elegir el estatus, contesta SMB o Enterprise, el tipo de ticket y la hora en que llegó.</p>';
     if(o.estado==='trabajando'){
       top+='<div class="tkbar"><i style="width:'+Math.min(100,tt/T.tope*100)+'%;background:'+NVC[nv]+'"></i><u style="left:'+(T.ambar/T.tope*100)+'%"></u><u style="left:'+(T.rojo/T.tope*100)+'%"></u></div>';
-      t='Llevas '+Math.floor(tt)+' min trabajados en total'+(Math.floor(tt)!==Math.floor(el)?' ('+Math.floor(el)+' desde que lo retomaste)':'')+(o.ext?' · renovado '+o.ext+(o.ext===1?' vez':' veces'):'')+'.'+(nv==='ambar'?' ¿Necesitas ayuda? Toca la manita.':(nv==='rojo'?' Tu supervisor lo ve; si lo necesitas, pide ayuda.':''))+
+      t='Llevas '+Math.floor(tt)+' min trabajados en total'+(Math.floor(tt)!==Math.floor(el)?' ('+Math.floor(el)+' desde que lo retomaste)':'')+(o.ext?' · renovado '+o.ext+(o.ext===1?' vez':' veces'):'')+'.'+(o.ayuda?'':(nv==='ambar'?' ¿Necesitas ayuda? Toca la manita.':(nv==='rojo'?' Tu supervisor lo ve; si lo necesitas, toca la manita.':'')))+
         (o.ayuda?' Pediste ayuda: tu supervisor ya lo sabe.':'');
       top+='<div class="tkmrow"><p class="fine tkm">'+t+'</p>'+tkMano(o)+'</div>';
       if(el>=T.tope){var left=Math.max(0,(T.tope+T.gracia-el)*60);
