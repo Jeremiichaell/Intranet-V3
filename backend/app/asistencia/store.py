@@ -156,6 +156,11 @@ def clear(camp: str, who: str) -> None:
 
 # ---------------------------------------------------------------- incidencias capturadas en el dash
 INCIDENCIA_FILE = "Incidencias (dash)"
+def _de_baja(a: Optional[Dict[str, Any]], d: str) -> bool:
+    """¿Esa persona ya estaba dada de baja ese día? (tiene BAJA ese día o uno anterior; la baja sigue hasta que alguien la quite)."""
+    return bool(a) and any(c == "BAJA" and f <= d for f, c in (a.get("days") or {}).items())
+
+
 CODIGOS_INCIDENCIA = ("D", "V", "VU", "INCG", "FJ", "FI", "G", "GP", "AM", "RM", "BAJA")  # G = guardia de fin de semana en casa (la cumple registrándose en /guardia); GP = guardia presencial (se cumple checando en el biométrico)
 VAC_ANTICIPACION_DIAS = int(os.environ.get("ASISTENCIA_VAC_DIAS", "14"))      # lineamiento: las vacaciones se piden con 14 días naturales de anticipación (Jeremy, 5-nov-2026)
 MAX_RANGO_DIAS = 62
@@ -250,9 +255,12 @@ def apply_incidencia(camp: str, who: str, agentes: list, desde: str, hasta: str,
                                      "Si es algo urgente, regístralo como vacación urgente (VU).")
         antes: Dict[str, int] = {}
         cambia = False
+        masivo = len(names) > 1 and codigo not in (None, "BAJA")      # parche 19.1.2: «a todo el equipo» no toca a quien ya está dada de baja (desde su baja en adelante)
         for n in names:
             a0 = amap.get(parser.norm_name(n))
             for d in days:
+                if masivo and _de_baja(a0, d):
+                    continue
                 prev = a0["days"].get(d) if a0 else None
                 if prev:
                     antes[prev] = antes.get(prev, 0) + 1
@@ -270,6 +278,8 @@ def apply_incidencia(camp: str, who: str, agentes: list, desde: str, hasta: str,
                 a = amap[parser.norm_name(n)] = {"name": n, "turno": "", "num": "", "days": {}}
                 ds["agents"].append(a)
             for d in days:
+                if masivo and _de_baja(a, d):
+                    continue
                 if codigo:
                     a["days"][d] = codigo
                     (a.setdefault("notes", {}).__setitem__(d, motivo) if motivo else (a.get("notes") or {}).pop(d, None))

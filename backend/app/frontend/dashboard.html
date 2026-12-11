@@ -15519,6 +15519,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       (edit && nP > 1 ? '<div class="att-fi-act">' + ab('authpers', 'Autorizar las ' + nP + ' pendientes', '', null) + '</div>' : '');
     document.body.appendChild(f); placeNear(f, td);
   }
+  function deBaja(ag, d) { return Object.keys(ag.days || {}).some(function (k) { return ag.days[k] === 'BAJA' && k <= d; }); }      /* 19.1.2: «a todo el equipo» no incluye a quien ya está dada de baja */
   function hTotTxt(m) { return m ? '<b>' + hm(m) + ' h</b>' : '—'; }
   function openFicha(el) {
     closePop();
@@ -15702,7 +15703,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       if (to < d) { err.textContent = 'La fecha final no puede ser anterior al día.'; return; }
       if (act === 'qprog') { sel = b.getAttribute('data-kind'); act = 'save'; }      // «Quitar home programado» / «Quitar jornada extemporánea»: botones que solo salen si ese día ya tiene la programación
       if (act === 'save' && /^(HO|HOQ|HE|HEH|HEQ)$/.test(sel)) {      // home de supervisores (modo operativo): se programa o se quita desde aquí mismo
-        var nm = all ? (st.data ? st.data.agents.map(function (a) { return a.name; }) : [name]) : [name], hh2 = p.querySelector('.att-ed-hotipo'), esHE = sel === 'HE' || sel === 'HEH' || sel === 'HEQ', modoHE = sel === 'HEH' ? 'home' : 'presencial', horas = sel === 'HE' || sel === 'HEH' || (sel === 'HO' && hh2 && hh2.value === 'horas');
+        var nm = all ? (st.data ? st.data.agents.filter(function (a) { return !deBaja(a, d); }).map(function (a) { return a.name; }) : [name]) : [name], hh2 = p.querySelector('.att-ed-hotipo'), esHE = sel === 'HE' || sel === 'HEH' || sel === 'HEQ', modoHE = sel === 'HEH' ? 'home' : 'presencial', horas = sel === 'HE' || sel === 'HEH' || (sel === 'HO' && hh2 && hh2.value === 'horas');
         if (horas && (!p.querySelector('.att-ed-he').value || !p.querySelector('.att-ed-hs').value || (esHE ? p.querySelector('.att-ed-hs').value === p.querySelector('.att-ed-he').value : p.querySelector('.att-ed-hs').value <= p.querySelector('.att-ed-he').value))) { err.textContent = esHE ? 'Indica la hora de inicio y la de fin (distintas; si termina de madrugada, se toma como el día siguiente).' : 'Indica la hora de inicio y la de fin (el fin después del inicio).'; return; }
         Array.prototype.forEach.call(p.querySelectorAll('button'), function (x) { x.disabled = true; });
         if (esHE && camp !== 'lider') {      // agentes: horario extemporáneo (también el mismo día; quita la FI de ese día)
@@ -15726,7 +15727,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
           if (ex.hora_s <= ex.hora_e) { err.textContent = 'La salida de la guardia debe ser posterior a la entrada.'; return; }
         }
       }
-      var names = all ? (st.data ? st.data.agents.map(function (a) { return a.name; }) : [name]) : [name];
+      var names = all ? (st.data ? st.data.agents.filter(function (a) { return !deBaja(a, d); }).map(function (a) { return a.name; }) : [name]) : [name];
       Array.prototype.forEach.call(p.querySelectorAll('button'), function (x) { x.disabled = true; });
       try {
         await saveInc(camp, names, d, to, act === 'del' ? null : sel, ex);
