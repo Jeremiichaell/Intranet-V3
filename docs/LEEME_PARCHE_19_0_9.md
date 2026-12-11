@@ -14,7 +14,7 @@ El panel de facturas se repintaba cada 30 s y le devolvía al agente el último 
 - **Historial de movimientos de cada ticket**, con el mismo diseño que el historial de facturas de IR (línea de tiempo con el total y cuánto duró cada estatus): quién lo tomó, qué datos registró, cuándo lo dejó en espera, lo retomó, lo escaló o lo resolvió, y cada comentario, con hora. Los agentes de la campaña lo ven en la tarjeta («Historial del ticket») y pueden consultar el de cualquier otro ticket con «Ver el historial de otro ticket».
 - **Bitácora descargable.** En **Historial de cargas** hay una tarjeta «Bitácora de tickets de los agentes» (desde / hasta → Descargar), y el mismo botón sigue en el panel «Tickets en vivo». Baja un CSV (abre en Excel) con fecha, agente, ticket, segmento, categoría, subcategoría, estatus, SLA y estatus esperados, hora que llegó, hora que lo tomó, minutos que tardó en tomarlo, hora de fin, minutos trabajados, minutos al primer contacto, si pidió ayuda, renovaciones y comentarios.
 - No pide SQL: las tablas nuevas (`aux_ticket_tipo`, `aux_ticket_mov`) se crean solas. Los tickets tomados antes del parche salen sin segmento, categoría ni hora de llegada.
-- Archivos: `app/facturas/motor.py`, `app/auxiliares/store.py`, `app/auxiliares/tickets.py`, `app/routers/auxiliares.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html`, `tests/test_tickets_tipo.py`.
+- Archivos: `app/facturas/motor.py`, `app/routers/checadas.py`, `app/auxiliares/store.py`, `app/auxiliares/tickets.py`, `app/routers/auxiliares.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html`, `tests/test_tickets_tipo.py`.
 
 
 ## La manita: avisar al supervisor que necesito ayuda
@@ -35,8 +35,15 @@ El panel de facturas se repintaba cada 30 s y le devolvía al agente el último 
 - Igual que con Intercos: **hay que volver a subir el Excel de Complementos** para que las piezas que ya estaban cargadas pasen a estas opciones. El catálogo de Facturas no cambia.
 - Cambian `app/facturas/motor.py`, `tests/test_parche_19_0_5.py` y `tests/test_parche_19_0_8.py`.
 
+## Asistencia de supervisores sin home programado (Liderazgo y administración)
+- Quien **no tiene home programado es presencial**: su asistencia sale del **checador**. Antes, si se conectaba en el modo operativo, esa conexión sustituía su entrada del checador y la ficha decía «Entrada Home / Salida Home · sigue conectado» (origen Plataforma) y le daba asistencia por la conexión.
+- Ahora, sin home programado, la conexión **solo marca conexión**. Cuenta como bloque Home únicamente si queda claramente fuera de su turno del checador (por ejemplo checó de 9 a 18 y trabaja home de 19 a 21). Sin checada, esa conexión no le da asistencia.
+- Con home programado (día, por horas o jornada extemporánea en home) todo sigue igual. Se calcula al leer, así que **corrige también los días anteriores** sin tocar datos.
+- La regla de retardo no cambia: entrada hasta el minuto 11 del horario = asistencia (09:11 con horario 09:00 es asistencia; 09:12 ya es retardo).
+- Cambian `app/routers/checadas.py` y `tests/test_parche_19_0_9.py` (nuevo).
+
 ## Archivos
-`app/auxiliares/store.py`, `app/auxiliares/tickets.py`, `app/routers/auxiliares.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html`, `app/frontend/operativo.html`, `tests/test_parche_19_0_5.py`, `tests/test_parche_19_0_8.py`, `tests/test_tickets_tipo.py`.
+`app/auxiliares/store.py`, `app/auxiliares/tickets.py`, `app/routers/auxiliares.py`, `app/frontend/auxiliares.html`, `app/frontend/dashboard.html`, `app/frontend/operativo.html`, `tests/test_parche_19_0_5.py`, `tests/test_parche_19_0_8.py`, `tests/test_parche_19_0_9.py`, `tests/test_tickets_tipo.py`.
 
 ## Marcha atrás
-Reponer del 19.0.8 los 10 archivos de arriba. Las tablas `aux_ticket_tipo` y `aux_ticket_mov` pueden quedarse (el 19.0.8 no las usa).
+Reponer del 19.0.8 los archivos de arriba (`tests/test_parche_19_0_9.py` se borra). Las tablas `aux_ticket_tipo` y `aux_ticket_mov` pueden quedarse (el 19.0.8 no las usa).

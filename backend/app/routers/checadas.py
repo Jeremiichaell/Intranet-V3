@@ -186,7 +186,10 @@ def _con_guardias_base(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -
                 rec["x"] = max(0, rec["pres"]["m"] + rec["rem"]["m"] - 60 - 480)
         days.setdefault(num, {})[r["fecha"]] = rec
     for (num, fecha), rec in op.items():                            # parche 19.0.6: el modo operativo del supervisor es su bloque Home; se suma al del checador si no se traslapan
-        _mezcla_presencial_remoto(rec, _bio_del_dia(cache, num, fecha))
+        bio = _bio_del_dia(cache, num, fecha)
+        if not rec.pop("hp", True) and (not bio or not _sin_traslape(rec, bio)):
+            continue                                                # parche 19.0.9: sin home programado es presencial: si la conexión cae dentro de su turno del checador (o no hay checada), solo marca conexión; su asistencia sale del checador y no es «Entrada Home»
+        _mezcla_presencial_remoto(rec, bio)
         if rec.get("pres") and rec.get("rem"):                      # jornada presencial + home adicional: lo que pasa de 8 h laboradas (1 h de comida) es hora extra y pasa por autorización
             rec["x"] = max(0, rec["pres"]["m"] + rec["rem"]["m"] - 60 - 480)
         days.setdefault(num, {})[fecha] = rec
@@ -199,6 +202,17 @@ def _con_guardias_base(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -
     for (num, fecha), rec in ck.items():
         days.setdefault(num, {})[fecha] = rec                   # fin de semana en Site: sale del checador, sin que nadie tenga que marcarlo
     return cache
+
+
+def _home_programado(correo: str, fecha: str) -> bool:
+    """Dirección le programó home ese día (día completo, por horas o jornada extemporánea en home). Sin eso, la persona es presencial."""
+    try:
+        from app.operativo import store as ostore
+        p = ostore.prog_de(correo, fecha)
+    except Exception:                                           # noqa: BLE001
+        log.exception("checadas: no se pudo leer el home programado")
+        return True
+    return bool(p) and (p.get("tipo") in ("dia", "horas") or (p.get("tipo") == "ext" and p.get("modo") == "home"))
 
 
 def _dias_operativo(desde: str, nums: Dict[str, str]) -> Dict[tuple, Dict[str, Any]]:
@@ -225,7 +239,7 @@ def _dias_operativo(desde: str, nums: Dict[str, str]) -> Dict[tuple, Dict[str, A
             abierta = ses[-1].get("b") is None
             m = sum(max(0, ostore.a_min(x["b"]) - ostore.a_min(x["a"])) for x in ses if x.get("b"))
             rec = {"e": ostore.a_min(ses[0]["a"]), "s": None if abierta else ostore.a_min(ses[-1]["b"]), "j": m, "r": 0, "sa": 0, "x": 0, "i": [],
-                   "g": 1, "gj": 1, "gd": 1, "gop": 1}
+                   "g": 1, "gj": 1, "gd": 1, "gop": 1, "hp": _home_programado(correo, fecha)}
             if abierta and fecha >= hoy:
                 rec["gen"] = 1
             if d.get("acts"):
@@ -322,6 +336,14 @@ def _mezcla_presencial_remoto(rec: Dict[str, Any], bio: Optional[tuple]) -> None
     rec["e"] = min(be, rec["e"])
     rec["s"] = None if (rec.get("s") is None or bs is None) else max(rec["s"], bs)          # la última checada sin salida: el día sigue abierto
     rec["j"] = pm + hm
+
+
+def _sin_traslape(rec: Dict[str, Any], bio: tuple) -> bool:
+    """True solo si la conexión (rec) y el turno del checador (bio) son tramos claramente distintos del día: la conexión terminó antes de checar o empezó después de su salida
+    (p. ej. checó de 9 a 18 y trabaja en home de 19 a 21). Una conexión abierta o dentro del turno es el mismo turno."""
+    be, bs = bio
+    s_ = rec.get("s")
+    return bool((bs is not None and bs <= rec["e"]) or (s_ is not None and s_ <= be))
 
 
 def _dias_home_app(camp: str, desde: str) -> set:
