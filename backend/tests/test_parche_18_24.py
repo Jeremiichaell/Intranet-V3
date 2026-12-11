@@ -49,8 +49,8 @@ def _cods(cache, ds=None, desde="2026-11-02", hasta="2026-11-08", hoy=dt.date(20
     return registro.codigos("conekta", NUM, NOMBRE, desde, hasta, hoy=hoy, ahora_min=ahora_min, cache=cache, ds=ds or {"agents": []}, hor=hor)
 
 
-def test_entrada_hasta_el_minuto_11_es_asistencia_y_despues_retardo():
-    c = _cods(_rec(**{"2026-11-02": {"e": 540 + 11, "i": []}, "2026-11-03": {"e": 540 + 12, "i": []}, "2026-11-04": {"e": 530, "i": []}}))
+def test_entrada_hasta_el_minuto_10_es_asistencia_y_desde_el_11_retardo():
+    c = _cods(_rec(**{"2026-11-02": {"e": 540 + 10, "i": []}, "2026-11-03": {"e": 540 + 11, "i": []}, "2026-11-04": {"e": 530, "i": []}}))
     assert c["2026-11-02"]["c"] == "A" and c["2026-11-03"]["c"] == "R" and c["2026-11-04"]["c"] == "A"
 
 

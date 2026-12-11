@@ -27,3 +27,10 @@ def test_la_conexion_dentro_del_turno_presencial_no_sustituye_al_checador(monkey
     assert op[("9001", "2026-12-11")]["hp"] is False and op[("9002", "2026-12-11")]["hp"] is False
     assert ch._sin_traslape(op[("9001", "2026-12-11")], (545, None)) is False         # Adrian: checó 09:05 y sigue conectado → mismo turno, el checador manda
     assert ch._sin_traslape(op[("9002", "2026-12-11")], (540, 1080)) is True          # Janet: home extra de 19 a 21 después de su turno → se suma como bloque Home
+
+
+def test_retardo_desde_el_minuto_11():
+    from app.asistencia import registro
+    sc = {"ent": 540}
+    assert registro.RET_MIN == 10
+    assert registro.tarde(549, sc) is False and registro.tarde(550, sc) is False and registro.tarde(551, sc) is True       # 09:09 y 09:10 asistencia, 09:11 retardo

@@ -4,7 +4,7 @@ Es la misma regla que aplica el dashboard en el navegador (deriveData en dashboa
 ven los supervisores:
   - Lo que el supervisor pone a mano manda: D descanso, V vacaciones, VU vacación urgente, FJ falta justificada, FI falta injustificada,
     INCG incapacidad; AM (asistencia a mano) se ve como asistencia y RM (retardo a mano) como retardo.
-  - Lo demás sale de las checadas contra su horario: entrada hasta el minuto 11 después de la hora programada = asistencia (A); después = retardo (R).
+  - Lo demás sale de las checadas contra su horario: entrada hasta el minuto 10 después de la hora programada = asistencia (A); desde el minuto 11 = retardo (R).
     Día entre semana sin checada y sin nada capturado = falta (FI) cuando ya pasó el día, o cuando hoy van más de 60 minutos desde su hora de entrada.
     Una falta oficial de RH (incidencia «Falta» en el biométrico) también cuenta.
   - Guardias de fin de semana (G casa, GP presencial): entró = A o R contra la hora de la guardia; no entró = falta ya pasado el día.
@@ -24,7 +24,7 @@ from app.guardias import agentes
 
 log = logging.getLogger("asistencia.registro")
 
-RET_MIN = 11                                       # entrada hasta el minuto 11 = asistencia; después, retardo (igual que RET_MIN del dashboard)
+RET_MIN = 10                                       # entrada hasta el minuto 10 = asistencia; desde el minuto 11, retardo (igual que RET_MIN del dashboard)
 FALTA_MIN = 60                                     # hoy sin checada: falta pasados 60 minutos de su hora de entrada
 PROT = {"D", "V", "VU", "FJ", "FI", "INCG", "BAJA"}        # decisiones del supervisor: mandan sobre lo que digan las checadas
 TZ = ZoneInfo("America/Mexico_City")
@@ -145,7 +145,7 @@ def _hhmm_min(h: str) -> int:
 
 
 def tarde(e: int, sc: Optional[Dict[str, Any]]) -> bool:
-    """True si la entrada `e` (minutos) pasa del minuto 11 del horario `sc`. Si el turno cruza la medianoche, llegar pasada la medianoche es tarde (no 12 h antes)."""
+    """True si la entrada `e` (minutos) llega al minuto 11 o más del horario `sc`. Si el turno cruza la medianoche, llegar pasada la medianoche es tarde (no 12 h antes)."""
     if not sc:
         return False
     d = e - sc["ent"]

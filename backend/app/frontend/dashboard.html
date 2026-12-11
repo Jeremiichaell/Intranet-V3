@@ -14264,7 +14264,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
    vacaciones y faltas; el dash dibuja la semana de cada agente y alerta por racha de días sin descanso.
    - El archivo se lee en el navegador (lector .xlsx propio, sin librerías); no se envía a ningún servidor.
    - SIN backend todavía: los datos viven solo mientras la página está abierta.
-   - Códigos (26-oct-2026, reglas de asistencia de Jeremy): A asistencia (entrada hasta el minuto 11) · R retardo (después del minuto 11) · D descanso · V vacaciones ·
+   - Códigos (26-oct-2026, reglas de asistencia de Jeremy): A asistencia (entrada hasta el minuto 10) · R retardo (desde el minuto 11) · D descanso · V vacaciones ·
      INCG incapacidad · F falta (sin registro 60 min después de la entrada) · FJ falta justificada · FI falta injustificada · vacío = sin captura.
    - Racha = días seguidos con A, R, F o FI. La cortan D, V, INCG, FJ, un día vacío/ilegible o un hueco en las fechas. (F cuenta como día seguido: no es descanso.)
    - Alerta crítica desde 7 días seguidos (regla fija, ya no editable): un esquema normal de 6 días de trabajo y 1 de descanso
@@ -15201,7 +15201,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     return a.length ? a.map(function (x) { return '<div class="att-al att-al-c ' + x.sev + '" title="' + esc(x.t) + '"><i></i><span>' + esc(x.s || x.t) + '</span></div>'; }).join('') : '<span class="att-al-none">—</span>';
   }
   /* Al dar clic en un código de la tira se abre una ficha con su significado (sustituye a la leyenda de colores). */
-  var POP_TXT = { A: ['Asistencia', 'Entrada dentro del horario, hasta el minuto 11.'], R: ['Retardo', 'Entrada posterior al minuto 11.'], D: ['Descanso', ''], V: ['Vacaciones', 'Se solicitan con 14 días naturales de anticipación.'], VU: ['Vacación urgente', 'Vacación fuera del plazo de 14 días naturales, por un permiso especial (por ejemplo, una cita en el IMSS). Lleva motivo y se avisa por correo.'],
+  var POP_TXT = { A: ['Asistencia', 'Entrada dentro del horario, hasta el minuto 10.'], R: ['Retardo', 'Entrada desde el minuto 11.'], D: ['Descanso', ''], V: ['Vacaciones', 'Se solicitan con 14 días naturales de anticipación.'], VU: ['Vacación urgente', 'Vacación fuera del plazo de 14 días naturales, por un permiso especial (por ejemplo, una cita en el IMSS). Lleva motivo y se avisa por correo.'],
     INCG: ['Incapacidad', ''], BAJA: ['Baja del proyecto', 'La persona ya no está en el proyecto: no cuenta como falta ni como capacidad.'], F: ['Falta injustificada', ''], FJ: ['Falta justificada', ''], FI: ['Falta injustificada', 'Toda falta es injustificada mientras el supervisor no la justifique (sin registro 60 minutos después de la hora de entrada, o falta marcada por RH en las checadas).'], GP: ['Guardia presencial', 'Guardia de fin de semana en la oficina: la asistencia sale de la checada del biométrico.'],
     blank: ['Sin captura', 'Ese día no tiene código en el archivo.'], out: ['Fuera del archivo', ''], '?': ['Código no válido', 'Corrígelo en el Excel y vuelve a cargarlo.'] };
   function closePop() { var p = document.querySelector('.att-pop'); if (p) p.remove(); closeEd(); }
@@ -15254,10 +15254,10 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
   }
   /* ---------- asistencia calculada + incidencias (27-oct-2026, pedido de Jeremy) ----------
      El supervisor ya no marca la asistencia a mano: la semana arranca en «–» y, cuando llega la checada, el dash pone solo A, R o F según el horario del agente
-     (entrada hasta el minuto 11 = A; después = R; sin checada 60 min después de la hora de entrada = F; solo lunes a viernes, los fines de semana son home office y
+     (entrada hasta el minuto 10 = A; desde el minuto 11 = R; sin checada 60 min después de la hora de entrada = F; solo lunes a viernes, los fines de semana son home office y
      no se evalúan). Lo único que captura el supervisor son incidencias (descanso, vacaciones, incapacidad, falta justificada o injustificada) al dar clic en la celda.
      `state.base` es lo guardado (incidencias, Excel, ejemplo); `state.data` es lo que se ve: la base + el equipo de la hoja Agentes + A/R/F calculadas. */
-  var INC_FILE = 'Incidencias (dash)', RET_MIN = 11, FALTA_MIN = 60;
+  var INC_FILE = 'Incidencias (dash)', RET_MIN = 10, FALTA_MIN = 60;
   /* Vacaciones (5-nov-2026, Jeremy): por lineamientos se solicitan con 14 días naturales de anticipación (V). Si es antes, solo como vacación urgente (VU):
      permiso especial (por ejemplo, una cita en el IMSS que el agente decide tomar como vacación), siempre con motivo. Ambas avisan por correo a Ramsés y a Jeremy. */
   var VAC_DIAS = 14;

@@ -14,8 +14,8 @@ Formato del dataset (JSON) que devuelve build_dataset():
       "file", "sheet", "issues": [str, ...]
     }
 
-Códigos válidos (reglas de asistencia de Jeremy, 26-oct-2026): A asistencia (entrada hasta el minuto 11) · R retardo (después
-del minuto 11) · D descanso · V vacaciones · VU vacación urgente (permiso especial) · AM asistencia puesta a mano · RM retardo puesto a mano · INCG incapacidad · F falta (se lee como FI) ·
+Códigos válidos (reglas de asistencia de Jeremy, 26-oct-2026): A asistencia (entrada hasta el minuto 10) · R retardo (desde el minuto 11) ·
+D descanso · V vacaciones · VU vacación urgente (permiso especial) · AM asistencia puesta a mano · RM retardo puesto a mano · INCG incapacidad · F falta (se lee como FI) ·
 FJ falta justificada · FI falta injustificada · GP guardia presencial (checador). Cualquier otra cosa se guarda como "?" y se reporta en `issues`.
 Las filas cuyo nombre trae "(borrar)" o "(ejemplo)" se ignoran (son las filas de ejemplo de la
 plantilla).

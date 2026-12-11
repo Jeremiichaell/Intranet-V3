@@ -107,7 +107,7 @@ def test_jornada_extemporanea_presencial_o_home_se_guarda_y_mide_contra_su_horar
     assert d.post("/api/operativo/programar", json={"correos": [SUP], "desde": "2026-12-09", "tipo": "ext", "ini": "22:00", "fin": "06:00"}).status_code == 200      # sin modo: presencial
     assert store.prog_de(SUP, "2026-12-09")["modo"] == "presencial"
     sc = {"ent": 22 * 60, "cruza": True}
-    assert registro.tarde(21 * 60 + 51, sc) is False and registro.tarde(22 * 60 + 11, sc) is False and registro.tarde(22 * 60 + 12, sc) is True
+    assert registro.tarde(21 * 60 + 51, sc) is False and registro.tarde(22 * 60 + 10, sc) is False and registro.tarde(22 * 60 + 11, sc) is True
     assert registro.tarde(30, sc) is True                                                      # llegó a las 00:30: es tarde, no 21 h antes
     assert registro.tarde(21 * 60 + 51, {"ent": 9 * 60}) is True                               # con el horario de plantilla (9:00) saldría tarde: por eso el extemporáneo manda
 
