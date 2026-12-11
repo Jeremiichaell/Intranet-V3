@@ -104,10 +104,30 @@ def _noches(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dict[str,
                     a, b = (sc["ent"], sc["sal"]) if sc else (None, None)
                 return b if (a is not None and b is not None and b < a) else None
 
+            def entra_de_noche(f: str) -> bool:                      # parche 19.1.0: ese día su turno también empieza de noche (no es un turno de la mañana)
+                ex = (ext.get(n) or {}).get(f)
+                if ex:
+                    a = registro._hhmm_min(ex["ini"])
+                else:
+                    sc = registro._al_dia(hor, f)
+                    a = sc["ent"] if sc else None
+                return a is not None and a >= 720
+
             dd = days.setdefault(n, {})
             for f1 in sorted(dd):
                 x, f0 = dd[f1], previo(f1)
                 d0, fin = dd.get(f0), fin_noche(f0)
+                if fin is not None and x.get("e") is not None and x["e"] < fin + 180 and (not d0 or d0.get("e") is None or d0["e"] < 720) and entra_de_noche(f1):
+                    # parche 19.1.0: la checada de la madrugada es la SALIDA del turno de anoche aunque la entrada de anoche todavía no esté en el caché: no abre asistencia del día nuevo
+                    corte = fin + 180
+                    if x.get("s") is not None and x["s"] >= corte:
+                        x["e"], x["s"] = x["s"], None
+                    else:
+                        x.update(e=None, s=None, j=0, r=0, sa=0)
+                    x["i"] = [t for t in (x.get("i") or []) if t not in ("Retardo", "Checada incompleta", "Jornada incompleta", "Salida anticipada")]
+                    if x.get("e") is None and not x["i"] and not x.get("g"):
+                        del dd[f1]
+                    continue
                 if fin is None or not d0 or d0.get("e") is None or d0["e"] < 720 or x.get("e") is None or x["e"] >= fin + 180:
                     continue
                 corte = fin + 180
@@ -131,6 +151,9 @@ def _noches(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -> Dict[str,
                     dd[f0]["j"] = dd[f0]["s"] - dd[f0]["e"]
                     dd[f0]["i"] = [t for t in (dd[f0].get("i") or []) if t != "Checada incompleta"]
                     hoy["p"][n] = [m for m in p if m >= corte]
+            elif p and f0 and fin_noche(f0) is not None and entra_de_noche(hoy["fecha"]) and (dd.get(f0) or {}).get("e") is None:
+                corte = fin_noche(f0) + 180                      # parche 19.1.0: la entrada de anoche todavía no está en el caché: la checada de la madrugada es su salida, no la entrada de hoy
+                hoy["p"][n] = [m for m in p if m >= corte]
         return cache
     except Exception:                                           # noqa: BLE001  (si algo falla, el dash sigue con los datos tal cual)
         log.exception("checadas %s: no se pudieron acomodar los turnos de madrugada", camp)

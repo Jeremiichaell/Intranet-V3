@@ -36,3 +36,23 @@ def test_el_estatus_elegido_de_intercos_y_complementos_se_queda_en_el_boton():
     for f in ("auxiliares.html", "operativo.html"):
         h = open(os.path.join(base, "app", "frontend", f), encoding="utf-8").read()
         assert "function estPon(" in h and "$('fx-est').value = o.getAttribute" not in h and "$('fx-est').value=o.getAttribute" not in h and "estPon(f.actual)" in h
+
+
+def test_la_checada_de_las_6_am_es_la_salida_de_anoche_aunque_falte_la_entrada_en_el_cache(monkeypatch):
+    """Turno 22:00–06:00: entra el jueves 10 a las 22:00 y sale el 11 a las 06:00. La de las 06:00 no abre asistencia del 11; la del 11 es su entrada de las 22:00."""
+    from app.asistencia import registro
+    monkeypatch.setattr(registro, "horario", lambda camp, num: {"ent": 22 * 60, "sal": 6 * 60, "hist": []})
+    nums = {"900": "Daniel"}
+    # el día 10 todavía no está en los días cerrados y el 11 solo trae la de las 06:00
+    c = ch._noches("conekta", {"days": {"900": {"2026-12-11": {"e": 360, "s": None, "j": 0, "r": 0, "sa": 0, "x": 0, "i": ["Checada incompleta"]}}}}, nums)
+    assert "2026-12-11" not in c["days"]["900"]
+    # el día 11 ya trae la de las 06:00 y la de las 22:00: la primera es salida de anoche y la entrada del 11 es la de las 22:00
+    c = ch._noches("conekta", {"days": {"900": {"2026-12-11": {"e": 360, "s": 22 * 60, "j": 0, "r": 0, "sa": 0, "x": 0, "i": []}}}}, nums)
+    assert c["days"]["900"]["2026-12-11"]["e"] == 22 * 60 and c["days"]["900"]["2026-12-11"]["s"] is None
+    # hoy (11) a las 06:00: todavía no hay entrada de hoy
+    c = ch._noches("conekta", {"days": {}, "hoy": {"fecha": "2026-12-11", "p": {"900": [360]}}}, nums)
+    assert c["hoy"]["p"]["900"] == []
+    # con horario de mañana (09:00) la checada de las 06:00 sigue siendo una entrada
+    monkeypatch.setattr(registro, "horario", lambda camp, num: {"ent": 9 * 60, "sal": 18 * 60, "hist": []})
+    c = ch._noches("conekta", {"days": {"900": {"2026-12-11": {"e": 360, "s": None, "j": 0, "r": 0, "sa": 0, "x": 0, "i": []}}}}, nums)
+    assert c["days"]["900"]["2026-12-11"]["e"] == 360
