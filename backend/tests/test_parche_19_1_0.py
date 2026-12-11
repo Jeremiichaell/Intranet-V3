@@ -1,4 +1,4 @@
-"""Parche 19.0.9: quien no tiene home programado es presencial: conectarse en el modo operativo no lo vuelve «Entrada Home»; su asistencia sale del checador."""
+"""Parche 19.1.0: quien no tiene home programado es presencial: conectarse en el modo operativo no lo vuelve «Entrada Home»; su asistencia sale del checador."""
 from app.routers import checadas as ch
 
 
