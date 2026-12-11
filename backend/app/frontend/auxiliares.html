@@ -1621,6 +1621,7 @@
   function fecha(iso) { var d = new Date(iso); var p = function (n) { return ('0' + n).slice(-2); }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
   function api(url, opt) { return fetch(url, Object.assign({ credentials: 'same-origin' }, opt || {})).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { status: r.status, msg: (j && (typeof j.detail === 'string' ? j.detail : '')) || 'No se pudo completar.' }; return j; }); }); }
   function err(t) { var e = $('fx-err'); e.hidden = !t; e.textContent = t || ''; }
+  function estPon(v){var s=$('fx-est');if(v&&![].some.call(s.options,function(o){return o.value===v}))s.add(new Option(v,v));s.value=v||''}
   function estLabel() { var v = $('fx-est').value, b = $('fx-estb'); b.textContent = v || 'Elige el estatus…'; b.classList.toggle('vacio', !v); }
   var MENU = null;
   function cierraMenu() { if (MENU) { MENU.remove(); MENU = null; } }
@@ -1644,8 +1645,8 @@
     if (hacia === 'abajo') m.style.top = (r.bottom + 6) + 'px'; else m.style.bottom = (window.innerHeight - r.top + 6) + 'px';
     MENU = m; var on = l.querySelector('.on'); if (on) l.scrollTop = Math.max(0, on.offsetTop - 60);
     q.addEventListener('input', lista);
-    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var o = l.querySelector('.fx-o'); if (o) { e.preventDefault(); $('fx-est').value = o.getAttribute('data-v'); if (FAC) FAC._tocada = true; cierraMenu(); chip(); } } else if (e.key === 'Escape') { cierraMenu(); } });
-    l.addEventListener('click', function (e) { var o = e.target.closest('.fx-o'); if (!o) return; $('fx-est').value = o.getAttribute('data-v'); if (FAC) FAC._tocada = true; cierraMenu(); chip(); });
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var o = l.querySelector('.fx-o'); if (o) { e.preventDefault(); estPon(o.getAttribute('data-v')); if (FAC) FAC._tocada = true; cierraMenu(); chip(); } } else if (e.key === 'Escape') { cierraMenu(); } });
+    l.addEventListener('click', function (e) { var o = e.target.closest('.fx-o'); if (!o) return; estPon(o.getAttribute('data-v')); if (FAC) FAC._tocada = true; cierraMenu(); chip(); });
     setTimeout(function () { q.focus(); }, 30);
   }
   function chip() { estLabel(); var n = $('fx-est').value; if (!n) { $('fx-chip').innerHTML = ''; return; } var c = ((FAC && FAC.opciones) || CAT).filter(function (x) { return x.nombre === n; })[0] || {}; $('fx-chip').innerHTML = c.cierra ? '<span class="fx-chip ok">Cierra la factura · se detiene el reloj</span>' : '<span class="fx-chip pe">Sigue pendiente</span> <span class="fine">Espera a: ' + esc(c.dueno || '') + '</span>'; }
@@ -1657,7 +1658,7 @@
     $('fx-tl').innerHTML = f.movs.map(function (m, i) { var ult = i === f.movs.length - 1, vivo = m.corre; return '<div class="fx-m' + (m.cierra ? ' cierra' : '') + (vivo ? ' corre' : '') + '"><i></i><div><b>' + esc(m.est) + '</b><small>' + esc(m.nombre || '') + ' · ' + fecha(m.cuando) + (m.reabre ? ' · se reabrió' : '') + (m.medio ? ' · ' + esc(m.medio) : '') + '</small>' + (m.com ? '<small>' + esc(m.com) + '</small>' : '') + '</div><div class="t">' + (vivo ? 'lleva ' + dur(m.dur_s + el) : esc(m.dur)) + '</div></div>'; }).join('');
     if ((f.consultas || []).length) $('fx-tot').textContent += ' · ' + f.consultas.length + ' consulta' + (f.consultas.length > 1 ? 's' : '') + ' sin tipificar (última de ' + (f.consultas[f.consultas.length - 1].nombre || '—') + ')';
     var tl = $('fx-tl'); tl.scrollTop = tl.scrollHeight;
-    if (f.actual && f.actual !== 'Sin acción' && (!f.opciones || f.opciones.some(function (o) { return o.nombre === f.actual; }))) { if (!f._tocada) $('fx-est').value = f.actual; } else if (!f._tocada) { $('fx-est').value = ''; } chip();
+    if (f.actual && f.actual !== 'Sin acción' && (!f.opciones || f.opciones.some(function (o) { return o.nombre === f.actual; }))) { if (!f._tocada) estPon(f.actual); } else if (!f._tocada) { $('fx-est').value = ''; } chip();
   }
   function lista() {}
   function refresca() { return api('/api/mis-facturas/estado').then(function (r) { lista(r.pendientes || []); $('fx-sub').textContent = r.campana + (r.zonas && r.zonas.length ? ' · zona ' + r.zonas.join(', ') : ''); }); }

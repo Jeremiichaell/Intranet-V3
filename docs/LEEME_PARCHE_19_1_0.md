@@ -1,6 +1,6 @@
 # Parche 19.1.0
 
-Se instala sobre el 19.0.9. **No hay tablas nuevas ni SQL.** Son 7 archivos.
+Se instala sobre el 19.0.9. **No hay tablas nuevas ni SQL.** Son 8 archivos.
 
 ## Asistencia de supervisores sin home programado (Liderazgo y administración)
 - Quien **no tiene home programado es presencial**: su asistencia sale del **checador**. Antes, si se conectaba en el modo operativo, esa conexión sustituía su entrada del checador y la ficha decía «Entrada Home / Salida Home · sigue conectado» (origen Plataforma) y le daba asistencia por la conexión.
@@ -14,12 +14,16 @@ Se instala sobre el 19.0.9. **No hay tablas nuevas ni SQL.** Son 7 archivos.
 - Textos actualizados en dash y en Auxiliares («Entrar hasta 10 minutos tarde cuenta como asistencia»).
 - No toca el aviso por correo de guardias «se conectó tarde» (`GUARDIA_RETARDO_MIN`, sigue en 11).
 
-## Archivos (7)
+## Estatus de Intercos y Complementos en la vista del agente
+- Al elegir un estatus de Intercos o de Complementos (ej. «Complemento enviado»), el botón volvía a decir «Elige el estatus…» y pedía elegirlo otra vez, aunque ya estaba elegido. El estatus se guardaba en un selector oculto que solo traía el catálogo general de Facturas; ahora se agrega la opción si falta. Aplica en Auxiliares (agente) y en el modo operativo (supervisor).
+
+## Archivos (8)
 - `app/routers/checadas.py`
 - `app/asistencia/registro.py`
 - `app/asistencia/parser.py`
 - `app/frontend/dashboard.html`
 - `app/frontend/auxiliares.html`
+- `app/frontend/operativo.html`
 - `tests/test_parche_19_1_0.py` (nuevo)
 - `tests/test_parche_18_24.py` y `tests/test_parche_19_0_8.py` (se actualizan al minuto 10)
 

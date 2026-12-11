@@ -34,3 +34,12 @@ def test_retardo_desde_el_minuto_11():
     sc = {"ent": 540}
     assert registro.RET_MIN == 10
     assert registro.tarde(549, sc) is False and registro.tarde(550, sc) is False and registro.tarde(551, sc) is True       # 09:09 y 09:10 asistencia, 09:11 retardo
+
+
+def test_el_estatus_elegido_de_intercos_y_complementos_se_queda_en_el_boton():
+    """El estatus vive en un <select> oculto con el catálogo general: los nombres de Intercos/Complementos no estaban y el botón volvía a «Elige el estatus…»."""
+    import os
+    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for f in ("auxiliares.html", "operativo.html"):
+        h = open(os.path.join(base, "app", "frontend", f), encoding="utf-8").read()
+        assert "function estPon(" in h and "$('fx-est').value = o.getAttribute" not in h and "$('fx-est').value=o.getAttribute" not in h and "estPon(f.actual)" in h

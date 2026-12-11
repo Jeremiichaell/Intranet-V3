@@ -158,6 +158,7 @@
   function ffecha(iso){var d=new Date(iso),p=function(n){return ('0'+n).slice(-2)};return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes())}
   function ferr(t){var e=$('fx-err');e.hidden=!t;e.textContent=t||''}
   function sa(t){return String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()}
+  function estPon(v){var s=$('fx-est');if(v&&![].some.call(s.options,function(o){return o.value===v}))s.add(new Option(v,v));s.value=v||''}
   function estLabel(){var v=$('fx-est').value,b=$('fx-estb');b.textContent=v||'Elige el estatus…'}
   function cierraMenu(){if(MENU){MENU.remove();MENU=null}}
   function abreMenu(){cierraMenu();var b=$('fx-estb'),r=b.getBoundingClientRect(),m=document.createElement('div');m.className='fx-menu';m.setAttribute('role','listbox');
@@ -169,8 +170,8 @@
     l.style.maxHeight=Math.max(90,Math.min(260,disp)-52)+'px';m.style.width=Math.max(r.width,280)+'px';m.style.left=Math.max(8,Math.min(r.left,window.innerWidth-m.offsetWidth-8))+'px';
     if(hacia==='abajo')m.style.top=(r.bottom+6)+'px';else m.style.bottom=(window.innerHeight-r.top+6)+'px';
     MENU=m;q.addEventListener('input',lista);
-    q.addEventListener('keydown',function(e){if(e.key==='Enter'){var o=l.querySelector('.fx-o');if(o){e.preventDefault();$('fx-est').value=o.getAttribute('data-v');if(FAC)FAC._tocada=true;cierraMenu();fchip()}}else if(e.key==='Escape')cierraMenu()});
-    l.addEventListener('click',function(e){var o=e.target.closest('.fx-o');if(!o)return;$('fx-est').value=o.getAttribute('data-v');if(FAC)FAC._tocada=true;cierraMenu();fchip()});
+    q.addEventListener('keydown',function(e){if(e.key==='Enter'){var o=l.querySelector('.fx-o');if(o){e.preventDefault();estPon(o.getAttribute('data-v'));if(FAC)FAC._tocada=true;cierraMenu();fchip()}}else if(e.key==='Escape')cierraMenu()});
+    l.addEventListener('click',function(e){var o=e.target.closest('.fx-o');if(!o)return;estPon(o.getAttribute('data-v'));if(FAC)FAC._tocada=true;cierraMenu();fchip()});
     setTimeout(function(){q.focus()},30)}
   function fchip(){estLabel();var n=$('fx-est').value;if(!n){$('fx-chip').innerHTML='';return}var c=((FAC&&FAC.opciones)||CAT).filter(function(x){return x.nombre===n})[0]||{};$('fx-chip').innerHTML=c.cierra?'<span class="fx-chip ok">Cierra la factura · se detiene el reloj</span>':'<span class="fx-chip pe">Sigue pendiente</span> <span class="fine">Espera a: '+esc(c.dueno||'')+'</span>'}
   function fpinta(){if(!FAC)return;var f=FAC,el=(Date.now()-T0)/1000;$('fx-res').hidden=false;$('fx-nf').hidden=true;
@@ -178,7 +179,7 @@
     $('fx-tot').textContent=f.fuera_de_lote?'No venía en ningún lote: se empieza a rastrear desde hoy.':(f.movs.length+' movimientos · '+(f.cerrada?'cerrada · duró '+f.total:'lleva '+fdur((f.total_s||0)+el)+' en total'));
     $('fx-tl').innerHTML=f.movs.map(function(m){var vivo=m.corre;return '<div class="fx-m'+(m.cierra?' cierra':'')+(vivo?' corre':'')+'"><i></i><div><b>'+esc(m.est)+'</b><small>'+esc(m.nombre||'')+' · '+ffecha(m.cuando)+(m.reabre?' · se reabrió':'')+(m.medio?' · '+esc(m.medio):'')+'</small>'+(m.com?'<small>'+esc(m.com)+'</small>':'')+'</div><div class="t">'+(vivo?'lleva '+fdur(m.dur_s+el):esc(m.dur))+'</div></div>'}).join('');
     if((f.consultas||[]).length)$('fx-tot').textContent+=' · '+f.consultas.length+' consulta'+(f.consultas.length>1?'s':'')+' sin tipificar (última de '+(f.consultas[f.consultas.length-1].nombre||'—')+')';var tl=$('fx-tl');tl.scrollTop=tl.scrollHeight;
-    if(f.actual&&f.actual!=='Sin acción'&&(!f.opciones||f.opciones.some(function(o){return o.nombre===f.actual}))){if(!f._tocada)$('fx-est').value=f.actual}else if(!f._tocada)$('fx-est').value='';fchip()}
+    if(f.actual&&f.actual!=='Sin acción'&&(!f.opciones||f.opciones.some(function(o){return o.nombre===f.actual}))){if(!f._tocada)estPon(f.actual)}else if(!f._tocada)$('fx-est').value='';fchip()}
   function fxPinta(j){var f=j.facturas,on=!!f&&j.registra_actividades!==false;FXON=on;fxVis();if(!on)return;
     if(!CAT.length){CAT=f.catalogo;$('fx-est').innerHTML='<option value=""></option>'+CAT.map(function(c){return '<option>'+esc(c.nombre)+'</option>'}).join('');$('fx-med').innerHTML='<option value="">—</option>'+(f.medios||[]).map(function(m){return '<option>'+esc(m)+'</option>'}).join('')}
     if(f.trabajando&&!FAC&&$('fx-doc').value==='')fxBuscar(f.trabajando)}
