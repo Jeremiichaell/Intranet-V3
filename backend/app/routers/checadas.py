@@ -187,8 +187,8 @@ def _con_guardias_base(camp: str, cache: Dict[str, Any], nums: Dict[str, str]) -
         days.setdefault(num, {})[r["fecha"]] = rec
     for (num, fecha), rec in op.items():                            # parche 19.0.6: el modo operativo del supervisor es su bloque Home; se suma al del checador si no se traslapan
         bio = _bio_del_dia(cache, num, fecha)
-        if not rec.pop("hp", True) and (not bio or not _sin_traslape(rec, bio)):
-            continue                                                # parche 19.0.9: sin home programado es presencial: si la conexión cae dentro de su turno del checador (o no hay checada), solo marca conexión; su asistencia sale del checador y no es «Entrada Home»
+        if not rec.pop("hp", True):
+            continue                                                # parche 19.1.0: sin home programado es presencial: la conexión solo marca conexión y no pisa al checador; ese día (y los pasados) se lee del biométrico y no es «Entrada Home»
         _mezcla_presencial_remoto(rec, bio)
         if rec.get("pres") and rec.get("rem"):                      # jornada presencial + home adicional: lo que pasa de 8 h laboradas (1 h de comida) es hora extra y pasa por autorización
             rec["x"] = max(0, rec["pres"]["m"] + rec["rem"]["m"] - 60 - 480)
@@ -336,14 +336,6 @@ def _mezcla_presencial_remoto(rec: Dict[str, Any], bio: Optional[tuple]) -> None
     rec["e"] = min(be, rec["e"])
     rec["s"] = None if (rec.get("s") is None or bs is None) else max(rec["s"], bs)          # la última checada sin salida: el día sigue abierto
     rec["j"] = pm + hm
-
-
-def _sin_traslape(rec: Dict[str, Any], bio: tuple) -> bool:
-    """True solo si la conexión (rec) y el turno del checador (bio) son tramos claramente distintos del día: la conexión terminó antes de checar o empezó después de su salida
-    (p. ej. checó de 9 a 18 y trabaja en home de 19 a 21). Una conexión abierta o dentro del turno es el mismo turno."""
-    be, bs = bio
-    s_ = rec.get("s")
-    return bool((bs is not None and bs <= rec["e"]) or (s_ is not None and s_ <= be))
 
 
 def _dias_home_app(camp: str, desde: str) -> set:

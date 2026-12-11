@@ -2,13 +2,6 @@
 from app.routers import checadas as ch
 
 
-def test_sin_traslape_distingue_el_mismo_turno_de_un_home_aparte():
-    assert ch._sin_traslape({"e": 544, "s": None}, (535, None)) is False        # checó 08:55 sin salida y se conectó 09:04: es el mismo turno
-    assert ch._sin_traslape({"e": 544, "s": 1000}, (535, 1080)) is False        # conexión dentro de su turno presencial
-    assert ch._sin_traslape({"e": 1140, "s": 1260}, (540, 1080)) is True        # checó de 9 a 18 y trabajó home de 19 a 21: dos tramos
-    assert ch._sin_traslape({"e": 540, "s": 600}, (1200, 1320)) is True         # home en la mañana, site en la noche
-
-
 def test_home_programado_solo_si_direccion_lo_programo(monkeypatch):
     from app.operativo import store as ostore
     prog = {("a@x.com", "d1"): {"tipo": "dia"}, ("b@x.com", "d1"): {"tipo": "horas"}, ("c@x.com", "d1"): {"tipo": "ext", "modo": "home"}, ("d@x.com", "d1"): {"tipo": "ext", "modo": "presencial"}}
@@ -16,17 +9,17 @@ def test_home_programado_solo_si_direccion_lo_programo(monkeypatch):
     assert [ch._home_programado(c, "d1") for c in ("a@x.com", "b@x.com", "c@x.com", "d@x.com", "e@x.com")] == [True, True, True, False, False]
 
 
-def test_la_conexion_dentro_del_turno_presencial_no_sustituye_al_checador(monkeypatch):
-    """Sin home programado y con la conexión dentro del turno del checador (o sin checada), el día no se convierte en «Entrada Home»."""
+def test_sin_home_programado_el_dia_se_lee_del_biometrico_aunque_se_haya_conectado(monkeypatch):
+    """Dia pasado: German se conecto en el modo operativo sin home programado; su dia debe quedar como lo dice el checador, no como «Entrada Home»."""
     from app.operativo import store as ostore
     from app.campanas import store as cstore
-    monkeypatch.setattr(cstore, "correos", lambda: {"adrian@x.com": "9001", "janet@x.com": "9002"})
-    monkeypatch.setattr(ostore, "registros", lambda: {"adrian@x.com": {"2026-12-11": {"ses": [{"a": "09:04", "b": None}]}}, "janet@x.com": {"2026-12-11": {"ses": [{"a": "19:00", "b": "21:00"}]}}})
+    monkeypatch.setattr(cstore, "correos", lambda: {"german@x.com": "9001"})
+    monkeypatch.setattr(ostore, "registros", lambda: {"german@x.com": {"2026-12-10": {"ses": [{"a": "08:07", "b": None}]}}})
     monkeypatch.setattr(ostore, "prog_de", lambda correo, fecha: None)
-    op = ch._dias_operativo("2026-12-01", {"9001": "Adrian", "9002": "Janet"})
-    assert op[("9001", "2026-12-11")]["hp"] is False and op[("9002", "2026-12-11")]["hp"] is False
-    assert ch._sin_traslape(op[("9001", "2026-12-11")], (545, None)) is False         # Adrian: checó 09:05 y sigue conectado → mismo turno, el checador manda
-    assert ch._sin_traslape(op[("9002", "2026-12-11")], (540, 1080)) is True          # Janet: home extra de 19 a 21 después de su turno → se suma como bloque Home
+    op = ch._dias_operativo("2026-12-01", {"9001": "German"})
+    assert op[("9001", "2026-12-10")]["hp"] is False                                   # el ciclo de _con_guardias descarta este registro y deja el del checador
+    monkeypatch.setattr(ostore, "prog_de", lambda correo, fecha: {"tipo": "dia"})
+    assert ch._dias_operativo("2026-12-01", {"9001": "German"})[("9001", "2026-12-10")]["hp"] is True
 
 
 def test_retardo_desde_el_minuto_11():

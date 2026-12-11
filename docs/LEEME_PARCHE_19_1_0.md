@@ -4,9 +4,9 @@ Se instala sobre el 19.0.9. **No hay tablas nuevas ni SQL.** Son 8 archivos.
 
 ## Asistencia de supervisores sin home programado (Liderazgo y administración)
 - Quien **no tiene home programado es presencial**: su asistencia sale del **checador**. Antes, si se conectaba en el modo operativo, esa conexión sustituía su entrada del checador y la ficha decía «Entrada Home / Salida Home · sigue conectado» (origen Plataforma) y le daba asistencia por la conexión.
-- Ahora, sin home programado, la conexión **solo marca conexión**. Cuenta como bloque Home únicamente si queda claramente fuera de su turno del checador (por ejemplo checó de 9 a 18 y trabaja home de 19 a 21). Sin checada, esa conexión no le da asistencia.
+- Ahora, sin home programado, la conexión **solo marca conexión**: ese día se lee del **biométrico** (entrada y salida del checador). Sin checada, esa conexión no le da asistencia.
 - Con home programado (día, por horas o jornada extemporánea en home) todo sigue igual.
-- Se calcula al leer, así que **corrige también los días anteriores** sin tocar datos.
+- Se calcula al leer, así que **los días pasados con el error (ej. 10-dic) se vuelven a leer del biométrico** sin tocar datos.
 
 ## Retardo desde el minuto 11
 - Nueva regla (Dirección): entrada hasta el minuto **10** después de la hora programada = asistencia; **desde el minuto 11 = retardo**. Con horario 09:00: 09:10 es asistencia, 09:11 ya es retardo. Antes el límite era el minuto 11.
