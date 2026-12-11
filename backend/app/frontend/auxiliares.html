@@ -1400,7 +1400,7 @@
     var f=MI.sel,box=$('mi-det');
     if(!f){box.innerHTML='<span class="t">Toca un día para ver su detalle.</span>';return}
     var d=codDe(f),sol=solDe(f),v=MI.vac,hoy=MI.rec.hoy,t='<b>'+esc(lindo(f).replace(/^./,function(c){return c.toUpperCase()}))+'</b><br>',btn='';
-    if(d){t+=esc(d.texto);if(d.entrada&&!d.futuro)t+=' · Entrada '+d.entrada+(d.salida?' · Salida '+d.salida:'');if(d.futuro)t+=' · Programado'}
+    if(d){t+=esc(d.texto);if(d.horario)t+=' · Horario programado '+esc(d.horario);if(d.entrada&&!d.futuro)t+=' · Entrada '+d.entrada+(d.salida?' · Salida '+d.salida:'');if(d.futuro)t+=' · Programado'}
     else t+=(f>hoy?'Sin nada programado.':'Sin registro.');
     if(sol&&sol.estado==='pendiente')t+='<br>Solicitaste vacaciones del '+rango(sol.desde,sol.hasta)+'. Tu supervisor aún no las autoriza.';
     else if(sol&&sol.estado==='rechazada')t+='<br>Tu supervisor no autorizó tus vacaciones del '+rango(sol.desde,sol.hasta)+'.'+(sol.motivo_rechazo?'<span class="mo"><b>Motivo:</b> '+esc(sol.motivo_rechazo)+'</span>':'');

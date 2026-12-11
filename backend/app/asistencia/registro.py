@@ -30,7 +30,7 @@ PROT = {"D", "V", "VU", "FJ", "FI", "INCG", "BAJA"}        # decisiones del supe
 TZ = ZoneInfo("America/Mexico_City")
 DESDE = "2026-10-01"                               # el dash tiene datos de asistencia desde aquí
 TEXTO = {"A": "Asistencia", "R": "Retardo", "FI": "Falta injustificada", "FJ": "Falta justificada", "D": "Descanso", "V": "Vacaciones", "VU": "Vacaciones",
-         "INCG": "Incapacidad", "BAJA": "Baja del proyecto", "G": "Guardia de fin de semana", "GP": "Guardia de fin de semana"}
+         "INCG": "Incapacidad", "BAJA": "Baja del proyecto", "G": "Guardia home office", "GP": "Guardia presencial"}
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 
@@ -227,6 +227,9 @@ def codigos(camp: str, num: str, nombre: str, desde: str, hasta: str, hoy: Optio
                 code = cur
         if code:
             out[ds_] = {"c": code, "e": x.get("e") if x else None, "s": x.get("s") if x else None}
+            g_ = gh.get(ds_)
+            if cap.get(ds_) in ("G", "GP") and g_ and g_[0] is not None and g_[1] is not None:
+                out[ds_]["h"] = f"{_hm(g_[0])} a {_hm(g_[1])}"                        # parche 19.1.3: el horario que le programó el supervisor a su guardia
         d += dt.timedelta(days=1)
     return out
 
@@ -255,6 +258,6 @@ def mes(camp: str, num: str, nombre: str, mes_s: str, hoy: Optional[dt.date] = N
             tot[k] += 1
         if c and (s <= hoy.isoformat() or c in ("V", "VU", "D", "INCG", "FJ", "G", "GP", "BAJA")):
             dias.append({"fecha": s, "dia": DIAS[d.weekday()], "codigo": "V" if c == "VU" else ("G" if c == "GP" else c), "texto": TEXTO.get(c, c),
-                         "entrada": _hm(x.get("e")), "salida": _hm(x.get("s")), "futuro": s > hoy.isoformat()})
+                         "entrada": _hm(x.get("e")), "salida": _hm(x.get("s")), "futuro": s > hoy.isoformat(), "horario": x.get("h")})
         d += dt.timedelta(days=1)
     return {"mes": mes_s, "titulo": f"{MESES[m - 1].capitalize()} de {y}", "totales": tot, "dias": dias, "hoy": hoy.isoformat()}
