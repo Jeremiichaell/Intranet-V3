@@ -336,8 +336,9 @@ def programar(body: Programa, request: Request):
     a, b = _fecha(body.desde), _fecha(body.hasta or body.desde)
     if b < a:
         raise HTTPException(422, "La fecha final no puede ser anterior a la inicial.")
-    if a < t.date().isoformat():
-        raise HTTPException(422, "Solo se programa de hoy en adelante.")
+    atras = (t.date() - dt.timedelta(days=store.MAX_ATRAS_EXT)).isoformat() if body.tipo == "ext" else t.date().isoformat()      # 19.1.1: la jornada extemporánea se puede registrar hasta 14 días atrás
+    if a < atras:
+        raise HTTPException(422, "Solo se programa de hoy en adelante." if body.tipo != "ext" else "Solo se puede registrar una jornada extemporánea hasta %d días atrás." % store.MAX_ATRAS_EXT)
     n = (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days + 1
     if n > store.MAX_DIAS_RANGO:
         raise HTTPException(422, "Programa hasta %d días a la vez." % store.MAX_DIAS_RANGO)

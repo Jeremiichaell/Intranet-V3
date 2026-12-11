@@ -1,6 +1,6 @@
 """Horario extemporáneo de los agentes (parche 19.0.7): el supervisor o Dirección programa a un agente un horario fuera de su jornada habitual (ej. entra a las 22:00).
 
-Se programa de hoy en adelante, incluso el mismo día (aunque el día ya traiga una falta injustificada): al programarlo se quita esa FI para que el día no cuente como falta.
+Se programa de hoy en adelante (y, desde el 19.1.1, hasta 14 días atrás para corregir lo ya ocurrido), incluso el mismo día (aunque el día ya traiga una falta injustificada): al programarlo se quita esa FI para que el día no cuente como falta.
 Solo es una constancia: el detalle del día menciona el horario y, si cae entre las 20:00 y las 06:00, el pago de horas nocturnas. No cambia retardos ni extras.
 
 Dónde se guarda: un archivo por campaña junto al de Asistencia (<campaña>.ext.json), con candado y escritura atómica. Se conserva el histórico para poder ver días pasados.
@@ -67,7 +67,7 @@ def programar(camp: str, who: str, nombres: List[str], desde: str, hasta: Option
     if not quitar and not (_HORA.match(ini or "") and _HORA.match(fin or "") and _min(fin) != _min(ini)):
         raise ValueError("Escribe la hora de inicio y la de fin (si termina de madrugada, se toma como el día siguiente).")
     modo = "home" if modo == "home" else "presencial"            # presencial: la asistencia sale del checador; home: de su conexión en el dash
-    dias = home._rango(desde, hasta or desde, hoy)
+    dias = home._rango(desde, hasta or desde, hoy, home.MAX_ATRAS_EXT)
     nums = home._resuelve(camp, nombres, ds, plantilla)
     cambios = 0
     with _candado(camp):

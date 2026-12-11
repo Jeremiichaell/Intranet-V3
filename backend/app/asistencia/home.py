@@ -98,7 +98,10 @@ def _resuelve(camp: str, nombres: List[str], ds: Optional[Dict[str, Any]], plant
     return out
 
 
-def _rango(desde: str, hasta: str, hoy: dt.date) -> List[str]:
+MAX_ATRAS_EXT = 14                                             # parche 19.1.1: la jornada extemporánea se puede registrar hasta 14 días atrás (corregir lo que ya pasó)
+
+
+def _rango(desde: str, hasta: str, hoy: dt.date, atras: int = 0) -> List[str]:
     try:
         a, b = dt.date.fromisoformat(desde), dt.date.fromisoformat(hasta or desde)
     except (TypeError, ValueError):
@@ -107,8 +110,8 @@ def _rango(desde: str, hasta: str, hoy: dt.date) -> List[str]:
         raise ValueError("La fecha final no puede ser anterior a la inicial.")
     if (b - a).days + 1 > MAX_DIAS_RANGO:
         raise ValueError(f"Programa hasta {MAX_DIAS_RANGO} días a la vez.")
-    if a < hoy:
-        raise ValueError("Solo se programa Home office de hoy en adelante.")
+    if a < hoy - dt.timedelta(days=atras):
+        raise ValueError("Solo se programa de hoy en adelante." if not atras else f"Solo se puede registrar hasta {atras} días atrás.")
     if b > hoy + dt.timedelta(days=MAX_ADELANTE_DIAS):
         raise ValueError("Esa fecha queda demasiado lejos.")
     return [(a + dt.timedelta(days=i)).isoformat() for i in range((b - a).days + 1)]

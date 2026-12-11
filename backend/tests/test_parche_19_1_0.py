@@ -56,3 +56,16 @@ def test_la_checada_de_las_6_am_es_la_salida_de_anoche_aunque_falte_la_entrada_e
     monkeypatch.setattr(registro, "horario", lambda camp, num: {"ent": 9 * 60, "sal": 18 * 60, "hist": []})
     c = ch._noches("conekta", {"days": {"900": {"2026-12-11": {"e": 360, "s": None, "j": 0, "r": 0, "sa": 0, "x": 0, "i": []}}}}, nums)
     assert c["days"]["900"]["2026-12-11"]["e"] == 360
+
+
+def test_la_jornada_extemporanea_se_puede_registrar_dias_atras_para_corregir_la_asistencia_de_madrugada():
+    """Parche 19.1.1: Dirección/supervisor registra la jornada 22:00–06:00 de los días ya pasados (ej. 9 y 10 de diciembre) para que la checada de las 6 am sea la salida."""
+    import datetime as dt
+    import pytest
+    from app.asistencia import home
+    hoy = dt.date(2026, 12, 11)
+    assert home._rango("2026-12-09", "2026-12-11", hoy, home.MAX_ATRAS_EXT) == ["2026-12-09", "2026-12-10", "2026-12-11"]
+    with pytest.raises(ValueError):
+        home._rango("2026-12-09", "2026-12-09", hoy)                                       # Home office sigue siendo solo de hoy en adelante
+    with pytest.raises(ValueError):
+        home._rango("2026-11-20", "2026-11-20", hoy, home.MAX_ATRAS_EXT)                   # más de 14 días atrás no

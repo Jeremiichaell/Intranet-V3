@@ -150,6 +150,7 @@ def minutos_en(ses: List[Dict[str, Any]], tope: Optional[str]) -> int:
 # ------------------------------------------------------------------ home programado (Dirección programa, el supervisor lo ve)
 PROG = "__prog__"           # {fecha: {correo: {"tipo": "dia"|"horas", "ini": "HH:MM"|"", "fin": "HH:MM"|"", "por": quién, "en": cuándo}}}
 MAX_DIAS_RANGO = 31
+MAX_ATRAS_EXT = 14          # la jornada extemporánea se puede registrar hasta 14 días atrás
 
 
 def programar(correos: List[str], fechas: List[str], tipo: str, ini: str, fin: str, por: str, en: str, modo: str = "") -> int:
