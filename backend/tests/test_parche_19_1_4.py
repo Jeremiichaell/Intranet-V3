@@ -31,3 +31,15 @@ def test_la_asistencia_puesta_a_mano_guarda_quien_y_cuando(tmp_path, monkeypatch
     assert c["p"] == "Jeremy" and c["e"].startswith("20")
     store.apply_incidencia("conekta", "Jeremy", ["Ana"], "2026-12-14", "2026-12-14", "D", None, hoy=dt.date(2026, 12, 15))
     assert "chg" not in guardado["agents"][0]                                                           # otra incidencia: ya no es «puesta a mano»
+
+
+def test_el_cambio_a_mano_guarda_el_nombre_de_quien_lo_hizo_y_no_su_correo(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "_path", lambda camp, ext="json": os.path.join(str(tmp_path), f"{camp}.{ext}"))
+    ds = {"agents": [{"name": "Ana", "turno": "", "num": "1", "days": {}}], "dates": ["2026-12-14"], "first": "2026-12-14", "last": "2026-12-14", "lastFilled": "2026-12-14", "file": "x", "files": ["x"], "sheet": "", "issues": []}
+    guardado = {}
+    monkeypatch.setattr(store, "load", lambda camp: ds)
+    monkeypatch.setattr(store, "_commit", lambda camp, d, who, ev, info: guardado.update(d))
+    store.apply_incidencia("conekta", "jeremy.resendiz@grupocsi.com", ["Ana"], "2026-12-14", "2026-12-14", "RM", None, hoy=dt.date(2026, 12, 15), quien_nombre="Jeremy Reséndiz")
+    assert guardado["agents"][0]["chg"]["2026-12-14"]["p"] == "Jeremy Reséndiz"
+    store.apply_incidencia("conekta", "jeremy.resendiz@grupocsi.com", ["Ana"], "2026-12-14", "2026-12-14", "AM", None, hoy=dt.date(2026, 12, 15))
+    assert guardado["agents"][0]["chg"]["2026-12-14"]["p"] == "jeremy.resendiz@grupocsi.com"          # sin nombre en la sesión: el correo

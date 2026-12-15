@@ -194,7 +194,7 @@ def _hm(v: Optional[str]) -> Optional[int]:
 
 def apply_incidencia(camp: str, who: str, agentes: list, desde: str, hasta: str, codigo: Optional[str], info: Optional[Dict[str, Any]] = None,
                      motivo: Optional[str] = None, hora_e: Optional[str] = None, hora_s: Optional[str] = None,
-                     hoy: Optional[dt.date] = None) -> Optional[Dict[str, Any]]:
+                     hoy: Optional[dt.date] = None, quien_nombre: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
     El supervisor registra (codigo ∈ D, V, INCG, FJ, FI) o quita (codigo None) una incidencia de uno o varios agentes en un rango de
     días. Se guarda en el mismo dataset que el Excel (mismo agente + mismo día: gana lo último), así que lo ven todos al instante.
@@ -281,7 +281,7 @@ def apply_incidencia(camp: str, who: str, agentes: list, desde: str, hasta: str,
                 if masivo and _de_baja(a, d):
                     continue
                 if codigo in ("AM", "RM"):                       # parche 19.1.4: quién y cuándo puso a mano la asistencia o el retardo (la ficha lo muestra)
-                    a.setdefault("chg", {})[d] = {"p": who, "e": dt.datetime.now(ZoneInfo("America/Mexico_City")).isoformat(timespec="minutes")}
+                    a.setdefault("chg", {})[d] = {"p": (quien_nombre or "").strip() or who, "e": dt.datetime.now(ZoneInfo("America/Mexico_City")).isoformat(timespec="minutes")}
                 elif (a.get("chg") or {}).get(d):
                     a["chg"].pop(d, None)
                 if codigo:

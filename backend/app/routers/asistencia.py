@@ -191,7 +191,7 @@ async def incidencia(campana: str, body: IncidenciaIn, request: Request, backgro
     info: dict = {}
     try:
         ds = await asyncio.to_thread(store.apply_incidencia, campana, _who(session), body.agentes, body.desde, body.hasta or body.desde, body.codigo, info,
-                                     body.motivo, body.hora_e, body.hora_s)
+                                     body.motivo, body.hora_e, body.hora_s, None, str(session.get("nombre") or "").strip() or None)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     log.info("asistencia %s: %s registró %s (%s a %s, %d agente(s))", campana, _who(session), body.codigo or "quitar", body.desde, body.hasta or body.desde, len(body.agentes))
