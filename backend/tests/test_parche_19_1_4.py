@@ -43,3 +43,10 @@ def test_el_cambio_a_mano_guarda_el_nombre_de_quien_lo_hizo_y_no_su_correo(tmp_p
     assert guardado["agents"][0]["chg"]["2026-12-14"]["p"] == "Jeremy Reséndiz"
     store.apply_incidencia("conekta", "jeremy.resendiz@grupocsi.com", ["Ana"], "2026-12-14", "2026-12-14", "AM", None, hoy=dt.date(2026, 12, 15))
     assert guardado["agents"][0]["chg"]["2026-12-14"]["p"] == "jeremy.resendiz@grupocsi.com"          # sin nombre en la sesión: el correo
+
+
+def test_la_ficha_muestra_nombre_y_primer_apellido():
+    import os as _os
+    base = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+    h = open(_os.path.join(base, "app", "frontend", "dashboard.html"), encoding="utf-8").read()
+    assert "split(/\\s+/).slice(0, 2).join(' ')" in h and "Cambiada a mano por " in h

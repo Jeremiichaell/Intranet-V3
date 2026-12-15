@@ -15524,7 +15524,8 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
   function chgTxt(ag, d) {      /* 19.1.4: quién y cuándo cambió a mano la incidencia (asistencia o retardo puesto a mano) */
     var c = ag && ag.chg && ag.chg[d]; if (!c) return '';
     var t = c.e ? new Date(c.e) : null, p2 = function (n) { return (n < 10 ? '0' : '') + n; }, cuando = t && !isNaN(t) ? p2(t.getDate()) + '/' + p2(t.getMonth() + 1) + ' ' + p2(t.getHours()) + ':' + p2(t.getMinutes()) : '';
-    return 'Cambiada a mano por ' + (c.p || 'el supervisor') + (cuando ? ' · ' + cuando : '');
+    var quien = String(c.p || '').trim(); if (quien.indexOf('@') < 0) quien = quien.split(/\s+/).slice(0, 2).join(' ');      /* nombre y primer apellido */
+    return 'Cambiada a mano por ' + (quien || 'el supervisor') + (cuando ? ' · ' + cuando : '');
   }
   function hTotTxt(m) { return m ? '<b>' + hm(m) + ' h</b>' : '—'; }
   function openFicha(el) {

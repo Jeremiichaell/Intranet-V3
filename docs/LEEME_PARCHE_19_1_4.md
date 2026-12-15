@@ -9,7 +9,7 @@ Se instala sobre el 19.1.3. **No hay tablas nuevas ni SQL.** Son 5 archivos.
 - Se calcula al leer: **recalcula también los días anteriores**. Quien se conectó tarde en home y salía A pasará a R (si ya lo corrigieron a mano, se queda como lo puso el supervisor).
 
 ## 2. Cuando se cambia una incidencia a mano, la ficha lo dice
-- Al poner a mano **asistencia** o **retardo** (AM / RM) el sistema guarda **quién** lo hizo (su **nombre completo**, el de su sesión; si la sesión no trae nombre, su correo) y **cuándo**.
+- Al poner a mano **asistencia** o **retardo** (AM / RM) el sistema guarda **quién** lo hizo (el nombre de su sesión; si no trae nombre, su correo). La ficha lo muestra con **nombre y primer apellido** (las dos primeras palabras), por ejemplo «Jeremy Reséndiz» y **cuándo**.
 - En la ficha del día (con su hora de entrada y salida, como siempre, y los botones «Cambiar incidencia» y «Salida anticipada») aparecen dos líneas nuevas: **«Incidencia cambiada: Cambiada a mano por X · 15/12 10:32»** y **«Según la checada: Retardo»** (o Asistencia), para ver de un vistazo qué decía el checador. El cuadro de edición de ese día también muestra quién y cuándo.
 - Lo cambiado a mano **antes** de este parche no trae quién ni cuándo (ese dato no se guardaba): ahí la línea dirá «Cambiada a mano por el supervisor» y la comparación contra la checada.
 - Si después se pone otra incidencia (descanso, falta…), el dato se limpia.
