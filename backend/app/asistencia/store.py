@@ -280,6 +280,10 @@ def apply_incidencia(camp: str, who: str, agentes: list, desde: str, hasta: str,
             for d in days:
                 if masivo and _de_baja(a, d):
                     continue
+                if codigo in ("AM", "RM"):                       # parche 19.1.4: quién y cuándo puso a mano la asistencia o el retardo (la ficha lo muestra)
+                    a.setdefault("chg", {})[d] = {"p": who, "e": dt.datetime.now(ZoneInfo("America/Mexico_City")).isoformat(timespec="minutes")}
+                elif (a.get("chg") or {}).get(d):
+                    a["chg"].pop(d, None)
                 if codigo:
                     a["days"][d] = codigo
                     (a.setdefault("notes", {}).__setitem__(d, motivo) if motivo else (a.get("notes") or {}).pop(d, None))
@@ -288,7 +292,7 @@ def apply_incidencia(camp: str, who: str, agentes: list, desde: str, hasta: str,
                     a["days"].pop(d, None)
                     (a.get("notes") or {}).pop(d, None)
                     (a.get("gh") or {}).pop(d, None)
-            for k in ("notes", "gh"):
+            for k in ("notes", "gh", "chg"):
                 if k in a and not a[k]:
                     del a[k]
         filled = [d for a in ds["agents"] for d in a["days"]]

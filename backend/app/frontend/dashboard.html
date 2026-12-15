@@ -15097,7 +15097,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
         var x = ag.dias[d];
         rec.days[d] = finalizeDay({ ent: x.e, sal: x.s, off: true, x: x.x || 0, xs: x.xs || 'rh', r: x.r || 0, sa: x.sa || 0, inc: x.i || [], aut: x.aut || null, aut_old: !!x.aut_old, g: !!x.g, gj: !!x.gj, gd: !!x.gd, gp: !!x.gp, gret: x.gret || null, gpa: x.gpa || null, gev: x.gev || null, gdv: !!x.gdv, gsa: !!x.gsa, gest: !!x.gest, gen: !!x.gen, gcor: !!x.gcor, pres: x.pres || null, rem: x.rem || null, gop: !!x.gop, act: x.act || null, ext: x.ext || null });
         if (x.xs === 'dash') dashX = true;
-        var sc0 = x.e != null && !x.g ? extSched(ag.ext, d) || schedAt(schedFor(ag.num, ag.nombre), d) : null;      /* el retardo de RH se mide contra el horario que ellos tienen (9:00 por defecto); si el horario del dash es otro (ej. madrugada 22:00–06:00) se recalcula contra ese */
+        var sc0 = x.e != null && (!x.g || (x.gd && !x.gop)) ? extSched(ag.ext, d) || schedAt(schedFor(ag.num, ag.nombre), d) : null;      /* el retardo de RH se mide contra el horario que ellos tienen (9:00 por defecto); si el horario del dash es otro (ej. madrugada 22:00–06:00) se recalcula contra ese */
         if (sc0 && sc0.ent != null && x.r !== undefined) {
           var df = x.e - sc0.ent; if ((sc0.cruza || (sc0.sal != null && sc0.sal < sc0.ent)) && df < -720) df += 1440;      /* turno que cruza la medianoche: llegar pasada la medianoche es tarde, no 12 h temprano */
           var rd = rec.days[d]; rd.r = df > RET_MIN ? df : 0;
@@ -15414,7 +15414,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var roster = rosterOf(camp);
     if (!base && !roster.length) return null;
     var today = todayIso(), nowD = new Date(), nowM = nowD.getHours() * 60 + nowD.getMinutes(), map = {}, agents = [];
-    function mk(name, turno, num, days) { return { name: name, turno: turno || '', num: num || '', days: days || {}, auto: {}, notes: {}, gh: {}, man: {}, blanks: [] }; }
+    function mk(name, turno, num, days) { return { name: name, turno: turno || '', num: num || '', days: days || {}, auto: {}, notes: {}, gh: {}, man: {}, chg: {}, blanks: [] }; }
     var dnum = {}; (DYNR[camp] || []).forEach(function (r) { if (r && r.nombre && r.num) dnum[normName(r.nombre)] = String(r.num); });      /* campañas nuevas: cada agente lleva su No. de empleado del Equipo */
     roster.forEach(function (n) { var k = normName(n); if (!map[k]) { map[k] = mk(n, schedRange(schedFor('', n)), dnum[k]); agents.push(map[k]); } });
     /* Un nombre guardado que no coincide exacto con la plantilla (lo editaron en Equipo, le falta un apellido…) es la misma persona si su No. de empleado es el mismo
@@ -15437,6 +15437,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       if (a.num) t.num = a.num;
       Object.keys(a.days).forEach(function (d) { if (a.days[d] === 'AM') { t.days[d] = 'A'; t.man[d] = 1; } else if (a.days[d] === 'RM') { t.days[d] = 'R'; t.man[d] = 'R'; } else { t.days[d] = a.days[d] === 'F' ? 'FI' : a.days[d]; delete t.man[d]; } });      // AM = asistencia puesta a mano por el supervisor (falló el checador, se fue la luz…): se ve como A y las checadas no la cambian
       Object.keys(a.notes || {}).forEach(function (d) { t.notes[d] = a.notes[d]; });
+      Object.keys(a.chg || {}).forEach(function (d) { t.chg[d] = a.chg[d]; });
       Object.keys(a.gh || {}).forEach(function (d) { t.gh[d] = a.gh[d]; });
     });
     var from = addDays(mondayOf(today), -28), to = addDays(mondayOf(today), 6 + 56);
@@ -15459,7 +15460,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
           if (PROT[cur] || cur === 'G' || cur === 'GP' || (ag.man && ag.man[d])) continue;
           var x = rec.days[d], code = null;
           var scd = extSched(rec.ext, d) || schedAt(sc, d);
-          if (x && x.ent != null) code = x.g ? 'A' : ((scd && (x.ent - scd.ent + (scd.cruza && x.ent - scd.ent < -720 ? 1440 : 0)) > RET_MIN) ? 'R' : 'A');      // fin de semana con guardia registrada: asistencia (sin retardo: cuentan todas las horas)
+          if (x && x.ent != null) code = (x.g && !(x.gd && !x.gop)) || x.gop ? 'A' : ((scd && (x.ent - scd.ent + (scd.cruza && x.ent - scd.ent < -720 ? 1440 : 0)) > RET_MIN) ? 'R' : 'A');      // fin de semana con guardia registrada: asistencia (sin retardo: cuentan todas las horas)
           else if (x && (x.inc || []).indexOf('Falta') >= 0) code = 'FI';                                   // falta oficial de RH, aunque no haya horario en la bitácora (FI por defecto; el supervisor la justifica si hubo motivo)
           else if (scd && dowIdx(d) < 5 && (d < today || nowM >= scd.ent + FALTA_MIN)) code = 'FI';
           if (code) { ag.days[d] = code; ag.auto[d] = 1; if (code === 'FI') { ag.rev = ag.rev || {}; ag.rev[d] = 1; } }      // FI calculada: cuenta como injustificada pero se marca por revisar hasta que el supervisor la justifique o la confirme
@@ -15520,6 +15521,11 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     document.body.appendChild(f); placeNear(f, td);
   }
   function deBaja(ag, d) { return Object.keys(ag.days || {}).some(function (k) { return ag.days[k] === 'BAJA' && k <= d; }); }      /* 19.1.2: «a todo el equipo» no incluye a quien ya está dada de baja */
+  function chgTxt(ag, d) {      /* 19.1.4: quién y cuándo cambió a mano la incidencia (asistencia o retardo puesto a mano) */
+    var c = ag && ag.chg && ag.chg[d]; if (!c) return '';
+    var t = c.e ? new Date(c.e) : null, p2 = function (n) { return (n < 10 ? '0' : '') + n; }, cuando = t && !isNaN(t) ? p2(t.getDate()) + '/' + p2(t.getMonth() + 1) + ' ' + p2(t.getHours()) + ':' + p2(t.getMinutes()) : '';
+    return 'Cambiada a mano por ' + (c.p || 'el supervisor') + (cuando ? ' · ' + cuando : '');
+  }
   function hTotTxt(m) { return m ? '<b>' + hm(m) + ' h</b>' : '—'; }
   function openFicha(el) {
     closePop();
@@ -15546,7 +15552,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
       row('Sistema de asistencia (RH)', p.off && (p.inc || []).length ? esc(p.inc.join(', ')) : '') +
       row('Modalidad', p.dec ? 'Dijo «oficina» y su checada lo confirmó' : '') +
       (p.gop ? '' : row(p.gd ? 'Evidencia' : p.gp ? 'Checador' : 'Guardia', p.g ? esc(p.gp ? 'Checadas del biométrico' : gevTxt(p).replace(/^ · /, '')) + (p.gest ? ' · salida estimada (no cerró su jornada)' : '') + (p.gcor ? ' · hora corregida por el supervisor' : '') : '')) +
-      row('Checadas de hoy', p.pun ? esc(p.pun.map(clk).join(', ')) : '') + row('Motivo', note ? esc(note) : '') + row('Origen', esc(origen));
+      row('Checadas de hoy', p.pun ? esc(p.pun.map(clk).join(', ')) : '') + row('Motivo', note ? esc(note) : '') + row('Origen', esc(origen)) + (man ? row('Incidencia cambiada', esc(chgTxt(ag, d) || (man === 'R' ? 'Retardo puesto a mano' : 'Asistencia puesta a mano'))) + row('Según la checada', (function () { var s0 = extSched(rec.ext, d) || schedAt(sch, d); if (p.ent == null || !s0) return ''; return (p.ent - s0.ent + (s0.cruza && p.ent - s0.ent < -720 ? 1440 : 0)) > RET_MIN ? 'Retardo' : 'Asistencia'; })()) : '');
     var btns = '', dirG = pn.src === 'api' && (window.__currentSession || {}).perfil === 'Dirección';
     function ab(act, txt, val, extra) { return '<button class="att-btn sm' + (act === 'auth' && val ? ' att-btn-pend' : '') + '" type="button" data-att-act="' + act + '" data-camp="' + camp + '" data-att-rk="' + esc(rk) + '" data-att-d="' + d + '"' + (val != null ? ' data-att-val="' + val + '"' : '') + (extra || '') + '>' + txt + '</button>'; }
     if (edit && o.ex) btns += a ? ab('auth', 'Revertir', '') : ab('auth', 'Autorizar', 'ok') + ab('auth', 'Rechazar', 'no');
@@ -15666,7 +15672,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     var numAg = ag && ag.num, qHome = camp === 'lider' && d >= todayIso() && hoDe(camp, { name: name, num: numAg }, d), qExt = d >= todayIso() && extProg(camp, st, name, numAg, d);
     var p = document.createElement('div'); p.className = 'att-ed liquid-glass liquid-glass-concepts'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Cambiar incidencia'); p._src = el;
     p.innerHTML = '<div class="att-ed-h"><b>' + esc(name) + '</b><span>' + esc(dayFull(d)) + '</span>' + sdIco(cur) + '</div>' +
-      '<div class="att-ed-now">Ahora: ' + esc(ahora) + '</div>' +
+      '<div class="att-ed-now">Ahora: ' + esc(ahora) + '</div>' + (chgTxt(ag, d) ? '<div class="att-ed-now" style="font-size:12px;opacity:.8;">' + esc(chgTxt(ag, d)) + '</div>' : '') +
       '<select class="att-ed-sel" aria-label="Tipo de incidencia"><option value=""' + (sel ? '' : ' selected') + ' disabled>Elige una incidencia…</option>' + INC_CODES.filter(function (c) { return ((c[0] !== 'G' && c[0] !== 'GP') || weekend) && ((c[0] !== 'AM' && c[0] !== 'RM') || d <= todayIso()) && (!/^HOQ?$/.test(c[0]) || (camp === 'lider' && d >= todayIso())) && (!/^HE[HQ]?$/.test(c[0]) || d >= todayIso()); }).sort(function (a, b) { return a[1].localeCompare(b[1], 'es', { sensitivity: 'base' }); }).map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === sel ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select><div class="att-ed-hint" hidden></div>' +
       '<div class="att-ed-row att-ed-hot" hidden><label>Home <select class="att-ed-hotipo"><option value="dia">Todo el día</option><option value="horas">Por horas</option></select></label></div>' +
       '<div class="att-ed-row att-ed-gh"' + (sel === 'G' || sel === 'GP' ? '' : ' hidden') + '><label>Entrada <input type="time" class="att-ed-he" value="' + gE + '"></label><label>Salida <input type="time" class="att-ed-hs" value="' + gS + '"></label></div>' +
@@ -15872,8 +15878,9 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     names.forEach(function (n) {
       var k = normName(n), a = b.agents.filter(function (x) { return normName(x.name) === k; })[0];
       if (!a) { a = { name: n, turno: '', num: '', days: {}, blanks: [] }; b.agents.push(a); }
-      a.notes = a.notes || {}; a.gh = a.gh || {};
+      a.notes = a.notes || {}; a.gh = a.gh || {}; a.chg = a.chg || {};
       days.forEach(function (d) {
+        if (code === 'AM' || code === 'RM') a.chg[d] = { p: (window.__currentSession || {}).nombre || '', e: new Date().toISOString() }; else delete a.chg[d];
         if (code) { a.days[d] = code; if (ex.motivo) a.notes[d] = ex.motivo; else delete a.notes[d]; if ((code === 'G' || code === 'GP') && ex.hora_e) a.gh[d] = [hmMin(ex.hora_e), hmMin(ex.hora_s)]; else delete a.gh[d]; }
         else { delete a.days[d]; delete a.notes[d]; delete a.gh[d]; }
       });

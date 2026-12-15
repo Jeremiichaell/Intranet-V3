@@ -207,7 +207,7 @@ def codigos(camp: str, num: str, nombre: str, desde: str, hasta: str, hoy: Optio
                 sc = {"ent": _hhmm_min(ex["ini"]), "cruza": _hhmm_min(ex["fin"]) < _hhmm_min(ex["ini"])}
             calc = None
             if x and x.get("e") is not None:
-                calc = "A" if x.get("g") else ("R" if tarde(x["e"], sc) else "A")
+                calc = "A" if (x.get("g") and not (x.get("gd") and not x.get("gop"))) or x.get("gop") else ("R" if tarde(x["e"], sc) else "A")        # parche 19.1.4: el home office de un agente (gd) se mide contra su horario, como el presencial; la guardia de fin de semana y el modo operativo de supervisores no tienen retardo
             elif x and "Falta" in (x.get("i") or []):
                 calc = "FI"
             elif sc and d.weekday() < 5 and (ds_ < hoy_s or ahora_min >= sc["ent"] + FALTA_MIN):
