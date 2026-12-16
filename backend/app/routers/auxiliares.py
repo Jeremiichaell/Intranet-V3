@@ -187,6 +187,50 @@ def yo(request: Request):
     return _yo(_agente_vigente(request))
 
 
+# ---------------------------------------------------------------- mis pendientes y mis KPIs (parche 19.2.0)
+def _con_pendientes(request: Request) -> Dict[str, Any]:
+    c = _agente_vigente(request)
+    if not tickets.activo(_camp_de(c["num"])):
+        raise HTTPException(status_code=404, detail="Esta función no está activa para tu campaña.")
+    return c
+
+
+class MarcaIn(BaseModel):
+    folio: str = Field(min_length=1, max_length=40)
+    estado: str = Field(min_length=3, max_length=12)
+    comentario: str = Field(default="", max_length=1000)
+
+
+class MarcasIn(BaseModel):
+    marcas: list[MarcaIn] = Field(min_length=1, max_length=60)
+
+
+def _pend(fn, *a):
+    from app.auxiliares import pendientes as pend
+    try:
+        return fn(pend, *a)
+    except pend.Error as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.get("/api/auxiliares/mis-pendientes")
+def mis_pendientes(request: Request):
+    c = _con_pendientes(request)
+    return _pend(lambda p, n: p.pendientes(n), c["num"])
+
+
+@router.post("/api/auxiliares/mis-pendientes/marcar")
+def mis_pendientes_marcar(body: MarcasIn, request: Request):
+    c = _con_pendientes(request)
+    return _pend(lambda p, n, b: p.marcar(n, [{"folio": x.folio, "estado": x.estado, "comentario": x.comentario} for x in b.marcas]), c["num"], body)
+
+
+@router.get("/api/auxiliares/mis-kpis")
+def mis_kpis(request: Request):
+    c = _con_pendientes(request)
+    return _pend(lambda p, n: p.kpis(n), c["num"])
+
+
 class EvidenciaOpc(BaseModel):
     foto: Optional[str] = Field(default=None, max_length=900_000)
     lat: Optional[float] = None

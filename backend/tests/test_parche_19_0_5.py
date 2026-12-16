@@ -325,5 +325,5 @@ def test_el_enlace_de_historial_no_se_esconde_a_quien_no_es_jeremy_y_lo_decide_c
     html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "frontend", "dashboard.html"), encoding="utf-8").read()
     assert "if(navH)navH.style.display=ADMIN?'':'none';" not in html
     assert "if(navH)navH.style.display='';" in html
-    assert "(sec !== 'historial' || ES_JER) && inMode(sec)" in html               # en Conekta el Historial sigue siendo solo de Jeremy
+    assert "(sec !== 'historial' || ES_JER || PUEDE_CIE) && inMode(sec)" in html   # en Conekta el Historial es de Jeremy y (19.2.0) de quien él autoriza para el Excel de cierres
     assert "(sec !== 'historial' || ES_JER || PDM_CFG[currentScope] || FX[currentScope])" in html   # en las campañas con carga lo ve quien las trabaja

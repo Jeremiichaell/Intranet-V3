@@ -65,6 +65,17 @@ def _es_jeremy(s: dict) -> bool:
     return str(s.get("correo", "")).lower() == JEREMY_EMAIL
 
 
+CIERRES_CORREOS_POR_OMISION = "jeremy.resendiz@grupocsi.com,ramses.sanchez@grupocsi.com"
+
+
+def _puede_cierres(s: dict) -> bool:
+    """Quién ve el Historial de cargas de Conekta con el Excel de lo que cerraron los agentes (parche 19.2.0). PENDIENTES_CIERRES_CORREOS (separado por comas) lo cambia."""
+    if s.get("perfil") not in (Perfil.SUPERVISOR.value, Perfil.DIRECCION.value):
+        return False
+    lista = {c.strip().lower() for c in (os.environ.get("PENDIENTES_CIERRES_CORREOS") or CIERRES_CORREOS_POR_OMISION).split(",") if c.strip()}
+    return _es_jeremy(s) or str(s.get("correo", "")).lower() in lista
+
+
 def _exigir_direccion(s: dict) -> None:
     if s.get("perfil") != Perfil.DIRECCION.value:
         raise HTTPException(403, "Solo Dirección puede hacer esto.")
@@ -166,7 +177,7 @@ def retros_dict(s: dict) -> Dict[str, Any]:
             "retros": {"calidad": store.retros("calidad"), "asistencia": store.retros("asistencia"), "descartadas": store.descartadas()},
             "retros_camp": camp,
             "retro_desde": retro_avisos.desde(),
-            "yo": {"correo": _quien(s), "nombre": s.get("nombre"), "perfil": s.get("perfil"), "es_jeremy": jer, "es_direccion": s.get("perfil") == Perfil.DIRECCION.value, "puede_retros_lider": _puede_retros_lider(s)}}
+            "yo": {"correo": _quien(s), "nombre": s.get("nombre"), "perfil": s.get("perfil"), "es_jeremy": jer, "es_direccion": s.get("perfil") == Perfil.DIRECCION.value, "puede_retros_lider": _puede_retros_lider(s), "puede_cierres": _puede_cierres(s)}}
 
 
 def _reingresos() -> list:
@@ -620,6 +631,28 @@ class RetroIn(BaseModel):
     fecha: dt.date                                   # fecha del evento (evaluación de calidad, falta, retardo) o de la reunión
     datos: Dict[str, Any]                            # lo que el cuadro de la minuta guarda: clave del evento, horas, comentarios, texto de la minuta…
     campana: str = ""                                # vacío = Conekta; o el slug de una campaña dada de alta desde el dashboard (solo retros de asistencia)
+
+
+@router.get("/cierres-agentes.xlsx")
+def cierres_de_agentes(request: Request, desde: Optional[str] = None, hasta: Optional[str] = None):
+    """Excel en tiempo real de los pendientes que los agentes marcaron (cerrado, en espera, escalado), con si la bitácora ya trae el cierre. Parche 19.2.0."""
+    from fastapi.responses import Response
+    s = request.session
+    if "correo" not in s:
+        raise HTTPException(401, "Sin sesión iniciada.")
+    if not _puede_cierres(s):
+        raise HTTPException(403, "No tienes acceso a este archivo.")
+    for f in (desde, hasta):
+        if f:
+            try:
+                dt.date.fromisoformat(f)
+            except ValueError:
+                raise HTTPException(422, "Las fechas van como AAAA-MM-DD.")
+    from app.auxiliares import pendientes as pend
+    log.info("Descarga de cierres de agentes: %s", s.get("correo"))
+    nombre = "Cierres_de_agentes_%s.xlsx" % dt.datetime.now(ZoneInfo("America/Mexico_City")).strftime("%Y-%m-%d_%H%M")
+    return Response(content=pend.descarga_xlsx(desde, hasta), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="%s"' % nombre, "Cache-Control": "no-store"})
 
 
 @router.get("/retros")

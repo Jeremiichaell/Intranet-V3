@@ -1565,6 +1565,12 @@ def build_period_data(src_path, out_path=None, overlay=None, wb=None):
         _ov.fusionar(cap, agentes_cat, (kpi_headers, kpi_idx, kpi_rows), (tk_headers, tk_idx, tk_rows),
                      (tc_headers, tc_idx, tc_rows), (exp_headers, exp_idx, exp_rows))
 
+    try:                                                                         # parche 19.2.0: lo que los agentes marcaron en «Mis pendientes» (cerrado / escalado) cuenta en Pendientes y Producción
+        from app.auxiliares import pendientes as _pa_marcas
+        _pa_marcas.aplicar(tk_idx, tk_rows)
+    except Exception:
+        import logging as _lg2
+        _lg2.getLogger(__name__).exception("No se pudieron aplicar las marcas de los agentes; se calcula solo con la bitácora")
     integra_tiempos_kpi(kpi_headers, kpi_idx, kpi_rows, tk_idx, tk_rows)        # parche 18.29: tiempos de respuesta desde Tickets Diarios
 
     # Ronda (25-sep-2026, pedido de Jeremy: "el costo posición, la rentabilidad... hoy no tiene

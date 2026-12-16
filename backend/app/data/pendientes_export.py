@@ -46,9 +46,9 @@ def bitacora_copy_path() -> str:
     return os.environ.get("BITACORA_COPY_PATH") or os.path.join(os.path.dirname(PERIOD_DATA_PATH), "bitacora_actual.xlsx")
 
 
-def tickets_efectivos(ruta: str):
-    """Hoja 'Tickets Diarios' tal como la ve el dashboard: la copia de la bitácora más lo cargado desde el dashboard (parche 18.19:
-    si la fuente es la base, las hojas de operación salen de la base). Devuelve (headers, idx, rows)."""
+def hojas_efectivas(ruta: str, con_kpi: bool = True):
+    """(tickets, kpis) tal como los ve el dashboard: la copia de la bitácora más lo cargado desde el dashboard (parche 18.19: si la fuente es la base,
+    las hojas de operación salen de la base). Cada uno es (headers, idx, rows)."""
     wb = openpyxl.load_workbook(ruta, data_only=True)
     cap = None
     try:
@@ -63,14 +63,28 @@ def tickets_efectivos(ruta: str):
         wb = openpyxl.load_workbook(ruta, data_only=True)
         cap = None
     tk = P.load_sheet(wb, "Tickets Diarios")
+    kpi = P.load_sheet(wb, "KPIs Diarios") if (con_kpi or cap is not None) and "KPIs Diarios" in wb.sheetnames else ([], {}, [])
     if cap is not None:
-        kpi = P.load_sheet(wb, "KPIs Diarios")
         tc = P.load_sheet(wb, "Calidad Interna - Tech Champs")
         ex = P.load_sheet(wb, "Calidad Interna - Experts")
         agentes_cat, _t = _ov.catalogos(wb)
         altas = sorted(cap.get("altas", {}).values(), key=lambda a: (a["ing"], a["emp"]))
         agentes_cat = _ov.agentes_con_altas(agentes_cat, altas)
         _ov.fusionar(cap, agentes_cat, kpi, tk, tc, ex)
+    return tk, kpi
+
+
+def tickets_efectivos(ruta: str, con_marcas: bool = True):
+    """Hoja 'Tickets Diarios' tal como la ve el dashboard. Con con_marcas (por omisión) también lo que los agentes marcaron en «Mis pendientes»
+    (parche 19.2.0): un pendiente que el agente cerró cuenta como resuelto aunque la bitácora todavía lo tenga abierto. Devuelve (headers, idx, rows)."""
+    tk, _kpi = hojas_efectivas(ruta, con_kpi=False)
+    if con_marcas:
+        try:
+            from app.auxiliares import pendientes as _pa
+            _pa.aplicar(tk[1], tk[2])
+        except Exception:
+            import logging
+            logging.getLogger("pendientes").exception("No se pudieron aplicar las marcas de los agentes; se muestra la bitácora tal cual")
     return tk
 
 

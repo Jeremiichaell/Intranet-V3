@@ -447,6 +447,7 @@
   @keyframes modePop { from { opacity:0; transform: translateY(6px) scale(.94); } to { opacity:1; transform:none; } }
   /* Interruptor de modo (27-oct-2026, idea de Jeremy): solo para Dirección. Ticket = operativo, Portafolio = administrativo.
      Misma receta de cristal, píldora deslizable y arrastre elástico que .module-nav, pero solo con iconos. */
+  .crh[data-solo-cierres] > *:not(.alv-head):not(.keep) { display:none !important; }
   .mode-switch { position:fixed; top:16px; left:66px; z-index:500; display:inline-flex; gap:0; padding:4px; height:42px; box-sizing:border-box;
     background: var(--surface-nav); backdrop-filter: var(--glass-blur-soft); -webkit-backdrop-filter: var(--glass-blur-soft);
     border:1px solid var(--glass-border); border-top-color: var(--glass-border-top); border-radius:999px; box-shadow: var(--glass-shadow-soft);
@@ -5632,11 +5633,15 @@
       <!-- Historial de cargas (conekta) — solo Jeremy, Head de Q.A. (prototipo, datos de ejemplo) -->
       <section class="campaign-section" data-campaign="conekta" data-section="historial">
         <div class="alv crh">
-          <div class="alv-head"><div><h2>Historial de cargas · Conekta</h2><p class="alv-sub">Cada carga queda registrada con quién, cuándo y qué archivo. Esta pestaña solo la ve Jeremy (Head de Q.A.).</p></div></div>
-          <div class="alv-card" id="tkdl-card"><div class="alv-bar"><div><h3>Bitácora de tickets de los agentes</h3><p class="sub" style="margin:2px 0 0">Todos los tickets que tomaron los agentes de Conekta: segmento (SMB / Enterprise), categoría, subcategoría, estatus, hora en que llegó, minutos que tardaron en tomarlo, tiempos y comentarios. Se abre en Excel.</p></div></div>
+          <div class="alv-head"><div><h2>Historial de cargas · Conekta</h2><p class="alv-sub">Cada carga queda registrada con quién, cuándo y qué archivo. Esta pestaña la ve Jeremy (Head de Q.A.) y quienes él autoriza; ellos solo ven las descargas.</p></div></div>
+          <div class="alv-card keep" id="tkdl-card"><div class="alv-bar"><div><h3>Bitácora de tickets de los agentes</h3><p class="sub" style="margin:2px 0 0">Todos los tickets que tomaron los agentes de Conekta: segmento (SMB / Enterprise), categoría, subcategoría, estatus, hora en que llegó, minutos que tardaron en tomarlo, tiempos y comentarios. Se abre en Excel.</p></div></div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px"><label style="font-size:12.5px;font-weight:700">Desde<br><input type="date" id="tkdl-d1" style="font:inherit;padding:8px 10px;border-radius:10px;border:1px solid rgba(20,30,60,.2)"></label>
               <label style="font-size:12.5px;font-weight:700">Hasta<br><input type="date" id="tkdl-d2" style="font:inherit;padding:8px 10px;border-radius:10px;border:1px solid rgba(20,30,60,.2)"></label>
               <button type="button" class="tkv-btn pri" id="tkdl-go">Descargar bitácora de tickets</button><span id="tkdl-msg" class="tkv-t" role="status"></span></div></div>
+          <div class="alv-card keep" id="cierres-card"><div class="alv-bar"><div><h3>Lo que marcaron los agentes en «Mis pendientes»</h3><p class="sub" style="margin:2px 0 0">Excel al momento con los tickets que los agentes cerraron, dejaron en espera o escalaron: ticket, agente, subcategoría, estatus anterior, lo que marcó, su comentario, fecha y hora, y si la bitácora ya trae el cierre. Sirve para cruzarlo con el libro real sin moverlo; el cierre del agente ya cuenta en Pendientes y Producción.</p></div></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px"><label style="font-size:12.5px;font-weight:700">Desde<br><input type="date" id="cierres-d1" style="font:inherit;padding:8px 10px;border-radius:10px;border:1px solid rgba(20,30,60,.2)"></label>
+              <label style="font-size:12.5px;font-weight:700">Hasta<br><input type="date" id="cierres-d2" style="font:inherit;padding:8px 10px;border-radius:10px;border:1px solid rgba(20,30,60,.2)"></label>
+              <button type="button" class="tkv-btn pri" id="cierres-go">Descargar lo que cerraron los agentes</button><span id="cierres-msg" class="tkv-t" role="status"></span></div></div>
           <div class="alv-card"><div class="tw"><table><thead><tr><th>Carga</th><th>Fecha y hora</th><th>Módulo y archivo</th><th>Cargó</th><th>Agregados</th><th>Omitidos / errores</th><th>Estado</th><th></th></tr></thead><tbody data-r="hist"></tbody></table></div>
           <div class="help">Se puede deshacer cualquier carga de un mes abierto. Los meses cerrados quedan bloqueados.</div></div>
         </div>
@@ -9234,6 +9239,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
        (este último solo para Jeremy). KPIs, Calidad y Producción no se muestran todavía: falta el catálogo de KPIs. */
     var DYN = {}, DYN_TABS = ['produccion', 'asistencia', 'auxiliares', 'equipo', 'historial'];
     var ES_JER = !!(window.__bitacora && window.__bitacora.yo && window.__bitacora.yo.es_jeremy);
+    var PUEDE_CIE = !!(window.__bitacora && window.__bitacora.yo && window.__bitacora.yo.puede_cierres);          // 19.2.0: quien ve el Excel de lo que cerraron los agentes
     var CPD = window.__campanas || {};
     var PDM_CFG = window.__pdmCfg = {};                       // la carga recurrente de Producción vive en Historial de cargas: ahí lo ve también quien carga (supervisor)
     var PDM_PEND = window.__pdmPend = {};                     // Pendientes y KPIs aparecen cuando la campaña ya cargó datos (antes solo Producción)
@@ -9250,7 +9256,7 @@ window.__currentSession = {"correo": null, "nombre": null, "perfil": null};
     if (ES_LIDER) SCOPES.lider = { label: 'Liderazgo y administración', sub: 'Team Leaders y Supervisores', color: 'var(--brand-500)' };
     function isLider(sc) { return ES_LIDER && sc === 'lider'; }
     function isDyn(sc) { return !!DYN[sc]; }
-    function tabOK(sec) { if (sec === 'facturas') return isDyn(currentScope) && !!FX[currentScope]; return isLider(currentScope) ? LIDER_TABS.indexOf(sec) > -1 : (isDyn(currentScope) ? ((DYN_TABS.indexOf(sec) > -1 || (sec === 'kpis' && PDM_KPI[currentScope]) || (sec === 'pendientes' && PDM_PEND[currentScope])) && (sec !== 'historial' || ES_JER || PDM_CFG[currentScope] || FX[currentScope])) : ((sec !== 'equipo' || currentScope === 'conekta') && (sec !== 'tickets' || currentScope === 'conekta') && (sec !== 'historial' || ES_JER) && inMode(sec))); }
+    function tabOK(sec) { if (sec === 'facturas') return isDyn(currentScope) && !!FX[currentScope]; return isLider(currentScope) ? LIDER_TABS.indexOf(sec) > -1 : (isDyn(currentScope) ? ((DYN_TABS.indexOf(sec) > -1 || (sec === 'kpis' && PDM_KPI[currentScope]) || (sec === 'pendientes' && PDM_PEND[currentScope])) && (sec !== 'historial' || ES_JER || PDM_CFG[currentScope] || FX[currentScope])) : ((sec !== 'equipo' || currentScope === 'conekta') && (sec !== 'tickets' || currentScope === 'conekta') && (sec !== 'historial' || ES_JER || PUEDE_CIE) && inMode(sec))); }
     function defSection() { return isLider(currentScope) ? (ES_LIDER_VISTA ? 'asistencia' : 'kpis') : (isDyn(currentScope) ? 'asistencia' : 'kpis'); }
     function syncTabsForScope() {
       paintModeTabs(false);
@@ -17447,6 +17453,7 @@ function aplicar(){
 
   /* ---------- Historial de cargas (solo administrador) ---------- */
   var secH=document.querySelector('.campaign-section[data-campaign="conekta"][data-section="historial"] .crh');
+  if(secH&&!ADMIN)secH.setAttribute('data-solo-cierres','1');          /* 19.2.0: quien no es Jeremy solo ve las descargas */
   var modN=function(id){return (SPEC[id]||{n:({campana:'Alta de campaña',personal:'Personal de campaña',baja:'Baja de personal',cedit:'Edición de personal',cbaja:'Baja de personal',permiso:'Permiso de retroalimentaciones',adm_fact:'Facturación (Finanzas)',adm_otros:'Otros costos',adm_lic:'Contrato de licencias y equipo',adm_asig:'Licencias y equipo (asignaciones)',adm_ctr:'Contrato (Rentabilidad)',agentes_base:'Catálogo de agentes (migración)',tipificaciones:'Catálogo de tipificaciones (migración)'})[id]||id}).n};
   function pintarHist(){
     if(!secH)return;
@@ -17471,7 +17478,7 @@ function aplicar(){
   function aplicarPerfil(){
     if(window.__altasPerfil)window.__altasPerfil();
     if(navH)navH.style.display='';      /* 19.0.5: el enlace es compartido; quién lo ve lo decide tabOK por campaña (antes se escondía para todos menos Jeremy y Janet no veía Historial en Mesa de Facturación) */
-    if(!ADMIN&&secH&&secH.closest('.campaign-section').style.display!=='none'&&window.__sectionNavAPI)try{window.__sectionNavAPI.goToScopeAndSection('conekta','kpis')}catch(_){}
+    if(!ADMIN&&!(window.__bitacora&&window.__bitacora.yo&&window.__bitacora.yo.puede_cierres)&&secH&&secH.closest('.campaign-section').style.display!=='none'&&window.__sectionNavAPI)try{window.__sectionNavAPI.goToScopeAndSection('conekta','kpis')}catch(_){}
   }
   /* ===== Altas de personal + modo híbrido (dentro del Historial de cargas; solo Jeremy, Head de Q.A.) ===== */
   IC.plus='<path d="M12 5v14"/><path d="M5 12h14"/>';
@@ -21533,6 +21540,16 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
       .then(function (j) { D = j; T = Date.now(); ERR = ''; if (!CFG) pinta(); })
       .catch(function (e) { ERR = e.message; T = Date.now(); if (!D) pinta(); });
   }
+  (function () {                                                    // Historial de cargas: Excel de lo que marcaron los agentes (19.2.0)
+    var go = document.getElementById('cierres-go'); if (!go) return;
+    var z = function (n) { return (n < 10 ? '0' : '') + n; }, h = new Date(), fin = h.getFullYear() + '-' + z(h.getMonth() + 1) + '-' + z(h.getDate()), ini = h.getFullYear() + '-' + z(h.getMonth() + 1) + '-01';
+    document.getElementById('cierres-d1').value = ini; document.getElementById('cierres-d2').value = fin;
+    go.addEventListener('click', function () {
+      var a = document.getElementById('cierres-d1').value, b = document.getElementById('cierres-d2').value, m = document.getElementById('cierres-msg');
+      if (!a || !b) { m.textContent = 'Elige las dos fechas.'; return; } if (a > b) { m.textContent = 'La fecha de inicio es posterior a la final.'; return; }
+      m.textContent = ''; window.location.href = '/api/bitacora/cierres-agentes.xlsx?desde=' + encodeURIComponent(a) + '&hasta=' + encodeURIComponent(b);
+    });
+  })();
   (function () {                                                    // Historial de cargas: descarga de la bitácora de tickets
     var go = document.getElementById('tkdl-go'); if (!go) return;
     var z = function (n) { return (n < 10 ? '0' : '') + n; }, h = new Date(), fin = h.getFullYear() + '-' + z(h.getMonth() + 1) + '-' + z(h.getDate()), ini = h.getFullYear() + '-' + z(h.getMonth() + 1) + '-01';
