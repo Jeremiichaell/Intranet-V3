@@ -65,7 +65,7 @@ def _es_jeremy(s: dict) -> bool:
     return str(s.get("correo", "")).lower() == JEREMY_EMAIL
 
 
-CIERRES_CORREOS_POR_OMISION = "jeremy.resendiz@grupocsi.com,ramses.sanchez@grupocsi.com"
+CIERRES_CORREOS_POR_OMISION = "jeremy.resendiz@grupocsi.com,ramses.sanchez@grupocsi.com,mariana.ramirez@grupocsi.com,adrian.vazquez@grupocsi.com"
 
 
 def _puede_cierres(s: dict) -> bool:

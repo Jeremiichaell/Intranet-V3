@@ -11,7 +11,7 @@ Incluye todo el 19.1.4 (ficha de incidencias: quién y cuándo cambió a mano la
 
 ## Nuevo: Historial de cargas de Conekta
 - Tarjeta **«Lo que marcaron los agentes en Mis pendientes»**: Excel en tiempo real (ticket, agente, subcategoría, estatus anterior, lo que marcó, comentario, fecha y hora, *Ya cruzado en la bitácora*) para cruzarlo a mano con el libro real.
-- La ven Jeremy y los correos de la variable de entorno **`PENDIENTES_CIERRES_CORREOS`** (separados por coma). Por omisión: jeremy.resendiz@ y ramses.sanchez@grupocsi.com. Quien no es Jeremy solo ve esa tarjeta, no las cargas. Para agregar a Adrián y Mariana, poner sus correos en esa variable (incluyendo los de Jeremy y Ramsés) y reiniciar el sitio.
+- La ven Jeremy y los correos de la variable de entorno **`PENDIENTES_CIERRES_CORREOS`** (separados por coma). Por omisión: jeremy.resendiz@, ramses.sanchez@, mariana.ramirez@ y adrian.vazquez@grupocsi.com. Quien no es Jeremy solo ve esa tarjeta, no las cargas. Para cambiar la lista, poner los correos completos en esa variable y reiniciar el sitio.
 
 ## Archivos
 `app/asistencia/registro.py`, `app/asistencia/store.py`, `app/routers/asistencia.py`, `app/routers/auxiliares.py`, `app/routers/bitacora.py`, `app/auxiliares/pendientes.py` (nuevo), `app/data/pendientes_export.py`, `app/data/pipeline.py`, `app/frontend/dashboard.html`, `app/frontend/auxiliares.html`, `tests/test_parche_19_1_4.py`, `tests/test_parche_19_0_5.py`, `tests/test_parche_19_2_0.py`.

@@ -152,6 +152,8 @@ def test_solo_quien_esta_autorizado_baja_el_excel(libro, monkeypatch):
     assert _cliente("cualquiera@grupocsi.com").get("/api/bitacora/cierres-agentes.xlsx").status_code == 403
     assert TestClient(app, base_url="https://testserver").get("/api/bitacora/cierres-agentes.xlsx").status_code == 401
     assert _cliente("ramses.sanchez@grupocsi.com").get("/api/bitacora/cierres-agentes.xlsx").status_code == 200
+    for c in ("mariana.ramirez@grupocsi.com", "adrian.vazquez@grupocsi.com"):
+        assert _cliente(c).get("/api/bitacora/cierres-agentes.xlsx").status_code == 200
     monkeypatch.setenv("PENDIENTES_CIERRES_CORREOS", "adrian@grupocsi.com,mariana@grupocsi.com")
     r = _cliente("Adrian@grupocsi.com").get("/api/bitacora/cierres-agentes.xlsx?desde=2026-01-01&hasta=2026-12-31")
     assert r.status_code == 200 and r.content[:2] == b"PK"
