@@ -78,6 +78,39 @@
   .tkhora{display:flex;gap:8px}.tkhora input{flex:1 1 60%;min-width:0}.tkhora select{flex:0 0 38%;min-width:0}
   .tkf{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.tkf select,.tkdlg select{flex:1 1 100%;width:100%;min-width:0;font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:11px 12px;background:#fff;color:#1c1e26}.tkdet{margin-top:12px;border-top:1px dashed rgba(20,30,60,.18);padding-top:10px}.tkfm,.tkcm{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.tkfm label,.tkcm label{font-size:12.5px;font-weight:700;color:var(--ink2)}.tkfm select,.tkfm input,.tkcm textarea{font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:10px 12px;background:#fff;color:#1c1e26;width:100%;box-sizing:border-box}.tkrow{display:grid;grid-template-columns:minmax(120px,1fr) 2.2fr;gap:10px;align-items:end}.tkq{display:flex;flex-direction:column;gap:6px;min-width:0}.tkfm .btn,.tkcm .btn{width:auto;align-self:flex-start}.tkhist summary,.tkbh summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--ink2);padding:4px 0}.tkbh{margin-top:14px}.tkmvs{margin-top:8px}.tkmv{padding:7px 0 7px 12px;border-left:2px solid rgba(20,30,60,.16);margin-left:4px}.tkmv b{font-size:13px;display:block}.tkmv small{display:block;font-size:12px;color:var(--ink2)}.tkmv.c{border-left-color:var(--brand)}.tkdlg{border:0;border-radius:16px;padding:18px;max-width:420px;width:92%}.tkdlg h3{margin:0 0 10px;font-size:16px}.tkdlg .tkacts{margin-top:12px}.tkti{margin:0 0 8px;font-size:13px}.tkti b{font-weight:700}.tkf input{flex:1;min-width:0;font:inherit;font-size:15px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:11px 12px;background:#fff;color:#1c1e26}
   .tkf .btn{width:auto;white-space:nowrap}
+  .tksw{position:relative;display:inline-flex;flex-shrink:0;padding:4px;height:42px;box-sizing:border-box;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.7);border-radius:999px;box-shadow:0 6px 18px rgba(40,50,90,.1);user-select:none}
+  .tksw-th{position:absolute;top:4px;bottom:4px;left:4px;width:42px;border-radius:999px;background:rgba(255,255,255,.95);box-shadow:0 6px 18px rgba(40,50,90,.1),inset 0 1px 0 rgba(255,255,255,.8);transition:transform .46s cubic-bezier(.65,0,.35,1)}
+  .tksw button{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:42px;height:32px;padding:0;border:0;background:transparent;border-radius:999px;color:rgba(35,35,45,.5);cursor:pointer;transition:color .2s;-webkit-tap-highlight-color:transparent}
+  .tksw button svg{width:18px;height:18px;display:block;pointer-events:none}.tksw button:hover,.tksw button.active{color:#B94723}
+  .tksw-flag{position:absolute;top:3px;right:6px;width:8px;height:8px;border-radius:50%;background:#F45B2E;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+  .pn{border:1px solid rgba(20,30,60,.1);border-radius:14px;padding:12px 14px;margin-top:10px;background:rgba(255,255,255,.7)}
+  .pn-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+  .pn-3 button{font:inherit;font-size:13px;font-weight:700;border-radius:10px;padding:9px 6px;background:#fff;color:#1c1e26;border:1px solid rgba(20,30,60,.15);cursor:pointer}.pn-3 button.sel{border:2px solid var(--brand);color:#B94723}
+  .pn-tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px}.pn-esp{background:#fdf0d5;color:#8a5a00}.pn-esc{background:#fde4e1;color:#a32d2d}.pn-cer{background:#e3f3e0;color:#2c6b1f}
+  .pn textarea{width:100%;box-sizing:border-box;margin-top:8px;font:inherit;font-size:14px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:9px 11px}
+  .ag-wrap.vistas-on>.card.kpis{max-width:900px;flex:1 1 600px;padding:26px}.kp-t .kp-ring svg{height:100%;margin:0}
+  .kp-seg{display:inline-flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.7);gap:2px;box-shadow:0 6px 18px rgba(40,50,90,.08);flex-shrink:0}.kp-seg button{border:0;background:transparent;padding:7px 14px;border-radius:999px;font:inherit;font-weight:700;font-size:13px;color:rgba(35,35,45,.55);cursor:pointer}.kp-seg .on{background:rgba(255,255,255,.95);color:#B94723;box-shadow:0 4px 12px rgba(40,50,90,.1)}
+  .kp-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.kp-c{background:rgba(255,255,255,.6);border:1px solid rgba(20,30,60,.08);border-radius:14px;padding:10px 12px}.kp-c span{display:block;font-size:12px;color:#6b7080}.kp-c b{font-size:22px}
+  .kp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:start}.kp-ring{width:124px!important;height:124px!important}
+  .kp-t{text-align:center}.kp-t .l{justify-content:center}
+  .kp-ring{position:relative;width:104px;height:104px;margin:8px auto 8px}.kp-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .kp-ring circle{fill:none;stroke-width:9}.kp-ring .tr{stroke:rgba(20,30,60,.09)}.kp-ring .fl{stroke-linecap:round;transition:stroke-dashoffset .5s ease}
+  .kp-ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}.kp-ring .c b{font-size:17px;font-weight:800;line-height:1.05;white-space:nowrap}.kp-ring .c span{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:#6b7080;margin-top:4px;line-height:1.2}
+  .kp-t{background:rgba(255,255,255,.7);border:1px solid rgba(20,30,60,.08);border-radius:16px;padding:14px 16px}.kp-t .l{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:#4a4e5c}
+  .kp-t .v{font-size:30px;font-weight:800;margin:6px 0 2px;letter-spacing:-.02em}.kp-t .m{font-size:12px;color:#6b7080}
+  .kp-st{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}.kp-ok{background:#e3f3e0;color:#2c6b1f}.kp-mal{background:#fde4e1;color:#a32d2d}.kp-med{background:#fdf0d5;color:#8a5a00}
+  .kp-bar{height:6px;border-radius:99px;background:rgba(20,30,60,.08);margin:10px 0 6px;position:relative}.kp-bar i{display:block;height:100%;border-radius:99px}.kp-t svg{display:block;width:100%;height:34px;margin-top:6px}
+  .kp-res{display:flex;gap:12px;align-items:flex-start;background:rgba(244,91,46,.07);border:1px solid rgba(244,91,46,.18);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.45;color:#2a2c37}.kp-res i{font-style:normal;font-weight:800;color:#B94723;white-space:nowrap}
+  .kp-more{display:inline-flex;align-items:center;gap:4px;margin-top:10px;font:inherit;font-weight:700;font-size:12px;color:#B94723;background:none;border:0;cursor:pointer}.kp-more svg{width:14px;height:14px;transition:transform .25s}.kp-t.open .kp-more svg{transform:rotate(180deg)}
+  .kp-det{display:none;text-align:left;font-variant-numeric:tabular-nums;margin-top:10px;padding-top:10px;border-top:1px dashed rgba(20,30,60,.18);font-size:12.5px}.kp-t.open .kp-det{display:block}
+  .kp-row{display:flex;flex-direction:column;gap:1px;padding:6px 0;border-top:1px solid rgba(20,30,60,.07)}.kp-row span{font-size:11.5px;color:#6b7080}.kp-row b{font-size:14px;font-weight:700;color:#1c1e26}
+  .kp-bars{display:flex;align-items:flex-end;gap:5px;height:46px;margin:8px 0 2px}.kp-bars div{flex:1;border-radius:5px 5px 2px 2px;min-height:6px}.kp-lb{display:flex;gap:5px;font-size:10px;color:#6b7080}.kp-lb span{flex:1;text-align:center}
+  .kp-d{font-weight:700}.kp-d.up{color:#2c6b1f}.kp-d.dn{color:#a32d2d}
+  .kp-ap{border-radius:12px;padding:10px 12px;margin-bottom:8px}.kp-ap.up{background:#e8f5e6}.kp-ap.dn{background:#fde9e6}.kp-ap span{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#6b7080}.kp-ap b{font-size:20px;font-weight:800}.kp-ap.up b{color:#2c6b1f}.kp-ap.dn b{color:#a32d2d}.kp-ap p{margin:6px 0 0;font-size:12.5px;line-height:1.4;color:#2a2c37}.kp-ap p b{font-size:inherit!important;font-weight:700;color:inherit!important;line-height:inherit}
+  .kp-todo{margin-top:14px;border:1px solid rgba(20,30,60,.1);border-radius:14px;padding:14px 16px;background:rgba(255,255,255,.7)}.kp-todo h3{margin:0 0 8px;font-size:15px}
+  .kp-todo ul{list-style:none;margin:0;padding:0}.kp-todo li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:13.5px;line-height:1.45;border-top:1px solid rgba(20,30,60,.07)}.kp-todo li:first-child{border-top:0}
+  .kp-todo .pt{flex:0 0 10px;height:10px;border-radius:50%;margin-top:5px}.pt.r{background:#d03b3b}.pt.n{background:#f5921e}.pt.v{background:#0ca30c}
+  .kp-tr{margin-top:8px;border-radius:12px;padding:10px 12px;border:1px solid transparent}.kp-tr.r{background:#fde9e6;border-color:#f3c4bd}.kp-tr.n{background:#fdf0d5;border-color:#f2dcab}.kp-tr.v{background:#e8f5e6;border-color:#c5e2c0}.kp-tr span{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#6b7080}.kp-tr p{margin:4px 0 0;font-size:12.5px;line-height:1.4;color:#2a2c37}.kp-tr b{font-weight:700}
   .tkh2{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:12px}.tkh2 h2{margin:0;font-size:18px}
   .tkl{display:grid;gap:8px;margin-top:14px}
   .tki{border:1px solid var(--hair);border-radius:16px;background:rgba(255,255,255,.4);overflow:hidden}
@@ -727,9 +760,9 @@
       <nav class="modnav" id="a-vistas" role="tablist" aria-label="Secciones de mi día">
         <span class="modnav-thumb" aria-hidden="true"></span>
         <button type="button" role="tab" data-vista="op" aria-selected="true">Operativo</button>
+        <button type="button" role="tab" data-vista="kpi" aria-selected="false">Mis KPIs</button>
         <button type="button" role="tab" data-vista="rec" aria-selected="false">Mi récord</button>
-        <button type="button" role="tab" data-vista="sol" aria-selected="false">Solicitudes<b id="a-vsol-n" hidden></b></button>
-      </nav>
+        <button type="button" role="tab" data-vista="sol" aria-selected="false">Solicitudes<b id="a-vsol-n" hidden></b></button>      </nav>
       <button type="button" class="vchip" id="a-vchip" hidden aria-label="Volver a mis tickets"></button>
     </div>
     <div class="ag-wrap vistas-on">
@@ -766,7 +799,11 @@
         </div>
       </div>
       <div class="card tkcol" data-vista="op" id="a-tkcol" hidden>
-        <div class="tkh2"><div><h2>Mis tickets</h2><div class="muted" id="a-tk-cnt"></div></div></div>
+        <div class="tkh2"><div><h2 id="a-tk-ttl">Mis tickets</h2><div class="muted" id="a-tk-cnt"></div></div>
+          <div class="tksw" id="a-tksw" role="radiogroup" aria-label="Vista de tickets"><span class="tksw-th" id="a-tksw-th" aria-hidden="true"></span>
+            <button type="button" role="radio" aria-checked="true" class="active" data-tkv="reg" title="Registro de tickets" aria-label="Registro de tickets"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.2A1.7 1.7 0 0 1 5.7 6.5h12.6A1.7 1.7 0 0 1 20 8.2v2a1.8 1.8 0 0 0 0 3.6v2a1.7 1.7 0 0 1-1.7 1.7H5.7A1.7 1.7 0 0 1 4 15.8v-2a1.8 1.8 0 0 0 0-3.6v-2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14.2 7v10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="1.6 2.6"/></svg></button>
+            <button type="button" role="radio" aria-checked="false" data-tkv="pen" title="Mis pendientes" aria-label="Mis pendientes"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.5V12l3 1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tksw-flag" id="a-tksw-flag" hidden></span></button></div></div>
+        <div id="a-tk-reg">
         <form id="a-tk-form" class="tkf" autocomplete="off">
           <label class="sr" for="a-tk-num">Número del ticket</label>
           <input id="a-tk-num" inputmode="numeric" maxlength="12" placeholder="Número del ticket">
@@ -788,6 +825,20 @@
         <details class="tkbh"><summary>Ver el historial de otro ticket</summary><form id="a-tk-bhf" class="tkf" autocomplete="off"><input id="a-tk-bhn" inputmode="numeric" maxlength="12" placeholder="Número del ticket"><button class="btn ghost" type="submit">Ver historial</button></form><div id="a-tk-bhr" class="fx-tl" style="max-height:260px"></div></details>
         <p class="fine" id="a-tk-vacio" hidden>Aún no tomas ningún ticket. Pega el número, pulsa «Tomar ticket» y aparece aquí; puedes llevar varios a la vez y cambiarte entre ellos.</p>
         <div id="a-tk-done-w" hidden><div class="sec">Terminados hoy</div><div class="log" id="a-tk-done"></div></div>
+        </div>
+        <div id="a-tk-pen" hidden>
+          <p class="fine" style="margin:0 0 4px">Tus tickets en espera o escalados. Dinos en qué quedó cada uno. <b>(Vista de muestra con datos de ejemplo.)</b></p>
+          <div id="a-pn-list"></div><div id="a-pn-done" style="margin-top:10px"></div>
+          <div id="a-pn-bar" hidden style="margin-top:12px;display:none;justify-content:flex-end"><button type="button" class="btn primary" id="a-pn-env" style="width:auto">Enviar cambios</button></div>
+        </div>
+      </div>
+      <div class="card kpis" data-vista="kpi" id="a-kpis">
+        <div class="tkh2"><div><h2>Mis KPIs</h2><div class="muted">Así vas tú, con las mismas metas que ve tu supervisor. <b>(Datos de ejemplo.)</b></div></div>
+          <div class="kp-seg" id="a-kp-seg" role="radiogroup" aria-label="Periodo"><button type="button" role="radio" aria-checked="false" data-p="hoy">Hoy</button><button type="button" role="radio" aria-checked="false" data-p="sem">Semana</button><button type="button" role="radio" aria-checked="true" data-p="mes" class="on">Mes</button></div></div>
+        <div class="kp-top"><div class="kp-c"><span>Pendientes al día</span><b id="a-kp-pen">2</b></div><div class="kp-c"><span>Cerrados</span><b id="a-kp-cer">0</b></div><div class="kp-c"><span>Siguen escalados</span><b id="a-kp-esc">1</b></div></div>
+        <div class="kp-res" id="a-kp-res"></div>
+        <div class="kp-grid" id="a-kp-grid"></div>
+        <p class="fine" style="margin:12px 0 0">Actualizado al 14 de diciembre. Estos números se mueven cuando se carga la bitácora.</p>
       </div>
       <div class="card day" data-vista="rec">
         <div class="day-h"><div><h2>Mi récord de hoy</h2><div class="muted" id="a-dia"></div></div><div class="disp" id="a-disp"></div></div>
@@ -968,7 +1019,7 @@
   function btnCerca(x){var bs=[].slice.call($('a-vistas').querySelectorAll('button[data-vista]')),best=bs[0],bd=1e9;
     bs.forEach(function(b){var r=b.getBoundingClientRect(),d=x<r.left?r.left-x:(x>r.right?x-r.right:0);if(d<bd){bd=d;best=b}});return best}
   function aplicaVista(){
-    if(!{op:1,rec:1,sol:1}[VISTA])VISTA='op';
+    if(!{op:1,kpi:1,rec:1,sol:1}[VISTA])VISTA='op';
     document.querySelectorAll('.ag-wrap>[data-vista]').forEach(function(c){c.classList.toggle('vo',c.getAttribute('data-vista')!==VISTA)});
     document.querySelectorAll('#a-vistas button[data-vista]').forEach(function(b){b.setAttribute('aria-selected',String(b.getAttribute('data-vista')===VISTA))});
     posThumb();setTimeout(posThumb,60);setTimeout(posThumb,400)}
@@ -1702,5 +1753,85 @@
 })();
 </script>
 
+<script>
+(function(){
+/* Parche 19.2.0: «Mis pendientes» y «Mis KPIs» llevan datos de EJEMPLO. Quedan ocultos para los agentes; solo se ven con /auxiliares?nuevo=1 (se recuerda en la sesión) hasta que se conecten a la bitácora. */
+var ON=false;try{if(/[?&]nuevo=1/.test(location.search))sessionStorage.setItem('aux-nuevo','1');ON=sessionStorage.getItem('aux-nuevo')==='1'}catch(e){ON=/[?&]nuevo=1/.test(location.search)}
+window.__AUX_NUEVO=ON;if(ON)return;
+var sw=document.getElementById('a-tksw');if(sw)sw.style.display='none';
+var tb=document.querySelector('#a-vistas button[data-vista=kpi]');if(tb)tb.remove();
+var kc=document.getElementById('a-kpis');if(kc)kc.remove();
+var pn=document.getElementById('a-tk-pen');if(pn)pn.remove();
+try{if(sessionStorage.getItem('aux-vista')==='kpi')sessionStorage.setItem('aux-vista','op')}catch(e){}
+})();
+</script>
+<script>
+(function(){
+var P=[{id:'CNK-48213',sub:'Contracargo · Documentación',est:'En espera',d:6,nota:'Se pidió comprobante al comercio.',sel:null,com:''},{id:'CNK-48377',sub:'Conciliación · Depósito no recibido',est:'Escalado',d:3,nota:'Escalado a Finanzas el lunes.',sel:null,com:''},{id:'CNK-48590',sub:'Acceso · Cambio de correo',est:'En espera',d:1,nota:'Cliente debe confirmar el correo.',sel:null,com:''}],D=[];
+var O=[['cer','Cerrado'],['esp','Sigue en espera'],['esc','Escalado']];
+function g(i){return document.getElementById(i)}
+function x(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function pinta(){var l=g('a-pn-list');if(!l)return;l.innerHTML='';
+P.forEach(function(t,i){var e=document.createElement('div');e.className='pn';
+e.innerHTML='<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><b>'+t.id+'</b><div class="muted" style="font-size:12px">'+x(t.sub)+'</div></div><span class="pn-tag '+(t.est==='Escalado'?'pn-esc':'pn-esp')+'">'+t.est+'</span><span class="muted" style="font-size:12px">hace '+t.d+' d</span></div><div style="font-size:13px;margin-top:6px">'+x(t.nota)+'</div><div class="pn-3">'+O.map(function(o,k){return '<button type="button" data-i="'+i+'" data-k="'+k+'" class="'+(t.sel===k?'sel':'')+'">'+o[1]+'</button>'}).join('')+'</div>'+(t.sel!==null?'<textarea data-c="'+i+'" rows="2" placeholder="Qué pasó con este ticket">'+x(t.com)+'</textarea>'+(t.err?'<p class="err">'+t.err+'</p>':''):'');l.appendChild(e)});
+l.querySelectorAll('.pn-3 button').forEach(function(b){b.onclick=function(){var t=P[+b.dataset.i];t.sel=+b.dataset.k;t.err='';pinta()}});
+l.querySelectorAll('textarea').forEach(function(a){a.oninput=function(){P[+a.dataset.c].com=a.value}});
+g('a-pn-bar').style.display=P.some(function(t){return t.sel!==null})?'flex':'none';
+g('a-pn-done').innerHTML=D.length?'<div class="sec">Enviados hoy</div>'+D.map(function(t){return '<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:4px 0"><span style="flex:1">'+t.id+'</span><span class="pn-tag pn-'+O[t.sel][0]+'">'+O[t.sel][1]+'</span></div>'}).join(''):'';
+if(!P.length)l.innerHTML='<p class="fine" style="text-align:center;padding:18px 0">No tienes pendientes. Todo al día.</p>';
+g('a-tksw-flag').hidden=!P.length;window.__pnCounts=function(){return [P.filter(function(t){return t.est==='En espera'}).length+D.filter(function(t){return t.sel===1}).length,D.filter(function(t){return t.sel===0}).length,P.filter(function(t){return t.est==='Escalado'}).length+D.filter(function(t){return t.sel===2}).length]};if(window.__kpSync)window.__kpSync()}
+function vista(v){var pen=v==='pen';g('a-tk-reg').hidden=pen;g('a-tk-pen').hidden=!pen;g('a-tk-ttl').textContent=pen?'Mis pendientes':'Mis tickets';g('a-tk-cnt').style.display=pen?'none':'';
+g('a-tksw-th').style.transform=pen?'translateX(42px)':'translateX(0)';
+document.querySelectorAll('#a-tksw button').forEach(function(b){var on=b.dataset.tkv===v;b.classList.toggle('active',on);b.setAttribute('aria-checked',on)})}
+if(window.__AUX_NUEVO===false)return;
+document.querySelectorAll('#a-tksw button').forEach(function(b){b.onclick=function(){vista(b.dataset.tkv)}});
+g('a-pn-env').onclick=function(){var bad=false;P.forEach(function(t){if(t.sel!==null&&!t.com.trim()){t.err='Escribe un comentario.';bad=true}});if(bad){pinta();return}
+D=P.filter(function(t){return t.sel!==null}).concat(D);P=P.filter(function(t){return t.sel===null});pinta()};
+pinta();
+})();
+</script>
+<script>
+(function(){
+if(window.__AUX_NUEVO===false)return;
+var K={calidad:{l:'Calidad',meta:90,tipo:'pct',alto:true,txt:'Meta ≥ 90%'},csat:{l:'CSAT',meta:90,tipo:'pct',alto:true,txt:'Meta ≥ 90%'},r1:{l:'1ª respuesta',meta:900,tipo:'seg',alto:false,txt:'Meta ≤ 15:00 min'},rf:{l:'Respuesta final',meta:120,tipo:'min',alto:false,txt:'Meta ≤ 2:00 h'}};
+var NOM={calidad:'tu calidad',csat:'tu CSAT',r1:'tu 1ª respuesta',rf:'tu respuesta final'};
+var CON={calidad:'Pide a tu supervisor revisar contigo tus últimas evaluaciones y los criterios donde más pierdes.',csat:'Revisa los tickets con calificación baja y cómo cerraste la conversación.',r1:'Contesta lo primero en cuanto entra el ticket; avisa al cliente aunque aún no tengas la solución.',rf:'Cierra primero los tickets que están por vencer y no dejes ninguno en espera sin avisar.'};
+var MAN={calidad:'Sigue cuidando los criterios de tu evaluación para mantenerla.',csat:'Mantén el trato y el cierre claro de cada conversación.',r1:'Mantén el ritmo: tomar el ticket rápido es lo que te sostiene.',rf:'Mantén el cierre ordenado: no acumules tickets abiertos.'};
+var MESES=['Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+var HIST={calidad:[88,90,91,95,93,94],csat:[89,90,92,91,93,92],r1:[1010,950,880,730,820,680],rf:[135,126,118,99,105,113]};
+var D={hoy:{tk:14,N:180,eq:{calidad:94,csat:93,r1:700,rf:100},calidad:[95,96,94,97],csat:[93,95,94,95],r1:[700,640,590,610],rf:[96,90,84,82]},
+sem:{tk:63,N:820,eq:{calidad:93,csat:93,r1:760,rf:104},calidad:[92,94,95,93,96],csat:[91,92,90,93,94],r1:[820,760,700,680,640],rf:[110,102,98,95,92]},
+mes:{tk:261,N:3300,eq:{calidad:91,csat:93,r1:800,rf:105},calidad:[88,90,91,93,95,94],csat:[89,90,92,91,93,94],r1:[1010,950,880,820,730,680],rf:[135,126,118,105,99,113]}};
+var P='hoy',ABIERTO={};
+function g(i){return document.getElementById(i)}
+function avg(a){return Math.round(a.reduce(function(x,y){return x+y},0)/a.length)}
+function fmt(k,v){if(K[k].tipo==='pct')return v+'%';if(K[k].tipo==='seg'){var m=Math.floor(v/60),s=v%60;return m+':'+(s<10?'0':'')+s+' min'}return v>=60?Math.floor(v/60)+':'+('0'+(v%60)).slice(-2)+' h':v+' min'}
+function enMeta(k,v){return K[k].alto?v>=K[k].meta:v<=K[k].meta}
+function dif(k,x){x=Math.abs(x);if(K[k].tipo==='pct')return (Math.round(x*10)/10).toFixed(1)+' pts';if(K[k].tipo==='seg')return Math.round(x)+' seg';return Math.round(x)+' min'}
+function pinta(){var d=D[P],h='',ok=0,mejor=null,peor=null;
+['calidad','csat','r1','rf'].forEach(function(k){var a=d[k],v=avg(a),m=K[k],o=enMeta(k,v),cerca=m.alto?v>=m.meta-4:v<=m.meta*1.15;if(o)ok++;
+var marg=m.alto?v-m.meta:(m.meta-v)/m.meta*100;if(mejor===null||marg>mejor.m)mejor={k:k,m:marg};if(peor===null||marg<peor.m)peor={k:k,m:marg};
+var fr=m.alto?Math.min(1,v/100):Math.min(1,m.meta/v),col=o?'#0ca30c':(cerca?'#f5921e':'#d03b3b'),off=(326.73*(1-fr)).toFixed(1);
+var eq=d.eq[k],sin=(eq*d.N-v*d.tk)/(d.N-d.tk),ap=eq-sin,ayuda=m.alto?ap>=0:ap<=0,
+hs=HIST[k],ib=0,iw=0;hs.forEach(function(x,n){if(m.alto?x>hs[ib]:x<hs[ib])ib=n;if(m.alto?x<hs[iw]:x>hs[iw])iw=n});
+var frase=m.alto?(ayuda?'Con tus '+d.tk+' tickets <b>subes</b> '+(k==='csat'?'el CSAT':'la calidad')+' de Conekta <b>'+dif(k,ap)+'</b>.':'Con tus '+d.tk+' tickets <b>bajas</b> '+(k==='csat'?'el CSAT':'la calidad')+' de Conekta <b>'+dif(k,ap)+'</b>.'):(ayuda?'Con tus '+d.tk+' tickets <b>bajas</b> el tiempo de Conekta <b>'+dif(k,ap)+'</b>. Eso ayuda.':'Con tus '+d.tk+' tickets <b>subes</b> el tiempo de Conekta <b>'+dif(k,ap)+'</b>. Eso lo empeora.');
+var gapv=m.alto?m.meta-v:v-m.meta,margen=m.alto?v-m.meta:m.meta-v,tc,tx;
+if(!o){tc='r';tx='Estás a <b>'+dif(k,gapv)+'</b> de la meta. '+CON[k]+(ayuda?'':' Hoy le restas '+dif(k,ap)+' al promedio de Conekta.')}
+else if(!ayuda){tc='n';tx='Estás en meta, pero le <b>restas '+dif(k,ap)+'</b> al promedio de Conekta. Acércate a lo que logra el equipo ('+fmt(k,eq)+'). '+CON[k]}
+else{tc='v';tx='Vas bien: te sobran <b>'+dif(k,margen)+'</b> sobre la meta y le sumas al equipo. '+MAN[k]}
+h+='<div class="kp-t'+(ABIERTO[k]?' open':'')+'"><div class="l"><span>'+m.l+'</span></div><div class="kp-ring"><svg viewBox="0 0 120 120"><circle class="tr" cx="60" cy="60" r="52"/><circle class="fl" cx="60" cy="60" r="52" style="stroke:'+col+';stroke-dasharray:326.73;stroke-dashoffset:'+off+'"/></svg><div class="c"><b>'+fmt(k,v)+'</b><span>'+m.txt+'</span></div></div><span class="kp-st '+(o?'kp-ok':(cerca?'kp-med':'kp-mal'))+'">'+(o?'En meta':(cerca?'Cerca':'Fuera de meta'))+'</span><div><button type="button" class="kp-more" data-k="'+k+'">Ver más <svg viewBox="0 0 20 20" fill="none"><path d="M4 7l6 6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>'+
+'<div class="kp-det"><div class="kp-ap '+(ayuda?'up':'dn')+'"><span>'+(ayuda?'Lo que sumas':'Lo que restas')+'</span><b>'+(ayuda?'▲ ':'▼ ')+dif(k,ap)+'</b><p>'+frase+'</p></div>'+
+'<div class="kp-row"><span>Promedio de Conekta</span><b>'+fmt(k,eq)+'</b></div><div class="kp-row"><span>Sin ti, el equipo estaría en</span><b>'+fmt(k,K[k].tipo==='pct'?Math.round(sin*10)/10:Math.round(sin))+'</b></div>'+
+'<div class="kp-row"><span>Tu mejor mes</span><b>'+MESES[ib]+' · '+fmt(k,hs[ib])+'</b></div><div class="kp-row"><span>Tu mes más bajo</span><b>'+MESES[iw]+' · '+fmt(k,hs[iw])+'</b></div><div class="kp-tr '+tc+'"><span>Qué trabajar</span><p>'+tx+'</p></div></div></div>'});
+var nm={calidad:'Calidad',csat:'CSAT',r1:'1ª respuesta',rf:'Respuesta final'};
+g('a-kp-res').innerHTML='<i>Tu resumen</i><span>Vas <b>en meta en '+ok+' de 4</b> KPIs. Lo más fuerte es tu <b>'+nm[mejor.k]+'</b>'+(ok<4?' y lo que más puedes mejorar es tu <b>'+nm[peor.k]+'</b>.':'; lo más justo es tu <b>'+nm[peor.k]+'</b>, cuídalo.')+' Atendiste <b>'+d.tk+' tickets</b> en el periodo.</span>';
+g('a-kp-grid').innerHTML=h;
+document.querySelectorAll('.kp-more').forEach(function(b){b.onclick=function(){var k=b.dataset.k;ABIERTO[k]=!ABIERTO[k];b.closest('.kp-t').classList.toggle('open',ABIERTO[k])}});
+document.querySelectorAll('#a-kp-seg button').forEach(function(b){var on=b.dataset.p===P;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)})}
+document.querySelectorAll('#a-kp-seg button').forEach(function(b){b.onclick=function(){P=b.dataset.p;pinta()}});
+window.__kpSync=function(){var c=window.__pnCounts?window.__pnCounts():[2,0,1];g('a-kp-pen').textContent=c[0];g('a-kp-cer').textContent=c[1];g('a-kp-esc').textContent=c[2];pinta()};
+pinta();
+})();
+</script>
 </body>
 </html>
