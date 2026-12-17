@@ -70,6 +70,15 @@ def _supervisor(request: Request, camp: str) -> None:
         raise HTTPException(404, detail={"activo": False, "mensaje": "Auxiliares todavía no está disponible en esta campaña."})
 
 
+VERSION_PARCHE = "19.2.1"
+
+
+@router.get("/api/version")
+def version_del_parche():
+    """Sirve para comprobar, sin iniciar sesión, qué parche corre de verdad en el servidor (y que se reinició el sitio). No trae datos de nadie."""
+    return {"parche": VERSION_PARCHE, "mis_pendientes": True, "mis_kpis": True, "cierres_de_agentes": True}
+
+
 @router.get("/auxiliares", response_class=HTMLResponse)
 def pantalla(request: Request):
     if request.session.get("perfil") != Perfil.AGENTE.value or not request.session.get("num"):

@@ -197,3 +197,9 @@ def test_si_la_bitacora_falla_la_pantalla_no_esconde_Mis_KPIs():
     h = _html("auxiliares.html")
     assert "arma(null," in h and "e.status===404||e.status===401||e.status===403" not in h        # con cualquier fallo se muestra con aviso; la pestaña no se esconde
     assert 'data-vista="kpi" aria-selected="false" hidden' not in h
+
+
+def test_el_servidor_dice_que_parche_corre():
+    r = TestClient(app, base_url="https://testserver").get("/api/version")
+    assert r.status_code == 200 and r.json()["parche"] == "19.2.1" and r.json()["mis_kpis"] is True
+    assert "Versión 19.2.1" in _html("auxiliares.html")
