@@ -760,7 +760,7 @@
       <nav class="modnav" id="a-vistas" role="tablist" aria-label="Secciones de mi día">
         <span class="modnav-thumb" aria-hidden="true"></span>
         <button type="button" role="tab" data-vista="op" aria-selected="true">Operativo</button>
-        <button type="button" role="tab" data-vista="kpi" aria-selected="false" hidden>Mis KPIs</button>
+        <button type="button" role="tab" data-vista="kpi" aria-selected="false">Mis KPIs</button>
         <button type="button" role="tab" data-vista="rec" aria-selected="false">Mi récord</button>
         <button type="button" role="tab" data-vista="sol" aria-selected="false">Solicitudes<b id="a-vsol-n" hidden></b></button>      </nav>
       <button type="button" class="vchip" id="a-vchip" hidden aria-label="Volver a mis tickets"></button>
@@ -800,7 +800,7 @@
       </div>
       <div class="card tkcol" data-vista="op" id="a-tkcol" hidden>
         <div class="tkh2"><div><h2 id="a-tk-ttl">Mis tickets</h2><div class="muted" id="a-tk-cnt"></div></div>
-          <div class="tksw" id="a-tksw" style="display:none" role="radiogroup" aria-label="Vista de tickets"><span class="tksw-th" id="a-tksw-th" aria-hidden="true"></span>
+          <div class="tksw" id="a-tksw" role="radiogroup" aria-label="Vista de tickets"><span class="tksw-th" id="a-tksw-th" aria-hidden="true"></span>
             <button type="button" role="radio" aria-checked="true" class="active" data-tkv="reg" title="Registro de tickets" aria-label="Registro de tickets"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.2A1.7 1.7 0 0 1 5.7 6.5h12.6A1.7 1.7 0 0 1 20 8.2v2a1.8 1.8 0 0 0 0 3.6v2a1.7 1.7 0 0 1-1.7 1.7H5.7A1.7 1.7 0 0 1 4 15.8v-2a1.8 1.8 0 0 0 0-3.6v-2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14.2 7v10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="1.6 2.6"/></svg></button>
             <button type="button" role="radio" aria-checked="false" data-tkv="pen" title="Mis pendientes" aria-label="Mis pendientes"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.5V12l3 1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tksw-flag" id="a-tksw-flag" hidden></span></button></div></div>
         <div id="a-tk-reg">
@@ -1835,8 +1835,8 @@ function arma(r,fallo){
  if(t)t.addEventListener('click',function(){carga().then(function(){}).catch(function(){});cargaK()});
 }
 J('GET','/api/auxiliares/mis-pendientes').then(function(r){arma(r)}).catch(function(e){
- if(e&&(e.status===404||e.status===401||e.status===403))quita();          /* la función no está activa para esta campaña */
- else arma(null,(e&&e.message)||'No pudimos leer tus pendientes ahora.')});   /* cualquier otro fallo (p. ej. aún no hay copia de la bitácora): se muestra todo y el aviso */
+ if(e&&e.status===401){location.replace('/');return}          /* sesión vencida */
+ arma(null,(e&&e.message)||'No pudimos leer tus pendientes ahora.')});   /* con cualquier fallo se muestra todo y el aviso: así la pestaña nunca desaparece sin explicación */
 })();
 </script>
 </body>

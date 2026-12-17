@@ -195,4 +195,5 @@ def test_los_autorizados_bajan_tambien_la_bitacora_de_tickets_de_los_agentes():
 
 def test_si_la_bitacora_falla_la_pantalla_no_esconde_Mis_KPIs():
     h = _html("auxiliares.html")
-    assert "e.status===404||e.status===401||e.status===403" in h and "arma(null," in h        # solo se oculta si la función no está activa; con otro fallo se muestra con aviso
+    assert "arma(null," in h and "e.status===404||e.status===401||e.status===403" not in h        # con cualquier fallo se muestra con aviso; la pestaña no se esconde
+    assert 'data-vista="kpi" aria-selected="false" hidden' not in h
