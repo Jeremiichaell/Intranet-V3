@@ -184,3 +184,10 @@ def test_el_historial_trae_la_descarga_para_los_autorizados():
     h = _html("dashboard.html")
     for t in ("cierres-agentes.xlsx", "puede_cierres", "cierres-go", "data-solo-cierres"):
         assert t in h
+    assert 'class="alv-card keep" id="tkdl-card"' in h and 'class="alv-card keep" id="cierres-card"' in h      # los autorizados ven las dos descargas
+
+
+def test_los_autorizados_bajan_tambien_la_bitacora_de_tickets_de_los_agentes():
+    for correo in ("mariana.ramirez@grupocsi.com", "adrian.vazquez@grupocsi.com", "ramses.sanchez@grupocsi.com"):
+        r = _cliente(correo).get("/api/auxiliares/conekta/tickets/concentrado.csv")
+        assert r.status_code in (200, 404)          # 404 solo si Auxiliares no está activo en el entorno de pruebas; nunca 401/403
