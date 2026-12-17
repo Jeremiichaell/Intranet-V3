@@ -1780,7 +1780,7 @@ function pinta(){var l=g('a-pn-list');if(!l||!S)return;l.innerHTML='';
  l.querySelectorAll('textarea').forEach(function(a){a.oninput=function(){L[a.dataset.c].com=a.value}});
  g('a-pn-bar').style.display=Object.keys(L).some(function(f){return L[f].sel})?'flex':'none';
  g('a-pn-done').innerHTML=S.enviados.length?'<div class="sec">Marcados hoy</div>'+S.enviados.map(function(t){return '<div style="display:flex;gap:8px;align-items:center;font-size:13px;padding:4px 0"><span style="flex:1"><b>'+x(t.folio)+'</b> <span class="muted">'+hora(t.en)+' · '+x(t.com)+'</span></span><span class="pn-tag '+TAG[t.estado]+'">'+NOMT[t.estado]+'</span></div>'}).join(''):'';
- if(!S.pendientes.length)l.innerHTML='<p class="fine" style="text-align:center;padding:18px 0">No tienes pendientes. Todo al día.</p>';
+ if(!S.pendientes.length&&!S.err)l.innerHTML='<p class="fine" style="text-align:center;padding:18px 0">No tienes pendientes. Todo al día.</p>';
  g('a-tksw-flag').hidden=!S.pendientes.length;
  var c=S.conteo;g('a-kp-pen').textContent=c.espera;g('a-kp-cer').textContent=c.cerrados;g('a-kp-esc').textContent=c.escalados}
 function carga(){return J('GET','/api/auxiliares/mis-pendientes').then(function(r){S=r;pinta();return r})}
@@ -1823,16 +1823,20 @@ function pintaK(){if(!K||!g('a-kp-grid'))return;var d=K.periodos[P];if(!d){g('a-
  document.querySelectorAll('.kp-more').forEach(function(b){b.onclick=function(){var k=b.dataset.k;ABIERTO[k]=!ABIERTO[k];b.closest('.kp-t').classList.toggle('open',ABIERTO[k])}});
  document.querySelectorAll('#a-kp-seg button').forEach(function(b){var on=b.dataset.p===P;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});
  if(K.actualizado)g('a-kp-corte').textContent='Datos al '+K.actualizado.split('-').reverse().join('/')+'.'}
-function cargaK(){return J('GET','/api/auxiliares/mis-kpis').then(function(r){K=r;pintaK()}).catch(function(){g('a-kp-grid').innerHTML='<p class="fine">No pudimos leer tus KPIs ahora. Inténtalo en unos minutos.</p>'})}
+function cargaK(){return J('GET','/api/auxiliares/mis-kpis').then(function(r){K=r;pintaK()}).catch(function(e){g('a-kp-grid').innerHTML='<p class="fine">'+x((e&&e.message)||'No pudimos leer tus KPIs ahora. Inténtalo en unos minutos.')+'</p>'})}
 /* ---------------- arranque */
-J('GET','/api/auxiliares/mis-pendientes').then(function(r){
- S=r;g('a-tksw').style.display='';var t=document.querySelector('#a-vistas button[data-vista=kpi]');if(t)t.hidden=false;
+function arma(r,fallo){
+ S=r||{pendientes:[],enviados:[],conteo:{espera:0,cerrados:0,escalados:0}};g('a-tksw').style.display='';var t=document.querySelector('#a-vistas button[data-vista=kpi]');if(t)t.hidden=false;
+ if(fallo){S.err=true;var m=g('a-pn-err');m.textContent=fallo;m.hidden=false}
  document.querySelectorAll('#a-tksw button').forEach(function(b){b.onclick=function(){vista(b.dataset.tkv)}});
  g('a-pn-env').onclick=enviar;
  document.querySelectorAll('#a-kp-seg button').forEach(function(b){b.onclick=function(){P=b.dataset.p;pintaK()}});
  pinta();cargaK();
  if(t)t.addEventListener('click',function(){carga().then(function(){}).catch(function(){});cargaK()});
-}).catch(function(){quita()});
+}
+J('GET','/api/auxiliares/mis-pendientes').then(function(r){arma(r)}).catch(function(e){
+ if(e&&(e.status===404||e.status===401||e.status===403))quita();          /* la función no está activa para esta campaña */
+ else arma(null,(e&&e.message)||'No pudimos leer tus pendientes ahora.')});   /* cualquier otro fallo (p. ej. aún no hay copia de la bitácora): se muestra todo y el aviso */
 })();
 </script>
 </body>
