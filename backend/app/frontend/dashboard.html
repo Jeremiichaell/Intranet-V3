@@ -5649,6 +5649,7 @@
 
       <!-- Tickets en vivo (parche 18.30, prototipo): panel operativo del supervisor de Conekta, junto a Producción y Pendientes -->
       <section class="campaign-section" data-campaign="conekta" data-section="tickets">
+        <div class="alv" style="margin-bottom:14px"><div data-r="rk-host"></div></div>
         <div class="alv"><div data-r="tk-host"></div></div>
       </section>
       <section class="campaign-section" data-campaign="globalpayments" data-section="auxiliares">
@@ -22944,6 +22945,40 @@ button.fin-tl-dot{border:0;padding:0;font:inherit}
       .then(function (j) { if (j && j.ayudas) pinta(j.ayudas); }).catch(function () {});
   }
   setTimeout(carga, 1500); setInterval(carga, 6000);
+})();
+</script>
+<script>
+(function () {
+  /* Parche 19.3.0: Ranking del equipo en Tickets en vivo (Conekta): tickets atendidos y pendientes por agente, hoy / semana / mes. */
+  var HOST = document.querySelector('.campaign-section[data-campaign="conekta"][data-section="tickets"] [data-r="rk-host"]'); if (!HOST) return;
+  var P = 'dia', D = null, ERR = '', BUSY = false;
+  var esc = function (t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+  var visible = function () { return HOST.offsetParent !== null && !document.hidden; };
+  function pinta() {
+    var seg = ['dia', 'Hoy', 'semana', 'Semana', 'mes', 'Mes'], b = '';
+    for (var i = 0; i < seg.length; i += 2) b += '<button type="button" data-rkp="' + seg[i] + '" class="tkv-btn' + (P === seg[i] ? ' pri' : '') + '" style="padding:6px 14px">' + seg[i + 1] + '</button> ';
+    var h = '<div class="alv-card"><div class="alv-bar"><div><h3>Ranking del equipo</h3><p class="sub" style="margin:2px 0 0">Tickets atendidos (desde que el agente los toma) y pendientes (en espera o escalados). ' + (D && D.etq ? esc(D.etq) + '.' : '') + ' Se actualiza solo.</p></div><div>' + b + '</div></div>';
+    if (!D) h += '<p class="sub">' + esc(ERR || 'Cargando…') + '</p>';
+    else if (D.activo === false) h += '<p class="sub">Los tickets todavía no están habilitados en esta campaña.</p>';
+    else {
+      var mx = Math.max.apply(null, [1].concat(D.agentes.map(function (a) { return a.tomados; })));
+      h += '<div style="display:flex;gap:18px;flex-wrap:wrap;margin:10px 0"><span><b style="font-size:22px">' + D.total.tomados + '</b> atendidos</span><span><b style="font-size:22px">' + D.total.cerrados + '</b> cerrados</span><span><b style="font-size:22px">' + D.total.pendientes + '</b> pendientes</span></div>';
+      h += '<div class="tw"><table><thead><tr><th>#</th><th>Agente</th><th>Atendidos</th><th>Cerrados</th><th>Pendientes</th></tr></thead><tbody>' + D.agentes.map(function (a) {
+        return '<tr><td><b>' + a.pos + '</b></td><td>' + esc(a.n) + '<div style="height:5px;border-radius:99px;background:rgba(185,71,35,.18);margin-top:4px;width:160px"><i style="display:block;height:100%;width:' + Math.round(a.tomados / mx * 100) + '%;background:#B94723;border-radius:99px"></i></div></td><td><b>' + a.tomados + '</b></td><td>' + a.cerrados + '</td><td>' + a.pendientes + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    }
+    HOST.innerHTML = h + '</div>';
+  }
+  function carga() {
+    if (BUSY) return; BUSY = true;
+    fetch('/api/auxiliares/conekta/tickets/ranking?periodo=' + P, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status === 404 ? 'Auxiliares no está disponible en esta campaña.' : 'No se pudo cargar. Se reintenta solo.'); return r.json(); })
+      .then(function (j) { D = j; ERR = ''; }).catch(function (e) { ERR = e.message; })
+      .then(function () { BUSY = false; pinta(); });
+  }
+  HOST.addEventListener('click', function (e) { var b = e.target.closest('[data-rkp]'); if (!b) return; P = b.getAttribute('data-rkp'); carga(); });
+  Array.prototype.forEach.call(document.querySelectorAll('.module-nav a[data-section="tickets"]'), function (a) { a.addEventListener('click', function () { window.setTimeout(carga, 150); }); });
+  setInterval(function () { if (visible()) carga(); }, 15000);
+  pinta();
 })();
 </script>
 </body>

@@ -546,3 +546,52 @@ def panel(camp: str, now: Optional[dt.datetime] = None) -> Dict[str, Any]:
                                            if a["hoy"]["tomados"] or (a["conc"] or {}).get("sin_declarar"))},
             "agentes": agentes,
             "calibracion": {"hoy": {"n": len(durs), "pasan": _pasan(durs)}, "historico": HISTORICO, "cortes": list(CORTES)}}
+
+
+# ---------------------------------------------------------------- ranking del equipo (parche 19.3.0)
+PERIODOS = ("dia", "semana", "mes")
+
+
+def _rango(periodo: str, hoy: str) -> Tuple[str, str, str]:
+    d = dt.date.fromisoformat(hoy)
+    if periodo == "semana":
+        ini = d - dt.timedelta(days=d.weekday())
+        return ini.isoformat(), hoy, "Esta semana"
+    if periodo == "mes":
+        return d.replace(day=1).isoformat(), hoy, "Este mes"
+    return hoy, hoy, "Hoy"
+
+
+def ranking(camp: str, periodo: str = "dia", now: Optional[dt.datetime] = None) -> Dict[str, Any]:
+    """Quién ha atendido más tickets en el periodo (día, semana o mes en curso), con su número de pendientes. Un ticket cuenta como atendido desde que el agente lo toma;
+    si lo retoma o lo renueva sigue siendo uno. Pendientes = sus tickets de ese periodo que están en espera o escalados."""
+    if periodo not in PERIODOS:
+        periodo = "dia"
+    now = now or store.ahora()
+    ini, fin, etq = _rango(periodo, store.hoy(now))
+    with contextlib.closing(store.sesion()) as s:
+        filas = list(s.execute(select(Ticket).where(Ticket.campana == camp, Ticket.fecha >= ini, Ticket.fecha <= fin)).scalars())
+    pl = roster.plantilla(camp)
+    nombres = {n: x["nombre"] for n, x in pl.items()}
+    por: Dict[str, Dict[str, Any]] = {}
+    for t in filas:
+        nombres.setdefault(t.num, t.nombre)
+        a = por.setdefault(t.num, {"tk": {}, "cer": set(), "pen": set()})
+        a["tk"][t.ticket] = 1
+        if t.estado == "cerrado":
+            a["cer"].add(t.ticket)
+        elif t.estado in ("espera", "escalado"):
+            a["pen"].add(t.ticket)
+    rows: List[Dict[str, Any]] = []
+    for num, nombre in nombres.items():
+        a = por.get(num)
+        rows.append({"num": num, "n": nombre, "tomados": len(a["tk"]) if a else 0, "cerrados": len(a["cer"]) if a else 0, "pendientes": len(a["pen"]) if a else 0})
+    rows.sort(key=lambda r: (-r["tomados"], -r["cerrados"], r["n"].lower()))
+    pos, prev = 0, None
+    for i, r in enumerate(rows, start=1):
+        if (r["tomados"], r["cerrados"]) != prev:
+            pos, prev = i, (r["tomados"], r["cerrados"])
+        r["pos"] = pos
+    return {"activo": True, "periodo": periodo, "etq": etq, "desde": ini, "hasta": fin, "actualizado": now.isoformat(timespec="seconds"),
+            "total": {"tomados": sum(r["tomados"] for r in rows), "cerrados": sum(r["cerrados"] for r in rows), "pendientes": sum(r["pendientes"] for r in rows)},
+            "agentes": rows}

@@ -201,5 +201,5 @@ def test_si_la_bitacora_falla_la_pantalla_no_esconde_Mis_KPIs():
 
 def test_el_servidor_dice_que_parche_corre():
     r = TestClient(app, base_url="https://testserver").get("/api/version")
-    assert r.status_code == 200 and r.json()["parche"] == "19.2.1" and r.json()["mis_kpis"] is True
-    assert "Versión 19.2.1" in _html("auxiliares.html")
+    assert r.status_code == 200 and r.json()["parche"] == "19.3.0" and r.json()["mis_kpis"] is True
+    assert "Versión 19.3.0" in _html("auxiliares.html")

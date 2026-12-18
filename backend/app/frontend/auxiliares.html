@@ -88,6 +88,12 @@
   .pn-3 button{font:inherit;font-size:13px;font-weight:700;border-radius:10px;padding:9px 6px;background:#fff;color:#1c1e26;border:1px solid rgba(20,30,60,.15);cursor:pointer}.pn-3 button.sel{border:2px solid var(--brand);color:#B94723}
   .pn-tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px}.pn-esp{background:#fdf0d5;color:#8a5a00}.pn-esc{background:#fde4e1;color:#a32d2d}.pn-cer{background:#e3f3e0;color:#2c6b1f}
   .pn textarea{width:100%;box-sizing:border-box;margin-top:8px;font:inherit;font-size:14px;border:1px solid rgba(20,30,60,.2);border-radius:12px;padding:9px 11px}
+  .ag-wrap.vistas-on>.card.eqp{max-width:760px;flex:1 1 560px;padding:26px}
+  .eq-top{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 6px}.eq-top div{flex:1 1 120px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.75);border-radius:16px;padding:10px 14px}.eq-top span{display:block;font-size:12px;opacity:.7}.eq-top b{font-size:24px}
+  .eq-row{display:grid;grid-template-columns:34px 1fr 78px 78px 78px;gap:8px;align-items:center;padding:10px 12px;border-radius:14px;font-size:14px}.eq-row.h{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;opacity:.6;padding-top:4px;padding-bottom:4px}
+  .eq-row:not(.h){background:rgba(255,255,255,.5);margin-top:6px}.eq-row.yo{background:#fff;box-shadow:0 0 0 2px #B94723 inset;font-weight:700}.eq-row .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.eq-row .c{text-align:center}
+  .eq-pos{font-weight:800;opacity:.8}.eq-row.p1 .eq-pos{color:#b8860b}.eq-bar{height:5px;border-radius:99px;background:rgba(185,71,35,.18);margin-top:4px;overflow:hidden}.eq-bar i{display:block;height:100%;background:#B94723;border-radius:99px}
+  @media(max-width:520px){.eq-row{grid-template-columns:28px 1fr 52px 52px 52px;font-size:13px;padding:9px 8px}}
   .ag-wrap.vistas-on>.card.kpis{max-width:900px;flex:1 1 600px;padding:26px}.kp-t .kp-ring svg{height:100%;margin:0}
   .kp-seg{display:inline-flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.7);gap:2px;box-shadow:0 6px 18px rgba(40,50,90,.08);flex-shrink:0}.kp-seg button{border:0;background:transparent;padding:7px 14px;border-radius:999px;font:inherit;font-weight:700;font-size:13px;color:rgba(35,35,45,.55);cursor:pointer}.kp-seg .on{background:rgba(255,255,255,.95);color:#B94723;box-shadow:0 4px 12px rgba(40,50,90,.1)}
   .kp-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.kp-c{background:rgba(255,255,255,.6);border:1px solid rgba(20,30,60,.08);border-radius:14px;padding:10px 12px}.kp-c span{display:block;font-size:12px;color:#6b7080}.kp-c b{font-size:22px}
@@ -761,6 +767,7 @@
         <span class="modnav-thumb" aria-hidden="true"></span>
         <button type="button" role="tab" data-vista="op" aria-selected="true">Operativo</button>
         <button type="button" role="tab" data-vista="kpi" aria-selected="false">Mis KPIs</button>
+        <button type="button" role="tab" data-vista="eq" aria-selected="false">Equipo</button>
         <button type="button" role="tab" data-vista="rec" aria-selected="false">Mi récord</button>
         <button type="button" role="tab" data-vista="sol" aria-selected="false">Solicitudes<b id="a-vsol-n" hidden></b></button>      </nav>
       <button type="button" class="vchip" id="a-vchip" hidden aria-label="Volver a mis tickets"></button>
@@ -839,6 +846,14 @@
         <div class="kp-res" id="a-kp-res"></div>
         <div class="kp-grid" id="a-kp-grid"></div>
         <p class="fine" style="margin:12px 0 0" id="a-kp-pie">Estos números se mueven cuando se carga la bitácora.</p>
+      </div>
+      <div class="card eqp" data-vista="eq" id="a-eqp">
+        <div class="tkh2"><div><h2>Equipo</h2><div class="muted">Cuántos tickets lleva cada quien. Un ticket cuenta como atendido desde que lo tomas. <span id="a-eq-corte"></span></div></div>
+          <div class="kp-seg" id="a-eq-seg" role="radiogroup" aria-label="Periodo"><button type="button" role="radio" aria-checked="true" data-p="dia" class="on">Hoy</button><button type="button" role="radio" aria-checked="false" data-p="semana">Semana</button><button type="button" role="radio" aria-checked="false" data-p="mes">Mes</button></div></div>
+        <div class="eq-top"><div><span>Atendidos por el equipo</span><b id="a-eq-t">–</b></div><div><span>Cerrados</span><b id="a-eq-c">–</b></div><div><span>Pendientes (en espera o escalados)</span><b id="a-eq-p">–</b></div></div>
+        <div class="eq-row h"><span>#</span><span>Agente</span><span class="c">Atendidos</span><span class="c">Cerrados</span><span class="c">Pendientes</span></div>
+        <div id="a-eq-list"></div>
+        <p class="fine" id="a-eq-msg" style="margin:12px 0 0">Se actualiza solo.</p>
       </div>
       <div class="card day" data-vista="rec">
         <div class="day-h"><div><h2>Mi récord de hoy</h2><div class="muted" id="a-dia"></div></div><div class="disp" id="a-disp"></div></div>
@@ -922,7 +937,7 @@
     </div>
   </section>
 </main>
-<p class="fine" id="a-ver" style="text-align:center;margin:18px 0 8px;opacity:.55">Versión 19.2.1</p>
+<p class="fine" id="a-ver" style="text-align:center;margin:18px 0 8px;opacity:.55">Versión 19.3.0</p>
 <div class="toast" id="toast" role="status"></div>
 <script>
 (function(){
@@ -1020,7 +1035,7 @@
   function btnCerca(x){var bs=[].slice.call($('a-vistas').querySelectorAll('button[data-vista]')),best=bs[0],bd=1e9;
     bs.forEach(function(b){var r=b.getBoundingClientRect(),d=x<r.left?r.left-x:(x>r.right?x-r.right:0);if(d<bd){bd=d;best=b}});return best}
   function aplicaVista(){
-    if(!{op:1,kpi:1,rec:1,sol:1}[VISTA])VISTA='op';
+    if(!{op:1,kpi:1,eq:1,rec:1,sol:1}[VISTA])VISTA='op';
     document.querySelectorAll('.ag-wrap>[data-vista]').forEach(function(c){c.classList.toggle('vo',c.getAttribute('data-vista')!==VISTA)});
     document.querySelectorAll('#a-vistas button[data-vista]').forEach(function(b){b.setAttribute('aria-selected',String(b.getAttribute('data-vista')===VISTA))});
     posThumb();setTimeout(posThumb,60);setTimeout(posThumb,400)}
@@ -1838,6 +1853,29 @@ function arma(r,fallo){
 J('GET','/api/auxiliares/mis-pendientes').then(function(r){arma(r)}).catch(function(e){
  if(e&&e.status===401){location.replace('/');return}          /* sesión vencida */
  arma(null,(e&&e.message)||'No pudimos leer tus pendientes ahora.')});   /* con cualquier fallo se muestra todo y el aviso: así la pestaña nunca desaparece sin explicación */
+})();
+</script>
+<script>
+(function(){
+/* Parche 19.3.0: Equipo — tickets atendidos y pendientes de cada agente (día, semana, mes), con nombres, en tiempo real. */
+function g(i){return document.getElementById(i)}
+function x(t){var d=document.createElement('div');d.textContent=t==null?'':String(t);return d.innerHTML}
+var P='dia',BUSY=false;
+function pinta(r){var l=g('a-eq-list');if(!l)return;
+ g('a-eq-t').textContent=r.total.tomados;g('a-eq-c').textContent=r.total.cerrados;g('a-eq-p').textContent=r.total.pendientes;
+ var mx=Math.max.apply(null,[1].concat(r.agentes.map(function(a){return a.tomados})));
+ l.innerHTML=r.agentes.map(function(a){var yo=a.num===r.yo;
+  return '<div class="eq-row'+(yo?' yo':'')+(a.pos===1&&a.tomados>0?' p1':'')+'"><span class="eq-pos">'+a.pos+'</span><span class="n">'+x(a.n)+(yo?' (tú)':'')+'<div class="eq-bar"><i style="width:'+Math.round(a.tomados/mx*100)+'%"></i></div></span><span class="c">'+a.tomados+'</span><span class="c">'+a.cerrados+'</span><span class="c">'+a.pendientes+'</span></div>'}).join('')||'<p class="fine">Todavía no hay agentes en la lista.</p>';
+ var h=new Date();g('a-eq-corte').textContent=r.etq+' · actualizado '+('0'+h.getHours()).slice(-2)+':'+('0'+h.getMinutes()).slice(-2)+'.';
+ document.querySelectorAll('#a-eq-seg button').forEach(function(b){var on=b.dataset.p===P;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)})}
+function carga(){if(BUSY)return;BUSY=true;
+ fetch('/api/auxiliares/equipo?periodo='+P,{credentials:'same-origin',headers:{Accept:'application/json'}}).then(function(r){if(r.status===401){location.replace('/');return null}
+  return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:'No se pudo cargar.');return j})})
+ .then(function(j){if(j)pinta(j);g('a-eq-msg').textContent='Se actualiza solo.'}).catch(function(e){g('a-eq-msg').textContent=e.message}).then(function(){BUSY=false})}
+function visible(){var c=g('a-eqp');return c&&!c.classList.contains('vo')&&!document.hidden}
+document.querySelectorAll('#a-eq-seg button').forEach(function(b){b.onclick=function(){P=b.dataset.p;carga()}});
+var t=document.querySelector('#a-vistas button[data-vista=eq]');if(t)t.addEventListener('click',function(){carga()});
+setInterval(function(){if(visible())carga()},20000);
 })();
 </script>
 </body>

@@ -70,7 +70,7 @@ def _supervisor(request: Request, camp: str) -> None:
         raise HTTPException(404, detail={"activo": False, "mensaje": "Auxiliares todavía no está disponible en esta campaña."})
 
 
-VERSION_PARCHE = "19.2.1"
+VERSION_PARCHE = "19.3.0"
 
 
 @router.get("/api/version")
@@ -475,6 +475,27 @@ def tickets_en_vivo(camp: str, request: Request):
     if not tickets.activo(camp):
         return {"activo": False}
     return tickets.panel(camp)
+
+
+@router.get("/api/auxiliares/{camp}/tickets/ranking")
+def tickets_ranking(camp: str, request: Request, periodo: str = "dia"):
+    """Ranking del equipo (parche 19.3.0): tickets atendidos y pendientes por agente, del día, la semana o el mes en curso. Supervisor de la campaña o Dirección."""
+    _supervisor(request, camp)
+    if not tickets.activo(camp):
+        return {"activo": False}
+    return tickets.ranking(camp, periodo)
+
+
+@router.get("/api/auxiliares/equipo")
+def equipo_del_agente(request: Request, periodo: str = "dia"):
+    """Lo mismo para el agente de la campaña, con nombres: la transparencia del equipo. Marca cuál fila es la suya."""
+    c = _agente_vigente(request)
+    camp = _camp_de(c["num"])
+    if not tickets.activo(camp):
+        raise HTTPException(status_code=404, detail="Esta función no está activa para tu campaña.")
+    r = tickets.ranking(camp, periodo)
+    r["yo"] = c["num"]
+    return r
 
 
 @router.get("/api/auxiliares/ticket/historial")
